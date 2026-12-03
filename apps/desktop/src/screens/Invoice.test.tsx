@@ -203,9 +203,10 @@ describe("Invoice detail", () => {
   it("shows a sent invoice's tag, total, number, patient and sent date, visits and tax", () => {
     renderApp(`/invoices/${sentInvoice}`);
     // $190 + $15 = $205, plus 5% tax.
-    expect(screen.getByRole("heading", { level: 1, name: "$215.25" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "INV-0002" })).toBeTruthy();
+    expect(screen.getByText("$215.25")).toBeTruthy();
     expect(screen.getAllByText("Waiting on payment").length).toBeGreaterThan(0);
-    expect(screen.getByText(/^INV-0002 · Morgan Testcase · sent \d{1,2} Oct$/)).toBeTruthy();
+    expect(screen.getByText(/^Morgan Testcase · Sent \d{1,2} Oct$/)).toBeTruthy();
     expect(screen.getByText("Visits").nextElementSibling?.textContent).toMatch(/Oct/);
     expect(screen.getByText("Tax").nextElementSibling?.textContent).toBe("5% · $10.25");
     // Nothing to change once sent.
@@ -228,7 +229,7 @@ describe("Invoice detail", () => {
     expect(store.getState().invoices.find((i) => i.id === sentInvoice)?.status).toBe("paid");
     expect(await screen.findByText("Marked paid")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();
-    expect(screen.getByText(/^INV-0002 · Morgan Testcase · paid 12 Nov$/)).toBeTruthy();
+    expect(screen.getByText(/^Morgan Testcase · Paid 12 Nov$/)).toBeTruthy();
   });
 
   it("undoes a payment from the Marked paid toast", async () => {
@@ -291,8 +292,9 @@ describe("Invoice detail", () => {
 
     // The page is now the cancelled record: its tag, total, line, and the dates it kept.
     expect(screen.getAllByText("Cancelled").length).toBeGreaterThan(0);
-    expect(screen.getByRole("heading", { level: 1, name: "$215.25" })).toBeTruthy();
-    expect(screen.getByText(/^INV-0002 · Morgan Testcase · cancelled 12 Nov$/)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "INV-0002" })).toBeTruthy();
+    expect(screen.getByText("$215.25")).toBeTruthy();
+    expect(screen.getByText(/^Morgan Testcase · Cancelled 12 Nov$/)).toBeTruthy();
     expect(screen.getByText("Visits").nextElementSibling?.textContent).toBe(visitsBefore);
     expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancel invoice" })).toBeNull();
@@ -313,7 +315,7 @@ describe("Invoice detail", () => {
 
   it("shows a paid invoice with the day it was paid, and only Download PDF", () => {
     renderApp(`/invoices/${paidInvoice}`);
-    expect(screen.getByText(/^INV-0001 · Morgan Testcase · paid 12 Oct$/)).toBeTruthy();
+    expect(screen.getByText(/^Morgan Testcase · Paid 12 Oct$/)).toBeTruthy();
     expect(screen.getByText("Tax").nextElementSibling?.textContent).toBe("None");
     expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();
     expect(screen.getByRole("button", { name: "Download PDF" })).toBeTruthy();

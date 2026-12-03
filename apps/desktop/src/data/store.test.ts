@@ -1380,3 +1380,80 @@ describe("DemoStore onboarding", () => {
     expect(store.getState().noteTemplates).toEqual([]);
   });
 });
+
+describe("DemoStore.runMonthlyInvoices", () => {
+  const casey = "5eed0000-0000-4000-8000-000000000202";
+
+  function careHome(overrides: Partial<DemoState["settings"]> = {}) {
+    const state = createDemoState();
+    return testStore({
+      ...state,
+      settings: { ...state.settings, invoiceFrequency: "monthly", draftDay: 1, ...overrides },
+      patients: state.patients.map((patient) => {
+        if (patient.id === morgan) {
+          return { ...patient, profileDetails: { room: "12", monthlyRateCents: 310_000 } };
+        }
+        if (patient.id === casey) {
+          return {
+            ...patient,
+            profileDetails: { admittedOn: "2026-10-16", monthlyRateCents: 310_000 },
+          };
+        }
+        return patient;
+      }),
+    });
+  }
+
+  it("adds last month's prorated line to a new draft, or to the newest draft", () => {
+    const store = careHome();
+    const touched = store.runMonthlyInvoices();
+    expect(touched).toHaveLength(2);
+    const lines = store.getState().lineItems.filter((line) => line.billingMonth === "2026-10");
+    const byPatient = (id: string) =>
+      lines.find(
+        (line) => store.getState().invoices.find((i) => i.id === line.invoiceId)?.patientId === id,
+      );
+    expect(byPatient(morgan)).toMatchObject({
+      name: "October 2026 accommodation",
+      unitPriceCents: 310_000,
+      quantity: 1,
+    });
+    expect(byPatient(casey)).toMatchObject({ unitPriceCents: 160_000 });
+    // Casey already had a draft, so no second one.
+    expect(store.getState().invoices.filter((i) => i.patientId === casey && i.status === "draft"))
+      .toHaveLength(1);
+    expect(store.getState().invoices).toHaveLength(4);
+  });
+
+  it("does nothing a second time, and nothing when it isn't monthly or isn't the draft day yet", () => {
+    const store = careHome();
+    store.runMonthlyInvoices();
+    const after = store.getState();
+    expect(store.runMonthlyInvoices()).toEqual([]);
+    expect(store.getState()).toBe(after);
+    expect(careHome({ invoiceFrequency: "per_visit" }).runMonthlyInvoices()).toEqual([]);
+    expect(careHome({ draftDay: 15 }).runMonthlyInvoices()).toEqual([]);
+  });
+
+  it("bills the month again after its invoice is cancelled", () => {
+    const store = careHome();
+    const [first] = store.runMonthlyInvoices();
+    if (!first) throw new Error("expected an invoice");
+    store.sendInvoice(first.id);
+    store.cancelInvoice(first.id);
+    const again = store.runMonthlyInvoices();
+    expect(again.map((invoice) => invoice.patientId)).toContain(first.patientId);
+  });
+
+  it("skips people with no rate or who weren't there that month", () => {
+    const store = careHome();
+    const state = store.getState();
+    const patients = state.patients.map((patient) =>
+      patient.id === casey
+        ? { ...patient, profileDetails: { monthlyRateCents: 310_000, admittedOn: "2026-11-02" } }
+        : patient,
+    );
+    const quiet = testStore({ ...state, patients });
+    expect(quiet.runMonthlyInvoices().map((invoice) => invoice.patientId)).toEqual([morgan]);
+  });
+});

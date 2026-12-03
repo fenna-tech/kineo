@@ -1,7 +1,8 @@
-import { ChevronDown, TrashBin } from "@gravity-ui/icons";
+import { ChevronDown, FileText, TrashBin } from "@gravity-ui/icons";
 import { AlertDialog, Button, Checkbox, Dropdown, Label, NumberField, Switch } from "@heroui/react";
 import {
   billToProblems,
+  countLabel,
   formatCad,
   formatDayMonth,
   invoiceNumberLabel,
@@ -212,6 +213,16 @@ function DraftEditor({ invoiceId }: { invoiceId: string }) {
   const sendActions = (
     <div className="flex items-center gap-1">
       <Button
+        variant="ghost"
+        className="mr-2 h-11 px-3"
+        onPress={() => {
+          setDeleteError(null);
+          setDeleting(true);
+        }}
+      >
+        Delete draft
+      </Button>
+      <Button
         variant="primary"
         className="h-11 px-5"
         isDisabled={blocked}
@@ -254,6 +265,7 @@ function DraftEditor({ invoiceId }: { invoiceId: string }) {
       back
       wide
       title={notOnServer ? offline.title : number}
+      subtitle={`${patientName} · ${countLabel(visitDates.length, "visit")}`}
       aside={
         <>
           <StatusTag status={invoice.status} size="md" />
@@ -287,7 +299,7 @@ function DraftEditor({ invoiceId }: { invoiceId: string }) {
             {shownVisits.length === 0 ? (
               <p className="text-sm text-muted">This patient has no visits to add.</p>
             ) : (
-              <ul className="flex flex-col divide-y divide-separator rounded-2xl bg-surface shadow-surface">
+              <ul className="flex flex-col divide-y divide-separator rounded-2xl border border-border bg-surface">
                 {shownVisits.map((visit) => (
                   <li key={visit.id} className="flex min-h-12 items-center px-4">
                     <Checkbox
@@ -319,7 +331,7 @@ function DraftEditor({ invoiceId }: { invoiceId: string }) {
             <h2 id="lines-heading" className="text-[15px] font-semibold text-muted">
               Line items
             </h2>
-            <div className="flex flex-col divide-y divide-separator rounded-2xl bg-surface shadow-surface">
+            <div className="flex flex-col divide-y divide-separator rounded-2xl border border-border bg-surface">
               {lines.length === 0 ? (
                 <p className="px-4 py-3 text-sm text-muted">No line items yet.</p>
               ) : (
@@ -438,7 +450,7 @@ function DraftEditor({ invoiceId }: { invoiceId: string }) {
 
           <section
             aria-labelledby="totals-heading"
-            className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-surface"
+            className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4"
           >
             <h2 id="totals-heading" className="sr-only">
               Totals
@@ -475,9 +487,12 @@ function DraftEditor({ invoiceId }: { invoiceId: string }) {
         </div>
 
         <section aria-labelledby="preview-heading" className="flex min-w-0 flex-col gap-2">
-          <h2 id="preview-heading" className="text-[15px] font-semibold text-muted">
-            Live preview
-          </h2>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="preview-heading" className="text-[15px] font-semibold">
+              Live preview
+            </h2>
+            <span className="text-[13px] text-muted">Exactly what {billTo.name} receives</span>
+          </div>
           <InvoiceFrame
             title={
               notOnServer
@@ -538,21 +553,17 @@ function DraftEditor({ invoiceId }: { invoiceId: string }) {
                 </p>
               ))}
             </div>
-          ) : null}
+          ) : (
+            <p
+              role="status"
+              className="rounded-xl bg-success-soft px-4 py-3 text-sm text-foreground"
+            >
+              {notOnServer
+                ? "Ready to send once it reaches the server."
+                : `Ready to send. Everything ${billTo.name} needs is filled in.`}
+            </p>
+          )}
         </section>
-      </div>
-
-      <div className="flex justify-start">
-        <Button
-          variant="ghost"
-          className="h-11 px-3 text-danger"
-          onPress={() => {
-            setDeleteError(null);
-            setDeleting(true);
-          }}
-        >
-          Delete draft
-        </Button>
       </div>
 
       <PriceItemDialog
@@ -610,6 +621,16 @@ function DraftEditor({ invoiceId }: { invoiceId: string }) {
                 Download the PDF and send it to {patientName}. Once it's marked as sent, it can't be
                 changed.
               </p>
+              <div className="mt-4 flex items-center gap-3 rounded-xl bg-field-background px-4 py-3">
+                <FileText width={20} height={20} aria-hidden className="flex-none" />
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate font-medium">{number}.pdf</span>
+                  <span className="text-[13px] text-muted tabular-nums">
+                    {countLabel(visitDates.length, "visit")} · {formatCad(totals.totalCents)} ·{" "}
+                    {patientName}
+                  </span>
+                </div>
+              </div>
               {sendError ? (
                 <p role="alert" className="mt-3 text-sm text-danger">
                   {sendError}

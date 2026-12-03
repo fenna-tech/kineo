@@ -142,6 +142,7 @@ export class LiveStore implements PracticeStore {
   };
   deleteDraftInvoice: PracticeStore["deleteDraftInvoice"] = (invoiceId) =>
     this.writer.deleteDraftInvoice(invoiceId);
+  runMonthlyInvoices: PracticeStore["runMonthlyInvoices"] = () => this.writer.runMonthlyInvoices();
   setVisitOnInvoice: PracticeStore["setVisitOnInvoice"] = (invoiceId, visitId, included) =>
     this.writer.setVisitOnInvoice(invoiceId, visitId, included);
   addLine: PracticeStore["addLine"] = (invoiceId, priceItemId, quantity) =>

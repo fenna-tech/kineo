@@ -3,8 +3,8 @@ import { AlertDialog, Button } from "@heroui/react";
 import {
   billToSummary,
   formatCad,
+  formatDayMonth,
   invoiceNumberLabel,
-  invoiceDetailLine,
   invoiceTaxLabel,
   invoiceTotals,
   invoiceVisitDates,
@@ -33,11 +33,19 @@ function attempt(change: () => Promise<unknown>): void {
   });
 }
 
+const DAY_MS = 86_400_000;
+
+/** Whole days from one local date to another, never negative. */
+function daysBetween(from: string, to: string): number {
+  return Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS));
+}
+
 /**
- * A sent, paid or cancelled invoice: its tag, the total, who it's for and when it was
- * sent (paid, or cancelled), its visits and tax, and Record payment and Cancel invoice
- * while it's waiting. The invoice itself sits beside it, as the patient received it
- * (marked Cancelled once cancelled), with Download PDF to send it again.
+ * A sent, paid or cancelled invoice. The header holds its tag, who it's for and when it
+ * was sent (paid, or cancelled), with Record payment and Cancel invoice while it's
+ * waiting. Cards on the left show the total, Bill to, visits and tax; the invoice itself
+ * sits beside them, as the patient received it (marked Cancelled once cancelled), with
+ * Download PDF to send it again.
  */
 export function InvoiceDetail({ invoice }: { invoice: Invoice }) {
   const store = useStore();
@@ -59,6 +67,22 @@ export function InvoiceDetail({ invoice }: { invoice: Invoice }) {
   const patient = patients.find((candidate) => candidate.id === invoice.patientId);
   const patientName = patient?.fullName ?? "Unknown patient";
   const billTo = resolvedBillTo(invoice, patient ?? null);
+  const sentDay = invoice.sentAt ? localDateString(new Date(invoice.sentAt)) : null;
+  const event =
+    invoice.status === "cancelled" && invoice.cancelledAt
+      ? { word: "Cancelled", at: invoice.cancelledAt }
+      : invoice.status === "paid" && invoice.paidAt
+        ? { word: "Paid", at: invoice.paidAt }
+        : sentDay && invoice.sentAt
+          ? { word: "Sent", at: invoice.sentAt }
+          : null;
+  const eventDay = event ? localDateString(new Date(event.at)) : null;
+  const subtitle =
+    event && eventDay
+      ? `${patientName} · ${event.word} ${formatDayMonth(eventDay, today)}`
+      : patientName;
+  const waitingDays = invoice.status === "sent" && sentDay ? daysBetween(sentDay, today) : null;
+  const card = "flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4";
 
   async function recordPayment() {
     if (recording) return;
@@ -123,18 +147,68 @@ export function InvoiceDetail({ invoice }: { invoice: Invoice }) {
     <Screen
       back
       wide
-      large
-      eyebrow={<StatusTag status={invoice.status} size="md" />}
-      title={formatCad(totals.totalCents)}
-      subtitle={invoiceDetailLine(number, patientName, invoice, today)}
+      title={number}
+      aside={<StatusTag status={invoice.status} size="md" />}
+      subtitle={subtitle}
+      action={
+        invoice.status === "sent" ? (
+          <>
+            <Button variant="ghost" className="h-11" onPress={() => setConfirming(true)}>
+              Cancel invoice
+            </Button>
+            <PendingButton
+              variant="primary"
+              className="h-11 px-5"
+              pending={recording}
+              pendingLabel="Recording…"
+              onPress={() => void recordPayment()}
+            >
+              Record payment
+            </PendingButton>
+          </>
+        ) : invoice.status === "paid" ? (
+          <Button
+            variant="ghost"
+            className="h-11"
+            onPress={() => {
+              setUnpaidError(null);
+              setUnpaidOpen(true);
+            }}
+          >
+            Mark as unpaid
+          </Button>
+        ) : null
+      }
     >
       <div className="grid grid-cols-[2fr_3fr] items-start gap-8">
         <div className="flex flex-col items-start gap-4">
-          <section aria-labelledby="bill-to-heading" className="flex w-full flex-col gap-2">
-            <h2 id="bill-to-heading" className="text-[15px] font-semibold text-muted">
-              Bill to
-            </h2>
-            <div className="flex flex-col gap-2.5 rounded-2xl bg-surface p-4 shadow-surface">
+          <section aria-label="Total" className={`${card} w-full`}>
+            <p className="text-[13px] text-muted">Total</p>
+            <p className="text-[34px] leading-tight font-bold tracking-tight tabular-nums">
+              {formatCad(totals.totalCents)}
+            </p>
+            {sentDay ? (
+              <div className="flex gap-8 text-sm">
+                <div className="flex flex-col">
+                  <span className="text-[13px] text-muted">Sent</span>
+                  <span className="tabular-nums">{formatDayMonth(sentDay, today)}</span>
+                </div>
+                {waitingDays !== null ? (
+                  <div className="flex flex-col">
+                    <span className="text-[13px] text-muted">Waiting</span>
+                    <span className="tabular-nums">
+                      {waitingDays === 1 ? "1 day" : `${waitingDays} days`}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
+          <section aria-labelledby="bill-to-heading" className="flex w-full flex-col">
+            <div className={card}>
+              <h2 id="bill-to-heading" className="text-[15px] font-semibold">
+                Bill to
+              </h2>
               <div className="flex items-center justify-between gap-2">
                 <FundingChip
                   variant={billTo.kind === "funding" ? "funding" : "selfPay"}
@@ -156,7 +230,7 @@ export function InvoiceDetail({ invoice }: { invoice: Invoice }) {
               </p>
             </div>
           </section>
-          <dl className="flex w-full flex-col divide-y divide-separator rounded-2xl bg-surface shadow-surface">
+          <dl className="flex w-full flex-col divide-y divide-separator rounded-2xl border border-border bg-surface">
             <div className="flex min-h-13 items-center justify-between gap-4 px-4 py-2">
               <dt>Visits</dt>
               <dd className="text-right tabular-nums">
@@ -170,34 +244,6 @@ export function InvoiceDetail({ invoice }: { invoice: Invoice }) {
               </dd>
             </div>
           </dl>
-          {invoice.status === "sent" ? (
-            <div className="flex items-center gap-2">
-              <PendingButton
-                variant="primary"
-                className="h-11 px-5"
-                pending={recording}
-                pendingLabel="Recording…"
-                onPress={() => void recordPayment()}
-              >
-                Record payment
-              </PendingButton>
-              <Button variant="ghost" className="h-11" onPress={() => setConfirming(true)}>
-                Cancel invoice
-              </Button>
-            </div>
-          ) : null}
-          {invoice.status === "paid" ? (
-            <Button
-              variant="ghost"
-              className="h-11"
-              onPress={() => {
-                setUnpaidError(null);
-                setUnpaidOpen(true);
-              }}
-            >
-              Mark as unpaid
-            </Button>
-          ) : null}
         </div>
 
         <section aria-label="Invoice" className="flex flex-col items-start gap-3">
