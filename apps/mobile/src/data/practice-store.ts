@@ -4,6 +4,7 @@ import {
   watchPendingInvoices,
   watchPracticeData,
   type PracticeData,
+  type ProfileSettingsInput,
   type WatchableDatabase,
   type WritableDatabase,
   type WriteEnvironment,
@@ -103,6 +104,15 @@ export class PracticeStore {
 
   /** Whether some row couldn't be read this session, so it's missing from the screens. */
   hasRowsLeftOut = (): boolean => this.rowsLeftOut;
+
+  /**
+   * Finishes setting up a new practice: saves what kind of practice it is and how it
+   * bills, marks it set up and adds the built-in note templates. The onboarding gate
+   * closes by itself once the saved settings show.
+   */
+  completeOnboarding(input: ProfileSettingsInput) {
+    return this.writer.completeOnboarding(input);
+  }
 
   getState = (): PracticeState => this.state;
 

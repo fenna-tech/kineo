@@ -7,6 +7,7 @@ import { PendingButton } from "@/components/pending-button";
 import { ScreenLayout } from "@/components/screen";
 import { TermsAgreement } from "@/components/terms-agreement";
 import { Text } from "@/components/text";
+import { Wordmark } from "@/components/wordmark";
 
 /**
  * After "Continue with Google" made a new account: the Terms and Privacy agreement,
@@ -37,7 +38,7 @@ export function GoogleTerms({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <ScreenLayout eyebrow="Kineō" title="One more step">
+    <ScreenLayout eyebrow={<Wordmark size={24} />} title="One more step">
       <Text className="text-muted">
         Agree to the Terms and Privacy policy to finish creating your account.
       </Text>

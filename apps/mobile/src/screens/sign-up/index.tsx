@@ -14,6 +14,7 @@ import { rememberSignUpName } from "@/auth/sign-up-name";
 import { ScreenLayout } from "@/components/screen";
 import { TermsAgreement } from "@/components/terms-agreement";
 import { Text } from "@/components/text";
+import { Wordmark } from "@/components/wordmark";
 
 type Step = "details" | "code";
 
@@ -114,7 +115,7 @@ export function SignUp({
 
   return (
     <ScreenLayout
-      eyebrow="Kineō"
+      eyebrow={<Wordmark size={24} />}
       title={step === "code" ? "Check your email" : "Create your account"}
     >
       {step === "code" ? (

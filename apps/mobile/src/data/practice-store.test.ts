@@ -140,4 +140,41 @@ describe("PracticeStore", () => {
     setPending(["inv-1"]);
     expect(store.isInvoicePending("inv-1")).toBe(false);
   });
+
+  it("completes onboarding through the writer: saves the choices, marks it set up, adds templates", async () => {
+    const { store, writes } = setUp();
+    store.start();
+    const settings = await store.completeOnboarding({
+      practiceType: "care_home",
+      personTerm: null,
+      patientFieldGroups: null,
+      billingPayers: ["family", "funder"],
+      invoiceFrequency: "monthly",
+      draftDay: 5,
+    });
+    expect(settings.practiceType).toBe("care_home");
+    expect(settings.onboardedAt).toBe(NOW);
+    expect(settings.draftDay).toBe(5);
+    const settingsWrite = writes.find((write) => write.sql.includes("practice_settings"));
+    expect(settingsWrite?.parameters).toContain(NOW);
+    expect(settingsWrite?.parameters).toContain("monthly");
+    expect(settingsWrite?.parameters).toContain(JSON.stringify(["family", "funder"]));
+    expect(writes.some((write) => write.sql.includes("INSERT INTO note_templates"))).toBe(true);
+  });
+
+  it("refuses an onboarding with no payer, and writes nothing", async () => {
+    const { store, writes } = setUp();
+    store.start();
+    await expect(
+      store.completeOnboarding({
+        practiceType: "physio",
+        personTerm: null,
+        patientFieldGroups: null,
+        billingPayers: [],
+        invoiceFrequency: "per_visit",
+        draftDay: 1,
+      }),
+    ).rejects.toThrow("Choose between one and four different payers.");
+    expect(writes).toEqual([]);
+  });
 });

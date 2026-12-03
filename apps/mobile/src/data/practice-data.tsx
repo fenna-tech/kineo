@@ -81,6 +81,13 @@ export function usePracticeDataIfReady(): PracticeData | null {
   return useContext(DataContext);
 }
 
+/** The store, for what the writer doesn't cover (finishing onboarding). Needs a real database. */
+export function usePracticeStore(): PracticeStore {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error("usePracticeStore must be used inside PracticeDataProvider.");
+  return store;
+}
+
 /** The writer, for making changes (add a patient, save a note…). */
 export function usePracticeWriter(): PracticeWriter {
   const writer = useContext(WriterContext);

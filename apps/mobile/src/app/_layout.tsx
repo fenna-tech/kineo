@@ -31,6 +31,7 @@ import { createLocalPractice } from "@/data/local-practice";
 import { PracticeDataProvider } from "@/data/practice-data";
 import { LogoProvider } from "@/invoice/logo-context";
 import { clearLogoFiles } from "@/invoice/logo-files";
+import { OnboardingGate } from "@/screens/onboarding/gate";
 import { FirstSyncGateFor } from "@/sync/first-sync-gate";
 import { RejectionToasts } from "@/sync/rejection-toasts";
 
@@ -203,7 +204,9 @@ function SignedInPractice({ userId, children }: { userId: string; children: Reac
         <RejectionToasts connector={practice.connector} />
         <SignUpProfileName />
         <LogoProvider logos={practice.logos}>
-          <FirstSyncGateFor db={practice.db}>{children}</FirstSyncGateFor>
+          <FirstSyncGateFor db={practice.db}>
+            <OnboardingGate>{children}</OnboardingGate>
+          </FirstSyncGateFor>
         </LogoProvider>
       </PracticeDataProvider>
     </AccountContext.Provider>

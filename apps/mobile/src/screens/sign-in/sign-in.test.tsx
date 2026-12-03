@@ -94,7 +94,7 @@ beforeEach(() => {
 describe("Sign in", () => {
   it("emails a code, then signs in with it", async () => {
     await show(<SignIn onCreateAccount={() => {}} onNeedsTerms={() => {}} />);
-    expect(screen.getByText("Kineō")).toBeTruthy();
+    expect(screen.getByLabelText("Kineō")).toBeTruthy();
     expect(screen.getByText("Sign in")).toBeTruthy();
 
     await fireEvent.changeText(screen.getByLabelText("Email"), " sam@example.com ");
