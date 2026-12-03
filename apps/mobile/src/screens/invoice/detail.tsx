@@ -1,4 +1,5 @@
 import {
+  billToSummary,
   formatCad,
   invoiceNumberLabel,
   invoiceDetailLine,
@@ -135,13 +136,16 @@ export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Dat
     `${number} · `,
     "",
   );
+  // The record of who it went to: the funding and its recipient, or the patient (self-pay).
   const billToValue =
     billTo.kind === "funding"
-      ? [billTo.fundingName, ...billTo.details.map((detail) => detail.value)]
+      ? [billTo.fundingName, billTo.name]
           .map((part) => part.trim())
           .filter((part) => part !== "")
           .join(" · ")
       : `${billTo.name} · Self-pay`;
+  // "Bill for Riley Example · Billing number 4821", as on desktop.
+  const billFor = billToSummary(billTo, patientName);
 
   const footer =
     invoice.status === "sent" ? (
@@ -183,6 +187,7 @@ export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Dat
       <View className="gap-2">
         <Card accessibilityLabel="Bill to details" className="p-0">
           <DetailRow first label="Bill to" value={billToValue} />
+          {billFor === "" ? null : <DetailRow label="Details" value={billFor} />}
           {patient ? (
             <Pressable
               accessibilityRole="link"

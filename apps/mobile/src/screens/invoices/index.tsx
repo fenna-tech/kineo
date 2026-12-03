@@ -70,7 +70,7 @@ function InvoicesScreen({ group }: { group?: InvoiceGroupKey | undefined }) {
 
   return (
     <Screen title="Invoices">
-      <View className="-mt-3 gap-3">
+      <View className="-mt-4 gap-2">
         {/* One line of pills that scrolls sideways when the text is large. */}
         <ScrollView
           horizontal
@@ -84,29 +84,32 @@ function InvoicesScreen({ group }: { group?: InvoiceGroupKey | undefined }) {
             const pill = invoiceGroupPill(candidate);
             const selected = candidate.key === shownKey;
             return (
+              // A 44-tall target around the 32-tall pill.
               <Pressable
                 key={candidate.key}
                 accessibilityRole="tab"
                 accessibilityLabel={pill.accessibilityLabel}
                 accessibilityState={{ selected }}
                 onPress={() => router.setParams({ group: candidate.key })}
-                // 32 tall as drawn; the hit area reaches 44.
-                hitSlop={6}
-                className={`min-h-8 flex-row items-center gap-1 rounded-full px-2.5 active:opacity-70 ${
-                  selected ? "bg-foreground" : "border border-border bg-surface"
-                }`}
+                className="min-h-11 justify-center active:opacity-70"
               >
-                <Text
-                  className={`text-[13px] font-medium ${selected ? "text-background" : "text-foreground"}`}
+                <View
+                  className={`min-h-8 flex-row items-center gap-1 rounded-full px-2.5 ${
+                    selected ? "bg-foreground" : "border border-border bg-surface"
+                  }`}
                 >
-                  {INVOICE_GROUP_SHORT_LABELS[candidate.key]}
-                </Text>
-                <Text
-                  className={`text-[13px] font-medium tabular-nums ${selected ? "" : "text-muted"}`}
-                  style={selected ? { color: colors.borderStrong } : undefined}
-                >
-                  {candidate.invoices.length}
-                </Text>
+                  <Text
+                    className={`text-[13px] font-medium ${selected ? "text-background" : "text-foreground"}`}
+                  >
+                    {INVOICE_GROUP_SHORT_LABELS[candidate.key]}
+                  </Text>
+                  <Text
+                    className={`text-[13px] font-medium tabular-nums ${selected ? "" : "text-muted"}`}
+                    style={selected ? { color: colors.borderStrong } : undefined}
+                  >
+                    {candidate.invoices.length}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}

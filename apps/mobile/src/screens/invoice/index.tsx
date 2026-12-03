@@ -111,7 +111,9 @@ function InvoiceScreen({ invoiceId, today = new Date() }: { invoiceId: string; t
   const offline = notYetOnServerCopy("phone");
   const shownVisits = editorVisits(visits, invoice, false);
   const visitsOnIt = shownVisits.filter((visit) => visit.invoiceId === invoice.id).length;
-  const summary = `${patient?.fullName ?? "Unknown patient"} · ${countLabel(visitsOnIt, "visit")} · Saved on this device`;
+  // Offline, say the draft is safe on the phone (the notice above covers a new one not yet uploaded).
+  const savedHere = status?.connected === false && !waiting ? " · Saved on this device" : "";
+  const summary = `${patient?.fullName ?? "Unknown patient"} · ${countLabel(visitsOnIt, "visit")}${savedHere}`;
   const taxRate = invoice.taxEnabled
     ? invoice.taxRateBasisPoints
     : settings.defaultTaxRateBasisPoints;
@@ -221,6 +223,7 @@ function InvoiceScreen({ invoiceId, today = new Date() }: { invoiceId: string; t
           <Text className="shrink text-sm text-muted">{summary}</Text>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={showVisits ? "Done changing visits" : "Change visits"}
             accessibilityState={{ expanded: showVisits }}
             onPress={() => setShowVisits((shown) => !shown)}
             className="min-h-11 justify-center active:opacity-70"

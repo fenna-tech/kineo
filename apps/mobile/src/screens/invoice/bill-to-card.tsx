@@ -70,21 +70,23 @@ function Problem({ message }: { message: string }) {
 /** A text link in the card's corner, such as Change or Edit details. */
 function CardLink({
   label,
+  accessibilityLabel,
   onPress,
   expanded,
 }: {
   label: string;
+  accessibilityLabel?: string;
   onPress: () => void;
   expanded?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      {...(accessibilityLabel === undefined ? {} : { accessibilityLabel })}
       {...(expanded === undefined ? {} : { accessibilityState: { expanded } })}
       onPress={onPress}
-      // 20 tall as drawn; the hit area reaches 44.
-      hitSlop={12}
-      className="active:opacity-70"
+      // A 44-tall target that takes no more room than the text in the layout.
+      className="-my-3 min-h-11 justify-center active:opacity-70"
     >
       <Text className="text-[13px] font-medium text-link">{label}</Text>
     </Pressable>
@@ -179,6 +181,9 @@ export function BillToCard({
   const detailNeedsFixing =
     problems.some((problem) => problem.target.kind === "detail") ||
     Object.values(dateErrors).some(Boolean);
+  // Once a problem opens the fields they stay open, so fixing it never closes a field
+  // that's being typed in; the person closes them with Done.
+  if (detailNeedsFixing && !editingDetails) setEditingDetails(true);
   const showDetails = editingDetails || detailNeedsFixing;
   const recipientLine =
     billTo.kind === "funding"
@@ -215,6 +220,7 @@ export function BillToCard({
             <View className="self-start">
               <CardLink
                 label={showDetails ? "Done" : "Edit details"}
+                accessibilityLabel={showDetails ? "Done editing details" : "Edit details"}
                 expanded={showDetails}
                 onPress={() => setEditingDetails((open) => !open)}
               />

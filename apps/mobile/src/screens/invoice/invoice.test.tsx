@@ -164,7 +164,7 @@ describe("Invoice editor", () => {
     await renderEditor("draft");
     expect(screen.getByRole("header", { name: "INV-0004" })).toBeTruthy();
     expect(screen.getByText("Draft")).toBeTruthy();
-    expect(screen.getByText("Riley Example · 1 visit · Saved on this device")).toBeTruthy();
+    expect(screen.getByText("Riley Example · 1 visit")).toBeTruthy();
     expect(screen.getByLabelText("Back")).toBeTruthy();
 
     // Lines are collapsed to name, quantity and amount.
@@ -207,10 +207,7 @@ describe("Invoice editor", () => {
     await waitFor(() => expect(writes.length).toBe(4));
     expect(writes[2]?.parameters).toEqual([null, TEST_NOW, V_ON]);
 
-    // The first Done closes the visits (the Bill to sheet has its own).
-    const [closeVisits] = screen.getAllByRole("button", { name: "Done" });
-    if (!closeVisits) throw new Error("No Done for the visits.");
-    await fireEvent.press(closeVisits);
+    await fireEvent.press(screen.getByRole("button", { name: "Done changing visits" }));
     expect(screen.queryByLabelText("Visits")).toBeNull();
   });
 
@@ -847,11 +844,25 @@ describe("Bill to", () => {
     await setRows(billingRows(cleared));
     expect(await screen.findByText("Add the billing number before sending.")).toBeTruthy();
     // A missing detail keeps its field open, with no Done to close it.
-    expect(card().queryByText("Done")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Done editing details" })).toBeNull();
 
     await fireEvent.press(screen.getByText("Preview and send"));
     expect(mockRouter.navigate).not.toHaveBeenCalled();
     expect(screen.getByText("Add the billing number before sending.")).toBeTruthy();
+  });
+
+  it("keeps a missing detail's field open once it's filled in, until Done", async () => {
+    const cleared = fundedInvoice({
+      bill_to_details: JSON.stringify([{ id: DETAIL, label: "Billing number", value: "" }]),
+    });
+    const { setRows } = await renderBilling(cleared);
+    expect(screen.getByLabelText("Billing number")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Billing number"), "5555");
+    await fireEvent(screen.getByLabelText("Billing number"), "blur");
+    await setRows(billingRows(fundedInvoice()));
+    expect(screen.getByLabelText("Billing number")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Done editing details" }));
+    expect(screen.queryByLabelText("Billing number")).toBeNull();
   });
 
   it("goes to the preview when Bill to has nothing missing", async () => {
@@ -1082,7 +1093,10 @@ describe("Bill to on a sent invoice", () => {
       ...rows("sent"),
       invoices: [sentFunded],
     });
-    expect(screen.getByLabelText("Bill to: Autism Funding \u00b7 4821")).toBeTruthy();
+    expect(screen.getByLabelText("Bill to: Autism Funding \u00b7 Example Branch")).toBeTruthy();
+    expect(
+      screen.getByLabelText("Details: Bill for Riley Example \u00b7 Billing number 4821"),
+    ).toBeTruthy();
     // The tag shows once, over the amount.
     expect(screen.getAllByText("Waiting on payment")).toHaveLength(1);
     expect(screen.getByText(LOCKED)).toBeTruthy();
