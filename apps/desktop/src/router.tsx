@@ -7,6 +7,7 @@ import { Home } from "./screens/Home";
 import { Invoice } from "./screens/Invoice";
 import { InvoiceStyle } from "./screens/InvoiceStyle";
 import { Invoices } from "./screens/Invoices";
+import { MonthlyInvoices } from "./screens/MonthlyInvoices";
 import { NewPatient } from "./screens/NewPatient";
 import { Patient } from "./screens/Patient";
 import { PatientNote } from "./screens/PatientNote";
@@ -60,6 +61,12 @@ export const routes: RouteObject[] = [
   {
     path: "/invoices",
     element: gated(<Invoices />, (showBlocks) => <InvoicesSkeleton showBlocks={showBlocks} />),
+  },
+  {
+    path: "/invoices/monthly",
+    element: gated(<MonthlyInvoices />, (showBlocks) => (
+      <FormSkeleton title="Monthly invoices" wide showBlocks={showBlocks} />
+    )),
   },
   {
     path: "/invoices/:invoiceId",

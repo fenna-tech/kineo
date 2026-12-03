@@ -1420,8 +1420,9 @@ describe("DemoStore.runMonthlyInvoices", () => {
     });
     expect(byPatient(casey)).toMatchObject({ unitPriceCents: 160_000 });
     // Casey already had a draft, so no second one.
-    expect(store.getState().invoices.filter((i) => i.patientId === casey && i.status === "draft"))
-      .toHaveLength(1);
+    expect(
+      store.getState().invoices.filter((i) => i.patientId === casey && i.status === "draft"),
+    ).toHaveLength(1);
     expect(store.getState().invoices).toHaveLength(4);
   });
 
