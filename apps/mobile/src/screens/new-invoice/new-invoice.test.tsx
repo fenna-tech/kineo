@@ -96,7 +96,9 @@ describe("New invoice", () => {
     expect(screen.queryByText("Taped the knee.")).toBeNull();
     expect(screen.queryByText("Someone else's note.")).toBeNull();
     expect(
-      screen.getByText("A visit can be on one invoice only. Visits already invoiced aren't shown."),
+      screen.getByText(
+        "The draft and its number are made when you continue. Visits already on an invoice aren't shown.",
+      ),
     ).toBeTruthy();
   });
 
@@ -163,6 +165,29 @@ describe("New invoice", () => {
     expect(visitBox("8 Nov").props.accessibilityState).toMatchObject({ checked: true });
     expect(visitBox("4 Nov").props.accessibilityState).toMatchObject({ checked: false });
     expect(screen.getByText("Continue with 2 visits")).toBeTruthy();
+  });
+
+  it("shows what was done on each visit and what it comes to, from its items", async () => {
+    await renderPicker({
+      ...ROWS,
+      visit_items: [
+        {
+          id: "cccccccc-0000-4000-8000-000000000001",
+          owner_id: TEST_OWNER,
+          visit_id: V_OLD,
+          price_item_id: null,
+          name: "Physio session 60 min",
+          unit_price_cents: 12000,
+          quantity: 2,
+          position: 0,
+          created_at: "2026-11-04T17:00:00.000Z",
+        },
+      ],
+    });
+    expect(screen.getByText("Physio session 60 min × 2")).toBeTruthy();
+    expect(screen.getByText("$240.00")).toBeTruthy();
+    // A visit without items still shows its note's start.
+    expect(screen.getByText("Morning session.")).toBeTruthy();
   });
 
   it("says there's nothing to invoice when every visit is on one", async () => {
