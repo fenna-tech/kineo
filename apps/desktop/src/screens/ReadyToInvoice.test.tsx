@@ -17,7 +17,7 @@ describe("Ready to invoice", () => {
           `${patient.fullName}, ${visitCount} ${visitCount === 1 ? "visit" : "visits"}`,
       ),
     );
-    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Home" })).toBeTruthy();
   });
 
   it("opens a patient's page, where Create invoice starts the draft", async () => {

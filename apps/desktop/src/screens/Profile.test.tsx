@@ -88,7 +88,7 @@ describe("Your profile", () => {
       await user.click(screen.getByRole("button", { name: /^Your profile/ }));
       expect(router.state.location.pathname).toBe("/settings/profile");
 
-      await user.click(screen.getByRole("button", { name: "Back" }));
+      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
       expect(screen.queryByRole("alertdialog", { name: "Discard your changes?" })).toBeNull();
       expect(router.state.location.pathname).toBe("/settings");
     });
@@ -98,7 +98,7 @@ describe("Your profile", () => {
       await user.click(screen.getByRole("button", { name: /^Your profile/ }));
       await user.type(field("Full name"), " Jr.");
 
-      await user.click(screen.getByRole("button", { name: "Back" }));
+      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
       const dialog = within(
         await screen.findByRole("alertdialog", { name: "Discard your changes?" }),
       );
@@ -113,7 +113,7 @@ describe("Your profile", () => {
       await user.click(screen.getByRole("button", { name: /^Your profile/ }));
       await user.click(screen.getByRole("switch", { name: "Show phone on invoices" }));
 
-      await user.click(screen.getByRole("button", { name: "Back" }));
+      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
       const dialog = within(
         await screen.findByRole("alertdialog", { name: "Discard your changes?" }),
       );
@@ -127,7 +127,7 @@ describe("Your profile", () => {
       await user.clear(field("Clinic name"));
       await user.type(field("Clinic name"), "Sample Clinic");
 
-      await user.click(screen.getByRole("button", { name: "Back" }));
+      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
       const dialog = within(
         await screen.findByRole("alertdialog", { name: "Discard your changes?" }),
       );
@@ -145,7 +145,7 @@ describe("Your profile", () => {
       await user.click(screen.getByRole("button", { name: /^Your profile/ }));
       await user.type(field("Full name"), " Jr.");
 
-      await user.click(screen.getByRole("button", { name: "Back" }));
+      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
       const dialog = within(
         await screen.findByRole("alertdialog", { name: "Discard your changes?" }),
       );
@@ -165,7 +165,7 @@ describe("Your profile", () => {
       await user.click(screen.getByRole("button", { name: "Save profile" }));
       expect(await screen.findByText("Profile saved")).toBeTruthy();
 
-      await user.click(screen.getByRole("button", { name: "Back" }));
+      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
       expect(screen.queryByRole("alertdialog", { name: "Discard your changes?" })).toBeNull();
       expect(router.state.location.pathname).toBe("/settings");
     });

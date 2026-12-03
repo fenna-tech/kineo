@@ -9,8 +9,9 @@ import {
   searchPatients,
   todoCounts,
 } from "@kineo/shared";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { onPatientSearchFocusRequest } from "../components/searchFocus";
 import { Screen } from "../components/Screen";
 import type { NewPatientState } from "./NewPatient";
 import { usePracticeData } from "../data/PracticeStoreProvider";
@@ -28,7 +29,11 @@ const longDate = new Intl.DateTimeFormat("en-CA", {
 export function Home() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const { patients, visits, invoices, profile, priceItems } = usePracticeData();
+
+  // The sidebar's search (or Ctrl/Cmd+K) lands here and focuses this field.
+  useEffect(() => onPatientSearchFocusRequest(() => searchRef.current?.focus()), []);
 
   const today = localDateString(new Date());
   const recent = useMemo(() => recentRows(patients, visits, today), [patients, visits, today]);
@@ -66,7 +71,7 @@ export function Home() {
           <SearchField aria-label="Search patients" value={query} onChange={setQuery} fullWidth>
             <SearchField.Group className="h-11">
               <SearchField.SearchIcon />
-              <SearchField.Input placeholder="Search patients" />
+              <SearchField.Input ref={searchRef} placeholder="Search patients" />
               <SearchField.ClearButton aria-label="Clear search" />
             </SearchField.Group>
           </SearchField>

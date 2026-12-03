@@ -30,10 +30,10 @@ describe("Funding types", () => {
     ).toBeTruthy();
   });
 
-  it("shows no wordmark or tab bar at the top, as the other Settings screens", () => {
+  it("marks Funding as the current place in the sidebar", () => {
     renderApp("/settings/funding-types");
-    expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
-    expect(screen.getByRole("navigation", { name: "Legal" })).toBeTruthy();
+    const nav = within(screen.getByRole("navigation", { name: "Main" }));
+    expect(nav.getByRole("link", { name: "Funding" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("lists each type by name with who it bills, its details and its patients", () => {

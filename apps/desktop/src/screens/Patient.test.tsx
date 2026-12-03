@@ -44,7 +44,7 @@ describe("Patient: the note box", () => {
     renderApp(`/patients/${jordan}`);
     expect(screen.getByRole("heading", { level: 1, name: "Jordan Sample" })).toBeTruthy();
     expect(screen.getByText("Last visit 4 Nov · Shoulder rehab")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Patients" })).toBeTruthy();
   });
 
   it("has a note box titled with today's date, and no Copy last note or Clear", () => {

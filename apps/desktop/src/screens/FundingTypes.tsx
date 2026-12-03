@@ -57,7 +57,6 @@ export function FundingTypes() {
   return (
     <Screen
       back
-      backLabel="Back to Settings"
       title="Funding types"
       action={
         <Button

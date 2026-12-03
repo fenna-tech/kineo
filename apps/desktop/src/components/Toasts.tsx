@@ -1,8 +1,11 @@
 import { Toast, toast } from "@heroui/react";
 
-/** Shows toasts at the bottom of the window. Render once, at the root. */
+/**
+ * Shows toasts at the bottom left of the content area, just right of the 240px sidebar.
+ * Render once, at the root.
+ */
 export function ToastHost() {
-  return <Toast.Provider placement="bottom" />;
+  return <Toast.Provider placement="bottom start" className="start-[17rem]" />;
 }
 
 /**
