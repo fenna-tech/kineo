@@ -9,7 +9,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(76);
+select plan(83);
 
 -- Test data, inserted as the admin role (which bypasses RLS). Two practitioners,
 -- each with one row in every table. UUID last digits: a = user A, b = user B.
@@ -49,6 +49,10 @@ insert into public.patient_fundings (id, owner_id, patient_id, funding_type_id) 
    '00000000-0000-4000-8000-0000000009a0'),
   ('00000000-0000-4000-8000-0000000010b0', 'user_test_b', '00000000-0000-4000-8000-0000000004b0',
    '00000000-0000-4000-8000-0000000009b0');
+
+insert into public.note_templates (id, owner_id, name) values
+  ('00000000-0000-4000-8000-0000000011a0', 'user_test_a', 'Test Template A'),
+  ('00000000-0000-4000-8000-0000000011b0', 'user_test_b', 'Test Template B');
 
 -- Runs `sql` as a role (and Clerk user ID, if given) and returns how many rows it
 -- returned or changed, or the SQLSTATE if it failed. The role is reset afterwards so
@@ -164,6 +168,9 @@ select * from pg_temp.check_table('patient_fundings',
   '00000000-0000-4000-8000-0000000010a0', '00000000-0000-4000-8000-0000000010b0',
   $$insert into public.patient_fundings (owner_id, patient_id)
     values ('user_test_b', '00000000-0000-4000-8000-0000000004b0')$$);
+select * from pg_temp.check_table('note_templates',
+  '00000000-0000-4000-8000-0000000011a0', '00000000-0000-4000-8000-0000000011b0',
+  $$insert into public.note_templates (owner_id, name) values ('user_test_b', 'Planted')$$);
 
 -- User B's data is untouched after all of user A's attempts.
 select is(
