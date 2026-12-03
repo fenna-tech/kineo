@@ -1,11 +1,10 @@
-import { Button, FieldError, Input, Label, Modal, TextArea, TextField } from "@heroui/react";
+import { Button } from "@heroui/react";
 import { Plus } from "@gravity-ui/icons";
 import {
   activeFundingsFor,
   countLabel,
   daysInCalendarMonth,
   daysInResidence,
-  dayInputValue,
   endedFundingsFor,
   formatDayMonthYear,
   formatDayMonth,
@@ -13,10 +12,10 @@ import {
   formatFundingPeriod,
   formatCad,
   formatLastVisit,
-  formatNoteTitle,
   fundingEndedOn,
   formatTodayTitle,
   isNoteLocked,
+  noteWords,
   invoiceNumberLabel,
   invoiceTotals,
   isNoteShortened,
@@ -26,23 +25,19 @@ import {
   monthlyChargeCents,
   resolvedFieldGroups,
   noteExcerpt,
-  readVisitDateInput,
   uninvoicedVisits,
   visitItemsSummary,
-  visitOnDate,
   type InvoiceStatus,
   type PatientFunding,
   type Visit,
-  type VisitItem,
-  type VisitItemDraft,
 } from "@kineo/shared";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { FundingChip } from "../components/FundingChip";
 import { FundingDialog } from "../components/FundingDialog";
 import { PatientFacts } from "../components/PatientFacts";
 import { PatientDetailsDialog } from "../components/PatientDetailsDialog";
-import { VisitItemsField } from "../components/VisitItemsField";
+import { VisitActions } from "../components/VisitActions";
 import { VisitDateDialog } from "../components/VisitDateDialog";
 import { PendingButton } from "../components/PendingButton";
 import { Screen } from "../components/Screen";
@@ -61,7 +56,7 @@ function monthYear(year: number, month: number): string {
 }
 
 /** What is being done, so only that action's button shows it. */
-type Action = "save" | "edit" | "invoice";
+type Action = "invoice";
 
 /** Newest visit first; same-day visits by when they were created. */
 function newestFirst(a: Visit, b: Visit): number {
@@ -69,96 +64,10 @@ function newestFirst(a: Visit, b: Visit): number {
   return Date.parse(b.createdAt) - Date.parse(a.createdAt);
 }
 
-/** A visit's saved items as editable drafts, in position order. */
-function draftsFor(items: readonly VisitItem[], visitId: string): VisitItemDraft[] {
-  return items
-    .filter((item) => item.visitId === visitId)
-    .toSorted((a, b) => a.position - b.position)
-    .map(({ priceItemId, name, unitPriceCents, quantity }) => ({
-      priceItemId,
-      name,
-      unitPriceCents,
-      quantity,
-    }));
-}
-
-/** Edit items on a visit that isn't on an invoice. Mounted only while open. */
-function VisitItemsDialog({
-  visit,
-  title,
-  onClose,
-}: {
-  visit: Visit;
-  title: string;
-  onClose: () => void;
-}) {
-  const store = useStore();
-  const { visitItems, priceItems } = usePracticeData();
-  const [items, setItems] = useState(() => draftsFor(visitItems, visit.id));
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save() {
-    setSaving(true);
-    try {
-      await store.setVisitItems(visit.id, items);
-      notify("Items saved");
-      onClose();
-    } catch (caught) {
-      const message = userMessage(caught);
-      if (message === null) throw caught;
-      setError(message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Modal.Backdrop isOpen onOpenChange={(open) => (open ? null : onClose())}>
-      <Modal.Container>
-        <Modal.Dialog>
-          <Modal.Header>
-            <Modal.Heading>{title}</Modal.Heading>
-          </Modal.Header>
-          <Modal.Body className="flex flex-col gap-4">
-            <VisitItemsField
-              items={items}
-              onChange={(next) => {
-                setItems(next);
-                setError(null);
-              }}
-              priceItems={priceItems}
-            />
-            {error ? (
-              <p role="alert" className="text-sm text-danger">
-                {error}
-              </p>
-            ) : null}
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="ghost" className="h-11" onPress={onClose}>
-              Cancel
-            </Button>
-            <PendingButton
-              variant="primary"
-              className="h-11"
-              pending={saving}
-              pendingLabel="Saving…"
-              onPress={() => void save()}
-            >
-              Save items
-            </PendingButton>
-          </Modal.Footer>
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal.Backdrop>
-  );
-}
-
 /**
- * Patient: who they are, with two columns. On the left, a note box titled with
- * today's date (Replace note, and Save note filled); on the right, every visit with its invoice status and a line of its
- * note. "Create invoice" sits at the top right.
+ * Patient: who they are on the left; on the right, tabs for their visits (each with
+ * its invoice status, a line of its note and a "⋯" menu), invoices and funding.
+ * "New note" opens the note editor; "Create invoice" sits at the top right.
  */
 export function Patient() {
   const { patientId = "" } = useParams();
@@ -172,26 +81,15 @@ export function Patient() {
     fundingTypes,
     patientFundings,
     visitItems,
-    priceItems,
     settings,
     noteTemplates,
   } = usePracticeData();
   const [tab, setTab] = useState<Tab>("notes");
-  const composerRef = useRef<HTMLElement | null>(null);
   // The funding dialog: open for a new funding (null) or to edit one.
   const [dialog, setDialog] = useState<{ funding: PatientFunding | null } | null>(null);
-  const [note, setNote] = useState("");
   const [editing, setEditing] = useState(false);
-  // The note box's visit date as typed; null while it's today (the usual case).
-  const [visitDateText, setVisitDateText] = useState<string | null>(null);
-  const [dateError, setDateError] = useState<string | null>(null);
   // The visit whose date is being changed, if any.
   const [redating, setRedating] = useState<Visit | null>(null);
-  // The items chosen in the note box, saved with the visit.
-  const [noteItems, setNoteItems] = useState<VisitItemDraft[]>([]);
-  // The visit whose items are being edited, if any.
-  const [itemsVisit, setItemsVisit] = useState<{ visit: Visit; title: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const [expandedNotes, setExpandedNotes] = useState<Set<string>>(() => new Set());
   const busy = action !== null;
@@ -221,9 +119,7 @@ export function Patient() {
 
   const today = localDateString(new Date());
   const last = lastVisit(visits, patient.id);
-  const todaysVisit = visitOnDate(visits, patient.id, today);
   const toInvoice = uninvoicedVisits(patientVisits);
-  const noteIsEmpty = note.trim() === "";
   const statusOf = (visit: Visit): VisitStatus =>
     visit.invoiceId === null
       ? "uninvoiced"
@@ -232,19 +128,8 @@ export function Patient() {
     const status = statusOf(visit);
     return isNoteLocked(status === "uninvoiced" ? null : status);
   };
-  // Replace note changes the latest visit: today's once saved, otherwise the last one.
-  const latest = patientVisits[0] ?? null;
-  const latestLocked = latest !== null && lockedFor(latest);
-  // Buttons name the visit's day when it isn't today's.
-  const latestTarget =
-    latest !== null && latest.visitDate !== today ? formatDayMonth(latest.visitDate, today) : "";
   const groups = resolvedFieldGroups(settings);
-  const noteWords =
-    settings.practiceType === "care_home"
-      ? { singular: "care note", plural: "Care notes" }
-      : settings.practiceType === "support_worker"
-        ? { singular: "shift note", plural: "Shift notes" }
-        : { singular: "note", plural: "Notes" };
+  const words = noteWords(settings.practiceType);
   const stay = patient.profileDetails;
   const subtitle = [
     groups.includes("room") && stay.room ? `Room ${stay.room}` : null,
@@ -284,30 +169,7 @@ export function Patient() {
   })();
 
   function startNote() {
-    setTab("notes");
-    // The note box mounts with the Notes tab, so wait a frame before focusing it.
-    requestAnimationFrame(() => composerRef.current?.querySelector("textarea")?.focus());
-  }
-
-  function showNoteError(caught: unknown) {
-    const message = userMessage(caught);
-    if (message === null) throw caught;
-    setError(message);
-  }
-
-  /** Runs a note change; on success the box empties and a toast confirms it. */
-  async function changeNote(change: () => Promise<unknown>, kind: Action) {
-    setAction(kind);
-    try {
-      await change();
-      setNote("");
-      setError(null);
-      notify("Note saved");
-    } catch (caught) {
-      showNoteError(caught);
-    } finally {
-      setAction(null);
-    }
+    void navigate(`/patients/${patient?.id ?? ""}/note`);
   }
 
   async function invoiceVisits() {
@@ -325,43 +187,6 @@ export function Patient() {
       notifyError(message);
     } finally {
       setAction(null);
-    }
-  }
-
-  const typedDate = visitDateText === null ? null : readVisitDateInput(visitDateText, today);
-  const noteTitle = formatNoteTitle(typedDate?.ok ? typedDate.value : today, today, true);
-
-  function saveNote() {
-    if (!patient) return;
-    let visitDate: string | undefined;
-    if (typedDate) {
-      if (!typedDate.ok) {
-        setDateError(typedDate.message);
-        return;
-      }
-      visitDate = typedDate.value;
-    }
-    void changeNote(async () => {
-      await store.saveVisit(patient.id, note, visitDate, noteItems);
-      setVisitDateText(null);
-      setNoteItems([]);
-    }, "save");
-  }
-
-  async function deleteVisit(visit: Visit) {
-    try {
-      const deleted = await store.deleteVisit(visit.id);
-      notify("Visit deleted", () => {
-        store.restoreVisit(deleted).catch((caught: unknown) => {
-          const message = userMessage(caught);
-          if (message === null) throw caught;
-          notifyError(message);
-        });
-      });
-    } catch (caught) {
-      const message = userMessage(caught);
-      if (message === null) throw caught;
-      notifyError(message);
     }
   }
 
@@ -395,7 +220,7 @@ export function Patient() {
   const invoicesTab = tab === "invoices";
   const fundingTab = tab === "funding";
   const tabs: { key: Tab; label: string }[] = [
-    { key: "notes", label: noteWords.plural },
+    { key: "notes", label: words.Plural },
     { key: "invoices", label: `Invoices (${patientInvoices.length})` },
     { key: "funding", label: "Funding" },
   ];
@@ -431,7 +256,7 @@ export function Patient() {
             </PendingButton>
           ) : null}
           <Button variant="primary" className="h-11 px-5" onPress={startNote}>
-            {`New ${noteWords.singular}`}
+            {`New ${words.singular}`}
           </Button>
         </div>
       }
@@ -484,115 +309,6 @@ export function Patient() {
                     )}
                   </div>
                 ) : null}
-                <section
-                  aria-label="Today's note"
-                  ref={composerRef}
-                  className="flex flex-col gap-4 rounded-2xl border-2 border-border bg-surface p-6 focus-within:border-focus"
-                >
-                  <TextField
-                    value={note}
-                    onChange={(value) => {
-                      setNote(value);
-                      if (error) setError(null);
-                    }}
-                    isInvalid={error !== null}
-                  >
-                    <Label className="text-xl font-semibold">{noteTitle}</Label>
-                    <TextArea rows={12} placeholder="How did today go?" className="min-h-72" />
-                  </TextField>
-                  <VisitItemsField
-                    items={noteItems}
-                    onChange={setNoteItems}
-                    priceItems={priceItems}
-                  />
-                  {error ? (
-                    <p role="alert" className="text-sm text-danger">
-                      {error}
-                    </p>
-                  ) : null}
-                  <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div className="flex flex-col gap-1">
-                      {visitDateText === null ? (
-                        <span className="flex items-center text-[13px] text-muted">
-                          Visit date: today
-                          <Button
-                            variant="ghost"
-                            className="h-11 text-accent"
-                            onPress={() => setVisitDateText(dayInputValue(today))}
-                          >
-                            Change date
-                          </Button>
-                        </span>
-                      ) : (
-                        <TextField
-                          autoFocus
-                          value={visitDateText}
-                          onChange={(value) => {
-                            setVisitDateText(value);
-                            setDateError(null);
-                          }}
-                          isInvalid={dateError !== null}
-                          className="w-52"
-                        >
-                          <Label>Visit date</Label>
-                          <Input
-                            className="h-11"
-                            placeholder="e.g. 11 Nov 2026"
-                            autoComplete="off"
-                          />
-                          <FieldError>{dateError}</FieldError>
-                        </TextField>
-                      )}
-                      {todaysVisit ? (
-                        <span className="text-[13px] text-muted">
-                          {`Saved on this device · ${formatEdited(todaysVisit.noteEditedAt).toLowerCase()}`}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Button
-                        variant="ghost"
-                        className="h-11 text-accent"
-                        isDisabled={noteIsEmpty || busy || latest === null || latestLocked}
-                        onPress={() =>
-                          latest
-                            ? void changeNote(() => store.addToNote(latest.id, note), "edit")
-                            : null
-                        }
-                      >
-                        {latestTarget === "" ? "Add to note" : `Add to ${latestTarget} note`}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        className="h-11 text-accent"
-                        isDisabled={noteIsEmpty || busy || latest === null || latestLocked}
-                        onPress={() =>
-                          latest
-                            ? void changeNote(() => store.replaceNote(latest.id, note), "edit")
-                            : null
-                        }
-                      >
-                        {latestTarget === "" ? "Replace note" : `Replace ${latestTarget} note`}
-                      </Button>
-                      <PendingButton
-                        variant="secondary"
-                        className="h-11 px-5"
-                        pending={action === "save"}
-                        isDisabled={busy && action !== "save"}
-                        pendingLabel="Saving…"
-                        onPress={saveNote}
-                      >
-                        Save note
-                      </PendingButton>
-                    </div>
-                  </div>
-                  {latestLocked ? (
-                    <p className="text-[13px] text-muted">
-                      The last visit is on a paid invoice, so it's locked. Save a new note instead.
-                    </p>
-                  ) : null}
-                </section>
-
                 <section aria-labelledby="visits-heading" className="flex flex-col gap-3">
                   <h2 id="visits-heading" className="sr-only">
                     Visits
@@ -638,6 +354,13 @@ export function Patient() {
                                   </span>
                                 ) : null}
                                 <StatusTag status={statusOf(visit)} />
+                                <VisitActions
+                                  visit={visit}
+                                  onEdit={() =>
+                                    void navigate(`/patients/${patient.id}/note?visit=${visit.id}`)
+                                  }
+                                  onChangeDate={() => setRedating(visit)}
+                                />
                               </span>
                             </div>
                             <p className="text-sm font-medium">
@@ -664,71 +387,6 @@ export function Patient() {
                             {summary === "" ? null : (
                               <p className="text-sm text-muted">{summary}</p>
                             )}
-                            {(!isToday && !locked) || visit.invoiceId === null ? (
-                              <div className="-ml-3 flex flex-wrap gap-1">
-                                {!isToday && !locked ? (
-                                  <>
-                                    <Button
-                                      variant="ghost"
-                                      className="h-11"
-                                      isDisabled={noteIsEmpty || busy}
-                                      onPress={() =>
-                                        void changeNote(
-                                          () => store.addToNote(visit.id, note),
-                                          "edit",
-                                        )
-                                      }
-                                    >
-                                      Add to note
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      className="h-11"
-                                      isDisabled={noteIsEmpty || busy}
-                                      onPress={() =>
-                                        void changeNote(
-                                          () => store.replaceNote(visit.id, note),
-                                          "edit",
-                                        )
-                                      }
-                                    >
-                                      Replace note
-                                    </Button>
-                                  </>
-                                ) : null}
-                                {visit.invoiceId === null ? (
-                                  <>
-                                    <Button
-                                      variant="ghost"
-                                      className="h-11"
-                                      aria-label={`Edit items, ${date}`}
-                                      isDisabled={busy}
-                                      onPress={() => setItemsVisit({ visit, title: date })}
-                                    >
-                                      Edit items
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      className="h-11"
-                                      aria-label={`Change date, ${date}`}
-                                      isDisabled={busy}
-                                      onPress={() => setRedating(visit)}
-                                    >
-                                      Change date
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      className="h-11"
-                                      aria-label={`Delete visit, ${date}`}
-                                      isDisabled={busy}
-                                      onPress={() => void deleteVisit(visit)}
-                                    >
-                                      Delete visit
-                                    </Button>
-                                  </>
-                                ) : null}
-                              </div>
-                            ) : null}
                           </li>
                         );
                       })}
@@ -881,13 +539,6 @@ export function Patient() {
           </div>
         </div>
       </div>
-      {itemsVisit ? (
-        <VisitItemsDialog
-          visit={itemsVisit.visit}
-          title={`Items for ${itemsVisit.title}`}
-          onClose={() => setItemsVisit(null)}
-        />
-      ) : null}
       {redating ? <VisitDateDialog visit={redating} onClose={() => setRedating(null)} /> : null}
       {dialog ? (
         <FundingDialog patient={patient} funding={dialog.funding} onClose={() => setDialog(null)} />

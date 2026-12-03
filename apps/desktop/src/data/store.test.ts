@@ -233,6 +233,62 @@ describe("DemoStore", () => {
       expect(() => store.saveVisit("missing", "Note")).toThrow(StoreError);
     });
 
+    describe("structured notes", () => {
+      const soap = createDemoState().noteTemplates[0];
+      if (!soap) throw new Error("Demo has no template.");
+      const sections = { subjective: "Knee feels better.", plan: "Keep exercising." };
+
+      it("saves the template and sections and builds the note text", () => {
+        const store = testStore();
+        const visit = store.saveVisit(riley, "ignored", undefined, [], {
+          templateId: soap.id,
+          sections,
+        });
+        expect(visit).toMatchObject({ templateId: soap.id, sections });
+        expect(visit.note).toBe("Subjective: Knee feels better.\nPlan: Keep exercising.");
+        expect(visitSchema.safeParse(visit).success).toBe(true);
+      });
+
+      it("refuses empty sections, an unknown template or foreign section ids", () => {
+        const store = testStore();
+        expect(() =>
+          store.saveVisit(riley, "", undefined, [], { templateId: soap.id, sections: {} }),
+        ).toThrow(NoteRuleError);
+        expect(() =>
+          store.saveVisit(riley, "", undefined, [], { templateId: "missing", sections }),
+        ).toThrow(StoreError);
+        expect(() =>
+          store.saveVisit(riley, "", undefined, [], {
+            templateId: soap.id,
+            sections: { other: "Text" },
+          }),
+        ).toThrow(NoteRuleError);
+      });
+
+      it("rewrites a visit's sections until the invoice is paid", () => {
+        const store = testStore();
+        const visit = store.saveVisit(riley, "", undefined, [], {
+          templateId: soap.id,
+          sections,
+        });
+        const next = store.saveVisitSections(visit.id, soap.id, { plan: "Rest." });
+        expect(next).toMatchObject({ note: "Plan: Rest.", sections: { plan: "Rest." } });
+        expect(() => store.saveVisitSections(paidVisit, soap.id, sections)).toThrow(NoteRuleError);
+        expect(store.getState().visits.find((v) => v.id === paidVisit)?.sections).toBeNull();
+      });
+
+      it("clears the template and sections on add to note and replace note", () => {
+        const store = testStore();
+        const make = () =>
+          store.saveVisit(riley, "", undefined, [], { templateId: soap.id, sections });
+        const added = store.addToNote(make().id, "More.");
+        expect(added).toMatchObject({ templateId: null, sections: null });
+        expect(added.note).toContain("More.");
+        const replaced = store.replaceNote(make().id, "Plain.");
+        expect(replaced).toMatchObject({ templateId: null, sections: null, note: "Plain." });
+      });
+    });
+
     it("adds to and replaces notes until the invoice is paid", () => {
       const store = testStore();
       expect(store.addToNote(rileyVisit, "First line.").note).toBe("First line.");

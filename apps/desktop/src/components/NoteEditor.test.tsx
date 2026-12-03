@@ -1,0 +1,104 @@
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DemoPracticeStore } from "../data/demoPracticeStore";
+import { PracticeStoreProvider, usePracticeData } from "../data/PracticeStoreProvider";
+import { DemoStore } from "../data/store";
+import { NoteEditor } from "./NoteEditor";
+import {
+  NoteSuggestionProvider,
+  SUGGESTION_DELAY_MS,
+  type SuggestionSource,
+} from "./NoteSuggestion";
+
+const morgan = "5eed0000-0000-4000-8000-000000000201";
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(2026, 10, 12, 10, 42));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function Editor({ onTemplateChange }: { onTemplateChange?: (id: string | null) => void }) {
+  const { patients, noteTemplates } = usePracticeData();
+  const patient = patients.find((candidate) => candidate.id === morgan);
+  const soap = noteTemplates.find((template) => template.isDefault);
+  if (!patient || !soap) throw new Error("Demo data is missing");
+  return (
+    <NoteEditor
+      patient={patient}
+      visit={null}
+      noteWord="note"
+      templates={noteTemplates}
+      templateId={soap.id}
+      onTemplateChange={onTemplateChange ?? (() => undefined)}
+      onMenuOpenChange={() => undefined}
+      onDone={() => undefined}
+      onDiscard={() => undefined}
+    />
+  );
+}
+
+function setup(source: SuggestionSource | null) {
+  const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+  render(
+    <MemoryRouter>
+      <PracticeStoreProvider store={new DemoPracticeStore(new DemoStore())}>
+        <NoteSuggestionProvider source={source}>
+          <Editor />
+        </NoteSuggestionProvider>
+      </PracticeStoreProvider>
+    </MemoryRouter>,
+  );
+  return user;
+}
+
+const source: SuggestionSource = { suggest: () => Promise.resolve(" and improving.") };
+
+async function typeAndWait(user: ReturnType<typeof setup>, text: string) {
+  await user.type(screen.getByRole("textbox", { name: "Assessment" }), text);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(SUGGESTION_DELAY_MS + 50);
+  });
+}
+
+describe("NoteEditor suggestions", () => {
+  it("shows no hint without a suggestion source", async () => {
+    const user = setup(null);
+    await typeAndWait(user, "Good progress");
+    expect(screen.queryByText("to accept")).toBeNull();
+  });
+
+  it("shows the hint under the focused field, and Tab accepts the suggestion", async () => {
+    const user = setup(source);
+    await typeAndWait(user, "Good progress");
+    expect(screen.getByText("to accept")).toBeTruthy();
+    await user.keyboard("{Tab}");
+    expect(screen.getByRole("textbox", { name: "Assessment" })).toHaveProperty(
+      "value",
+      "Good progress and improving.",
+    );
+    expect(screen.queryByText("to accept")).toBeNull();
+  });
+
+  it("dismisses the suggestion with Esc and leaves the text alone", async () => {
+    const user = setup(source);
+    await typeAndWait(user, "Good progress");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("to accept")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Assessment" })).toHaveProperty(
+      "value",
+      "Good progress",
+    );
+  });
+
+  it("hides the hint when the field loses focus", async () => {
+    const user = setup(source);
+    await typeAndWait(user, "Good progress");
+    await user.click(screen.getByRole("textbox", { name: "Plan" }));
+    expect(screen.queryByText("to accept")).toBeNull();
+  });
+});

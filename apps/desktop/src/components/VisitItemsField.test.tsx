@@ -28,15 +28,15 @@ describe("VisitItemsField", () => {
   it("lists the price list with prices and adds the chosen item", async () => {
     const user = userEvent.setup();
     render(<Harness />);
-    expect(screen.getByText("Items (optional)")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "+ Add item" }));
+    expect(screen.getByText("Items for this visit")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add item" }));
     expect(
       await screen.findByRole("menuitem", { name: "Follow-up treatment · $95.00" }),
     ).toBeTruthy();
     await user.click(screen.getByRole("menuitem", { name: "Initial assessment · $120.00" }));
     expect(screen.getByText("Initial assessment")).toBeTruthy();
     expect(screen.getByText("$120.00")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "+ Add item" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add item" })).toBeTruthy();
   });
 
   it("raises the quantity, never below 1, and removes a row", async () => {
@@ -68,6 +68,6 @@ describe("VisitItemsField", () => {
     expect(screen.getByRole("link", { name: "Price list" }).getAttribute("href")).toBe(
       "/settings/price-list",
     );
-    expect(screen.queryByRole("button", { name: "+ Add item" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add item" })).toBeNull();
   });
 });

@@ -11,9 +11,9 @@ import {
 import { Link } from "react-router";
 
 /**
- * The items on a visit, chosen from the price list: a row each with a quantity
- * stepper, and "+ Add item" to pick more. Shared by the note box and the Edit
- * items dialog.
+ * The items on a visit, chosen from the price list: "Items for this visit" with
+ * "Add item" at the right, and a filled row each with a quantity stepper, amount and
+ * remove. Used by the note editor.
  */
 export function VisitItemsField({
   items,
@@ -25,22 +25,51 @@ export function VisitItemsField({
   priceItems: readonly Pick<PriceItem, "id" | "name" | "unitPriceCents">[];
 }) {
   return (
-    <div role="group" aria-labelledby="visit-items-label" className="flex flex-col gap-1">
-      <span id="visit-items-label" className="text-sm font-medium">
-        Items (optional)
-      </span>
+    <div role="group" aria-labelledby="visit-items-label" className="flex flex-col gap-2">
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <span id="visit-items-label" className="text-sm font-medium">
+          Items for this visit
+        </span>
+        {priceItems.length === 0 ? null : (
+          <Dropdown>
+            <Button variant="ghost" className="-mr-3 h-11 text-accent">
+              Add item
+            </Button>
+            <Dropdown.Popover placement="bottom end" className="min-w-80">
+              <Dropdown.Menu
+                aria-label="Price list"
+                onAction={(key) => {
+                  const chosen = priceItems.find((candidate) => candidate.id === key);
+                  if (chosen) onChange(addItemToDraft(items, chosen));
+                }}
+              >
+                {priceItems.map((item) => (
+                  <Dropdown.Item
+                    key={item.id}
+                    id={item.id}
+                    textValue={`${item.name} · ${formatCad(item.unitPriceCents)}`}
+                    className="min-h-11"
+                  >
+                    {`${item.name} · ${formatCad(item.unitPriceCents)}`}
+                  </Dropdown.Item>
+                ))}
+              </Dropdown.Menu>
+            </Dropdown.Popover>
+          </Dropdown>
+        )}
+      </div>
       {items.length > 0 ? (
-        <ul aria-label="Chosen items" className="flex flex-col">
+        <ul aria-label="Chosen items" className="flex flex-col gap-2">
           {items.map((item, index) => (
             <li
               key={item.priceItemId ?? `${item.name}-${index}`}
-              className="flex min-h-11 items-center gap-3"
+              className="flex min-h-12 items-center gap-3 rounded-xl bg-(--subtle) px-3"
             >
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.name}</span>
-              <span className="text-sm text-muted tabular-nums">
+              <span className="w-20 text-right text-sm tabular-nums">
                 {formatCad(item.unitPriceCents)}
               </span>
-              <div className="flex items-center">
+              <div className="flex items-center rounded-lg border border-border bg-surface">
                 <Button
                   isIconOnly
                   variant="ghost"
@@ -90,35 +119,7 @@ export function VisitItemsField({
             Price list
           </Link>
         </p>
-      ) : (
-        <div className="-ml-3">
-          <Dropdown>
-            <Button variant="ghost" className="h-11 text-accent">
-              + Add item
-            </Button>
-            <Dropdown.Popover placement="bottom start" className="min-w-80">
-              <Dropdown.Menu
-                aria-label="Price list"
-                onAction={(key) => {
-                  const chosen = priceItems.find((candidate) => candidate.id === key);
-                  if (chosen) onChange(addItemToDraft(items, chosen));
-                }}
-              >
-                {priceItems.map((item) => (
-                  <Dropdown.Item
-                    key={item.id}
-                    id={item.id}
-                    textValue={`${item.name} · ${formatCad(item.unitPriceCents)}`}
-                    className="min-h-11"
-                  >
-                    {`${item.name} · ${formatCad(item.unitPriceCents)}`}
-                  </Dropdown.Item>
-                ))}
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

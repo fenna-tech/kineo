@@ -121,8 +121,10 @@ export class LiveStore implements PracticeStore {
   };
   updatePatient: PracticeStore["updatePatient"] = (patientId, input) =>
     this.writer.updatePatient(patientId, input);
-  saveVisit: PracticeStore["saveVisit"] = (patientId, note, visitDate, items) =>
-    this.writer.saveVisit(patientId, note, visitDate, items);
+  saveVisit: PracticeStore["saveVisit"] = (patientId, note, visitDate, items, structured) =>
+    this.writer.saveVisit(patientId, note, visitDate, items, structured);
+  saveVisitSections: PracticeStore["saveVisitSections"] = (visitId, templateId, sections) =>
+    this.writer.saveVisitSections(visitId, templateId, sections);
   setVisitItems: PracticeStore["setVisitItems"] = (visitId, items) =>
     this.writer.setVisitItems(visitId, items);
   setVisitDate: PracticeStore["setVisitDate"] = (visitId, visitDate) =>

@@ -1,5 +1,12 @@
+import { FileText } from "@gravity-ui/icons";
 import { Button, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
-import { dayInputValue, localDateString, readVisitDateInput, type Visit } from "@kineo/shared";
+import {
+  dayInputValue,
+  formatDayMonth,
+  localDateString,
+  readVisitDateInput,
+  type Visit,
+} from "@kineo/shared";
 import { useState, type FormEvent } from "react";
 import { useStore } from "../data/PracticeStoreProvider";
 import { PendingButton } from "./PendingButton";
@@ -7,14 +14,19 @@ import { notify, notifyError } from "./Toasts";
 import { userMessage } from "./userMessage";
 
 /**
- * Change date on a visit that isn't on an invoice: "Visit date" (typed like
- * "11 Nov 2026") and Save date. Mount it only while it's open.
+ * Change visit date on a visit that isn't on an invoice: "Visit date" (typed like
+ * "11 Nov 2026") and a Change date button. Dates can't be in the future. Mount it
+ * only while it's open.
  */
 export function VisitDateDialog({ visit, onClose }: { visit: Visit; onClose: () => void }) {
   const store = useStore();
   const [text, setText] = useState(() => dayInputValue(visit.visitDate));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const today = localDateString(new Date());
+  const typed = readVisitDateInput(text, today);
+  const titleDate = formatDayMonth(typed.ok ? typed.value : visit.visitDate, today);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -48,9 +60,14 @@ export function VisitDateDialog({ visit, onClose }: { visit: Visit; onClose: () 
         <Modal.Dialog>
           <form onSubmit={(event) => void save(event)} noValidate>
             <Modal.Header>
-              <Modal.Heading>Change date</Modal.Heading>
+              <Modal.Heading>Change visit date</Modal.Heading>
+              <Modal.CloseTrigger />
             </Modal.Header>
             <Modal.Body className="flex flex-col gap-4">
+              <p className="text-sm text-muted">
+                Only visits that aren&apos;t on an invoice can change date. Dates can&apos;t be in
+                the future.
+              </p>
               <TextField
                 autoFocus
                 value={text}
@@ -61,22 +78,29 @@ export function VisitDateDialog({ visit, onClose }: { visit: Visit; onClose: () 
                 isInvalid={error !== null}
               >
                 <Label>Visit date</Label>
-                <Input className="h-11" placeholder="e.g. 11 Nov 2026" autoComplete="off" />
+                <Input className="h-9" placeholder="e.g. 11 Nov 2026" autoComplete="off" />
                 <FieldError>{error}</FieldError>
+                {error === null ? (
+                  <p className="text-xs text-muted">Typed like 11 Nov 2026</p>
+                ) : null}
               </TextField>
+              <p className="flex items-center gap-2 rounded-lg bg-default px-3 py-2 text-sm text-muted">
+                <FileText aria-hidden className="size-4 shrink-0" />
+                <span>{`The note title becomes "Visit on ${titleDate}".`}</span>
+              </p>
             </Modal.Body>
             <Modal.Footer>
-              <Button variant="ghost" className="h-11" onPress={onClose}>
+              <Button variant="ghost" className="h-9" onPress={onClose}>
                 Cancel
               </Button>
               <PendingButton
                 type="submit"
                 variant="primary"
-                className="h-11"
+                className="h-9"
                 pending={saving}
                 pendingLabel="Saving…"
               >
-                Save date
+                Change date
               </PendingButton>
             </Modal.Footer>
           </form>

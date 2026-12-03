@@ -70,7 +70,7 @@ describe("New patient", () => {
     expect(router.state.location.pathname).toBe(`/patients/${added?.id ?? ""}`);
     // The patient's page draws just after the move; wait for it.
     expect(await screen.findByRole("heading", { level: 1, name: "Sky Example" })).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: /^Today, \d+ \w+$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New note" })).toBeTruthy();
   });
 
   it("needs a full name and says so under the field", async () => {

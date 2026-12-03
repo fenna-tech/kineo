@@ -325,9 +325,24 @@ describe("LiveStore", () => {
     const { store } = setup();
     const items = [{ priceItemId: null, name: "Item", unitPriceCents: 100, quantity: 1 }];
     await store.saveVisit("p", "note", "2026-11-01", items);
-    expect(mocks.writer.saveVisit).toHaveBeenCalledWith("p", "note", "2026-11-01", items);
+    expect(mocks.writer.saveVisit).toHaveBeenCalledWith(
+      "p",
+      "note",
+      "2026-11-01",
+      items,
+      undefined,
+    );
     await store.setVisitItems("v", items);
     expect(mocks.writer.setVisitItems).toHaveBeenCalledWith("v", items);
+  });
+
+  it("passes a structured note and section rewrites through to the writer", async () => {
+    const { store } = setup();
+    const structured = { templateId: "t", sections: { plan: "Rest." } };
+    await store.saveVisit("p", "", undefined, [], structured);
+    expect(mocks.writer.saveVisit).toHaveBeenCalledWith("p", "", undefined, [], structured);
+    await store.saveVisitSections("v", "t", { plan: "More rest." });
+    expect(mocks.writer.saveVisitSections).toHaveBeenCalledWith("v", "t", { plan: "More rest." });
   });
 
   it("uploads logos into the practitioner's folder and reads them back", async () => {
