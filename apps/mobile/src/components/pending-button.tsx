@@ -22,7 +22,7 @@ export function PendingButton({
   label: string;
   onPress: () => void;
   isDisabled?: boolean;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "outline" | "ghost";
   className?: string;
 }) {
   const colors = useThemeColors();

@@ -34,6 +34,8 @@ interface ScreenProps {
   back?: boolean;
   /** What the back arrow says to a screen reader, when "Back" isn't specific enough ("Back to Riley"). */
   backLabel?: string;
+  /** Where the back arrow goes, when it isn't back in the navigator (a step in a flow). */
+  onBack?: () => void;
   /** The screen's one primary button, pinned above the tab bar while the rest scrolls. */
   footer?: ReactNode;
   children?: ReactNode;
@@ -61,6 +63,7 @@ export function ScreenLayout({
   subtitle,
   back = false,
   backLabel = "Back",
+  onBack,
   footer,
   inFront = true,
   children,
@@ -96,7 +99,7 @@ export function ScreenLayout({
         <View className="gap-6 px-4">
           {back ? (
             <View style={{ height: BACK_ROW }} className="justify-center">
-              <BackButton label={backLabel} />
+              <BackButton label={backLabel} onBack={onBack} />
             </View>
           ) : null}
           <View className={large ? "gap-2" : "gap-1"}>
@@ -166,7 +169,7 @@ export function ScreenLayout({
   );
 }
 
-function BackButton({ label }: { label: string }) {
+function BackButton({ label, onBack }: { label: string; onBack?: (() => void) | undefined }) {
   const colors = useThemeColors();
   return (
     <Button
@@ -174,7 +177,7 @@ function BackButton({ label }: { label: string }) {
       variant="ghost"
       accessibilityLabel={label}
       className="-ml-3 size-11"
-      onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))}
     >
       <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
         <Path

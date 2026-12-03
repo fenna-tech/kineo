@@ -86,7 +86,7 @@ export function FirstSyncGate({
     <Splash label="Getting your data">
       <Text
         accessibilityRole="header"
-        className="text-center text-[17px] font-semibold text-foreground"
+        className="text-center text-[20px] font-semibold text-foreground"
       >
         {copy.heading}
       </Text>

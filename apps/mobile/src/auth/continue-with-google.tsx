@@ -45,7 +45,7 @@ export function ContinueWithGoogle({
 
   return (
     <PendingButton
-      variant="secondary"
+      variant="outline"
       pending={busy}
       pendingLabel="Opening Google…"
       label="Continue with Google"

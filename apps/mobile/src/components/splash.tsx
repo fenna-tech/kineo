@@ -4,8 +4,8 @@ import { View } from "react-native";
 import { Wordmark } from "./wordmark";
 
 /**
- * A full-screen wait: the wordmark, a small spinner, and optionally a short status
- * message (announced once to screen readers). Used for the first sync.
+ * A full-screen wait: the wordmark, an optional short status message (announced once to
+ * screen readers), then a small spinner. Used for the first sync.
  */
 export function Splash({ label, children }: { label: string; children?: ReactNode }) {
   return (
@@ -14,7 +14,6 @@ export function Splash({ label, children }: { label: string; children?: ReactNod
       className="flex-1 items-center justify-center gap-5 bg-background px-10"
     >
       <Wordmark size={32} />
-      <Spinner accessibilityLabel={label} />
       {children ? (
         <View
           accessibilityRole="alert"
@@ -24,6 +23,8 @@ export function Splash({ label, children }: { label: string; children?: ReactNod
           {children}
         </View>
       ) : null}
+      {/* Indeterminate: no counts, as the first sync's progress isn't known. */}
+      <Spinner accessibilityLabel={label} />
     </View>
   );
 }

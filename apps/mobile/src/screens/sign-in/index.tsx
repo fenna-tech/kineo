@@ -13,6 +13,7 @@ import { ContinueWithGoogle } from "@/auth/continue-with-google";
 import { PendingButton } from "@/components/pending-button";
 import { ScreenLayout } from "@/components/screen";
 import { Text } from "@/components/text";
+import { Wordmark } from "@/components/wordmark";
 
 type Step = "email" | "code" | "password";
 
@@ -166,10 +167,28 @@ export function SignIn({
   const formError = errorFor("form");
 
   return (
-    <ScreenLayout eyebrow="Kineō" title={step === "code" ? "Check your email" : "Sign in"}>
+    <ScreenLayout
+      eyebrow={<Wordmark size={24} />}
+      title={step === "code" ? "Check your email" : "Sign in"}
+      large
+      footer={
+        step === "email" ? (
+          <View className="flex-row flex-wrap items-center justify-center">
+            <Text className="text-sm text-muted">New to Kineō?</Text>
+            <Button variant="ghost" className="min-h-11 px-2" onPress={onCreateAccount}>
+              Create an account
+            </Button>
+          </View>
+        ) : undefined
+      }
+    >
       {step === "code" ? (
         <Text className="text-muted">We sent a code to {email.trim()}.</Text>
-      ) : null}
+      ) : (
+        <Text className="text-muted">
+          Notes and invoices for your practice, on your phone and computer.
+        </Text>
+      )}
 
       {step === "email" ? (
         <View className="gap-5">
@@ -177,6 +196,11 @@ export function SignIn({
           <Button className="min-h-11" isDisabled={busy} onPress={sendCode}>
             Email me a code
           </Button>
+          <View className="flex-row items-center gap-3" accessibilityElementsHidden>
+            <View className="h-px flex-1 bg-border" />
+            <Text className="text-sm text-muted">or</Text>
+            <View className="h-px flex-1 bg-border" />
+          </View>
           <ContinueWithGoogle
             onNeedsTerms={onNeedsTerms}
             onError={(message) => setError(message === null ? null : { field: "form", message })}
@@ -184,12 +208,6 @@ export function SignIn({
           <Button variant="ghost" className="min-h-11" onPress={() => go("password")}>
             Use a password instead
           </Button>
-          <View className="flex-row flex-wrap items-center justify-center">
-            <Text className="text-sm text-muted">New to Kineō?</Text>
-            <Button variant="ghost" className="min-h-11 px-2" onPress={onCreateAccount}>
-              Create an account
-            </Button>
-          </View>
         </View>
       ) : null}
 
