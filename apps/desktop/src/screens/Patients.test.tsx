@@ -76,8 +76,8 @@ describe("Patients list", () => {
     await user.type(screen.getByPlaceholderText("Search by name"), "Zzz");
     expect(screen.getByText("No patients match “Zzz”")).toBeTruthy();
     expect(screen.getByText("Check the spelling, or add them now if they're new.")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "New patient" })).toHaveLength(2);
-    await user.click(screen.getAllByRole("button", { name: "Clear search" }).at(-1)!);
+    expect(screen.getAllByRole("button", { name: "New patient" })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Show all patients" }));
     expect(screen.queryByText("No patients match “Zzz”")).toBeNull();
   });
 

@@ -134,7 +134,7 @@ describe("Home", () => {
     const { user } = renderApp();
     await user.type(screen.getByRole("searchbox", { name: "Search patients" }), "  zed ");
     expect(screen.getByText("No patients match “zed”.")).toBeTruthy();
-    await user.click(screen.getAllByRole("button", { name: "Clear search" }).at(-1)!);
+    await user.click(screen.getByRole("button", { name: "Show all patients" }));
     expect(screen.queryByText("No patients match “zed”.")).toBeNull();
   });
 

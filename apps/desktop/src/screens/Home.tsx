@@ -172,7 +172,7 @@ export function Home() {
             </p>
             <div className="flex gap-2">
               <Button variant="ghost" className="h-9" onPress={() => setQuery("")}>
-                Clear search
+                Show all {words.plural}
               </Button>
               <Button
                 variant="secondary"

@@ -313,10 +313,9 @@ export function Patients() {
               <div className="flex gap-2">
                 {searching ? (
                   <Button variant="ghost" className="h-9" onPress={() => setQuery("")}>
-                    Clear search
+                    Show all {words.plural}
                   </Button>
                 ) : null}
-                {newButton}
               </div>
             </div>
           ) : (
