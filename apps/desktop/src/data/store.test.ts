@@ -89,6 +89,53 @@ describe("DemoStore", () => {
       expect(store.getState().patients).toContainEqual(patient);
     });
 
+    it("saves a care-home resident without email or phone, with room and contacts", () => {
+      const state = createDemoState();
+      const store = testStore({
+        ...state,
+        settings: { ...state.settings, practiceType: "care_home" },
+      });
+      const contact = {
+        id: "5eed0000-0000-4000-8000-000000000901",
+        name: "Claire Clarke",
+        poa: true,
+      };
+      const patient = store.addPatient({
+        fullName: "Sky Example",
+        reasonForVisit: "",
+        profileDetails: { room: "18", wing: "West", contacts: [contact] },
+      });
+      expect(patient).toMatchObject({ email: "", phone: "", detailsRequired: false });
+      expect(patient.profileDetails).toEqual({ room: "18", wing: "West", contacts: [contact] });
+      const updated = store.updatePatient(patient.id, {
+        fullName: "Sky Example",
+        reasonForVisit: "",
+        profileDetails: { room: "20" },
+      });
+      expect(updated.profileDetails).toEqual({ room: "20" });
+      const kept = store.updatePatient(patient.id, { fullName: "Sky E", reasonForVisit: "" });
+      expect(kept.profileDetails).toEqual({ room: "20" });
+    });
+
+    it("refuses invalid profile details", () => {
+      const store = testStore();
+      expect(() =>
+        store.addPatient({
+          fullName: "Sky Example",
+          reasonForVisit: "",
+          ...CONTACT,
+          profileDetails: { room: "x".repeat(21) },
+        }),
+      ).toThrow(new StoreError("Keep the room to 20 characters or fewer."));
+    });
+
+    it("still needs an email for a physio patient", () => {
+      const store = testStore();
+      expect(() =>
+        store.addPatient({ fullName: "Sky Example", reasonForVisit: "", phone: CONTACT.phone }),
+      ).toThrow(new StoreError("Add an email so you can reach this patient."));
+    });
+
     it("refuses a patient without a name and leaves the state alone", () => {
       const store = testStore();
       expect(() => store.addPatient({ fullName: "  ", reasonForVisit: "", ...CONTACT })).toThrow(

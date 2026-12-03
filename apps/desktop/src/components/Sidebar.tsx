@@ -90,9 +90,9 @@ export function Sidebar() {
     { label: "Home", to: "/", icon: <HomeIcon />, current: pathname === "/" },
     {
       label: words.Plural,
-      to: "/",
+      to: "/patients",
       icon: <PatientsIcon />,
-      current: pathname.startsWith("/patients/"),
+      current: pathname === "/patients" || pathname.startsWith("/patients/"),
     },
     {
       label: "Invoices",

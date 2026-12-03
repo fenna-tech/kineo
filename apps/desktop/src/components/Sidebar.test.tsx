@@ -43,6 +43,7 @@ describe("sidebar", () => {
 
   it.each([
     ["/", "Home"],
+    ["/patients", "Patients"],
     ["/patients/new", "Patients"],
     ["/invoices", "Invoices"],
     ["/ready-to-invoice", /^Ready to invoice/],
@@ -97,7 +98,7 @@ describe("sidebar", () => {
     await user.click(mainNav().getByRole("link", { name: "Funding" }));
     expect(router.state.location.pathname).toBe("/settings/funding-types");
     await user.click(mainNav().getByRole("link", { name: "Patients" }));
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.pathname).toBe("/patients");
   });
 
   it("goes back to the parent screen from the back link", async () => {

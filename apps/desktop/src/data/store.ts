@@ -60,6 +60,8 @@ import {
   type NoteTemplate,
   type Patient,
   type PatientDetailsInput,
+  type ProfileDetails,
+  profileDetailsSchema,
   type PatientFunding,
   type PracticeSettings,
   type PriceItem,
@@ -281,9 +283,14 @@ export class DemoStore {
    * Adds a patient. The name, email and phone are required, and a child needs a
    * parent's name (the same rules as `PracticeWriter.addPatient`).
    */
-  addPatient(input: PatientDetailsInput & { reasonForVisit: string }): Patient {
+  addPatient(
+    input: PatientDetailsInput & { reasonForVisit: string; profileDetails?: ProfileDetails },
+  ): Patient {
     const normalised = normalisePatientDetails(input);
-    const [problem] = Object.values(patientDetailsErrors(normalised, { required: true }));
+    const profileDetails = this.checkedProfileDetails(input.profileDetails);
+    // As on the server: only a physio practice needs email and phone.
+    const required = this.state.settings.practiceType === "physio";
+    const [problem] = Object.values(patientDetailsErrors(normalised, { required }));
     if (problem !== undefined) throw new StoreError(problem);
     const now = this.env.now();
     const reason = input.reasonForVisit.trim();
@@ -292,12 +299,21 @@ export class DemoStore {
       ownerId: this.state.profile.ownerId,
       ...normalised,
       reasonForVisit: reason === "" ? null : reason,
-      detailsRequired: true,
+      detailsRequired: required,
+      profileDetails,
       createdAt: now,
       updatedAt: now,
     });
     this.commit({ ...this.state, patients: [...this.state.patients, patient] });
     return patient;
+  }
+
+  private checkedProfileDetails(details: ProfileDetails | undefined): ProfileDetails {
+    const result = profileDetailsSchema.safeParse(details ?? {});
+    if (!result.success) {
+      throw new StoreError(result.error.issues[0]?.message ?? "Check the details for this person.");
+    }
+    return result.data;
   }
 
   /**
@@ -308,9 +324,17 @@ export class DemoStore {
    */
   updatePatient(
     patientId: string,
-    input: Partial<PatientDetailsInput> & { fullName: string; reasonForVisit: string },
+    input: Partial<PatientDetailsInput> & {
+      fullName: string;
+      reasonForVisit: string;
+      profileDetails?: ProfileDetails;
+    },
   ): Patient {
     const current = this.patient(patientId);
+    const profileDetails =
+      input.profileDetails === undefined
+        ? current.profileDetails
+        : this.checkedProfileDetails(input.profileDetails);
     const normalised = normalisePatientDetails({
       fullName: input.fullName,
       isChild: input.isChild ?? current.isChild,
@@ -332,6 +356,7 @@ export class DemoStore {
       ...current,
       ...normalised,
       reasonForVisit: reason === "" ? null : reason,
+      profileDetails,
       updatedAt: now,
     });
     const shownDetails = invoicePatientDetails(patient);

@@ -310,3 +310,11 @@ export {
   monthlyLine,
 } from "./invoices/monthly";
 export type { BillingMonth, MonthlyLine, StayDates } from "./invoices/monthly";
+export {
+  familyContact,
+  initials,
+  isDischarged,
+  nextDraftDate,
+  patientColumns,
+} from "./patients/directory";
+export type { PatientColumn } from "./patients/directory";

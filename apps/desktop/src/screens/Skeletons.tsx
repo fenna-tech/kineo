@@ -37,20 +37,20 @@ function Busy({
   );
 }
 
-/** Home: the real heading, then the search field, Recent rows and to-do cards. */
+/** Home: the real heading (the greeting needs the profile), then the search field, the Recent table and the to-do cards. */
 export function HomeSkeleton({ showBlocks }: SkeletonProps) {
   return (
-    <Screen eyebrow={longDate.format(new Date())} title="Who are you seeing?">
+    <Screen wide eyebrow={longDate.format(new Date())} title="Who are you seeing?">
       <Busy label="Loading Home" showBlocks={showBlocks}>
-        <Skeleton className="h-11 w-full rounded-xl" />
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-4 w-16 rounded-full" />
-          <Skeleton className="h-44 w-full rounded-2xl" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-4 w-12 rounded-full" />
-          <Skeleton className="h-14 w-full rounded-2xl" />
-          <Skeleton className="h-14 w-full rounded-2xl" />
+        <Skeleton className="h-11 w-full rounded-lg" />
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17.5rem]">
+          <Skeleton className="h-64 w-full rounded-lg" />
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-4 w-12 rounded-full" />
+            <Skeleton className="h-28 w-full rounded-lg" />
+            <Skeleton className="h-24 w-full rounded-lg" />
+            <Skeleton className="h-20 w-full rounded-lg" />
+          </div>
         </div>
       </Busy>
     </Screen>
@@ -106,6 +106,27 @@ export function FormSkeleton({
         <Skeleton className="h-11 w-full rounded-xl" />
         <Skeleton className="h-11 w-full rounded-xl" />
         <Skeleton className="h-32 w-full rounded-2xl" />
+      </Busy>
+    </Screen>
+  );
+}
+
+/** Patients: the heading, a toolbar and a table of rows. */
+export function PatientsSkeleton({ showBlocks }: SkeletonProps) {
+  return (
+    <Screen wide title="Patients">
+      <Busy label="Loading patients" showBlocks={showBlocks}>
+        <Skeleton className="h-9 w-96 rounded-lg" />
+        <div className="flex flex-col divide-y divide-separator rounded-xl bg-surface">
+          {[0, 1, 2, 3, 4].map((row) => (
+            <div key={row} className="flex min-h-12 items-center gap-4 px-4 py-2">
+              <Skeleton className="size-7 rounded-full" />
+              <Skeleton className="h-4 w-40 rounded-full" />
+              <Skeleton className="h-4 flex-1 rounded-full" />
+              <Skeleton className="h-4 w-20 rounded-full" />
+            </div>
+          ))}
+        </div>
       </Busy>
     </Screen>
   );
