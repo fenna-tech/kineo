@@ -26,22 +26,6 @@ const STROKE = {
   strokeLinejoin: "round",
 } as const;
 
-export function ChevronDownIcon() {
-  return (
-    <IconBox box={14}>
-      <svg
-        width="8.75"
-        height="5.25"
-        viewBox="0 0 8.75 5.25"
-        xmlns="http://www.w3.org/2000/svg"
-        style={{ display: "block" }}
-      >
-        <path d="M0.875 0.875L4.375 4.375L7.875 0.875" {...STROKE} />
-      </svg>
-    </IconBox>
-  );
-}
-
 export function SearchIcon() {
   return (
     <IconBox box={14}>

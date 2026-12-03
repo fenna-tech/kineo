@@ -129,6 +129,13 @@ describe("sidebar", () => {
     expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Search patients" }));
   });
 
+  it("leaves Cmd+K alone while someone is typing, so unsaved text stays", async () => {
+    const { user, router } = renderApp("/patients/new");
+    await user.click(screen.getAllByRole("textbox")[0]!);
+    await user.keyboard("{Meta>}k{/Meta}");
+    expect(router.state.location.pathname).toBe("/patients/new");
+  });
+
   it("says only what's true about syncing", () => {
     expect(syncLabel(null)).toBe("Stored on this device");
     expect(syncLabel({ hasSynced: true, connected: true })).toBe("Synced");

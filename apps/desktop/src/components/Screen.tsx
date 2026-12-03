@@ -127,7 +127,7 @@ function BackLink({ onBack }: { onBack?: (() => void) | undefined }) {
       type="button"
       aria-label={`Back to ${parent}`}
       onClick={onBack ?? goBack}
-      className="-ml-1 flex h-[18px] items-center gap-1 rounded text-[13px] leading-[18px] text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-focus"
+      className="-my-2 -ml-1 flex min-h-8 items-center gap-1 rounded px-1 text-[13px] leading-[18px] text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-focus"
     >
       <ArrowLeft width={13} height={13} aria-hidden />
       {parent}

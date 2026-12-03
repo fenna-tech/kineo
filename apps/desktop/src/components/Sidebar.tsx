@@ -5,7 +5,6 @@ import { useLocation, useNavigate } from "react-router";
 import { useOptionalPracticeData } from "../data/PracticeStoreProvider";
 import { useSyncStatus } from "../data/syncStatus";
 import {
-  ChevronDownIcon,
   FundingIcon,
   HomeIcon,
   InvoicesIcon,
@@ -69,6 +68,15 @@ export function Sidebar() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
+        // Never take the shortcut while someone is typing: leaving the screen would drop
+        // unsaved text.
+        const target = event.target;
+        if (
+          target instanceof HTMLElement &&
+          (target.isContentEditable || target.closest("input, textarea, select") !== null)
+        ) {
+          return;
+        }
         event.preventDefault();
         search();
       }
@@ -124,9 +132,6 @@ export function Sidebar() {
             <span className="truncate text-xs leading-4 text-muted">{profileLabel}</span>
           ) : null}
         </div>
-        <span className="text-muted">
-          <ChevronDownIcon />
-        </span>
       </div>
 
       <button
