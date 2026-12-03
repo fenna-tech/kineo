@@ -207,7 +207,10 @@ describe("Invoice editor", () => {
     await waitFor(() => expect(writes.length).toBe(4));
     expect(writes[2]?.parameters).toEqual([null, TEST_NOW, V_ON]);
 
-    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    // The first Done closes the visits (the Bill to sheet has its own).
+    const [closeVisits] = screen.getAllByRole("button", { name: "Done" });
+    if (!closeVisits) throw new Error("No Done for the visits.");
+    await fireEvent.press(closeVisits);
     expect(screen.queryByLabelText("Visits")).toBeNull();
   });
 
@@ -894,7 +897,13 @@ describe("Bill to", () => {
     expect(choices[0]?.props.accessibilityState).toMatchObject({ checked: true });
     expect(choices[1]?.props.accessibilityState).toMatchObject({ checked: false });
 
+    // Picking a row changes nothing until Done.
     await fireEvent.press(choices[1] ?? group);
+    expect(writes).toHaveLength(0);
+    expect(
+      within(screen.getByLabelText("Bill to")).getAllByRole("radio")[1]?.props.accessibilityState,
+    ).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(writes.length).toBeGreaterThan(0));
     expect(writes[0]?.sql).toContain("UPDATE invoices SET bill_to_kind");
     expect(writes[0]?.parameters.slice(0, 6)).toEqual([

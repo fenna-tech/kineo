@@ -33,17 +33,9 @@ const END_FAILED = "The funding couldn't be ended. Try again.";
 const UNDO_FAILED = "The funding couldn't be restored. Try again.";
 const DATE_PLACEHOLDER = "e.g. 1 Apr 2026";
 
-/** A field's label with its hint ("Required" or "Optional") beside it, in the placeholder colour. */
-function LabelWithHint({ label, hint }: { label: string; hint: string }) {
-  const colors = useThemeColors();
-  return (
-    <View className="flex-row items-baseline">
-      <Label>{label}</Label>
-      <Text className="ml-1.5 text-[13px]" style={{ color: colors.placeholder }}>
-        {hint}
-      </Text>
-    </View>
-  );
+/** The quiet line under a field: "Required · shown on invoices" or "Optional". */
+function FieldHint({ text }: { text: string }) {
+  return <Text className="text-xs text-muted">{text}</Text>;
 }
 
 /**
@@ -206,13 +198,24 @@ function PatientFundingScreen({
             className="min-h-12 w-full"
             onPress={() => void save()}
           />
-          <Button variant="ghost" className="min-h-11 w-full" onPress={() => router.back()}>
-            Cancel
-          </Button>
+          {editing ? (
+            <Button
+              variant="ghost"
+              className="min-h-11 w-full"
+              isDisabled={saving}
+              onPress={() => void endFunding(editing)}
+            >
+              End this funding
+            </Button>
+          ) : (
+            <Button variant="ghost" className="min-h-11 w-full" onPress={() => router.back()}>
+              Cancel
+            </Button>
+          )}
         </View>
       }
     >
-      <View className="gap-5">
+      <View className="gap-4">
         <View className="gap-1.5">
           <Label>Funding type</Label>
           <Select
@@ -247,10 +250,7 @@ function PatientFundingScreen({
             isInvalid={field(detail.id) !== null}
             isRequired={detail.showOnInvoice}
           >
-            <LabelWithHint
-              label={detail.label}
-              hint={detail.showOnInvoice ? "Required" : "Optional"}
-            />
+            <Label>{detail.label}</Label>
             <Input
               ref={(node: InputRef | null) => {
                 inputs.current[detail.id] = node;
@@ -262,14 +262,20 @@ function PatientFundingScreen({
               accessibilityLabel={detail.label}
               {...(detail.kind === "date" ? { placeholder: DATE_PLACEHOLDER } : {})}
             />
-            <FieldError>{field(detail.id)}</FieldError>
+            {field(detail.id) === null ? (
+              <FieldHint
+                text={detail.showOnInvoice ? "Required · shown on invoices" : "Optional"}
+              />
+            ) : (
+              <FieldError>{field(detail.id)}</FieldError>
+            )}
           </TextField>
         ))}
 
         <View className="flex-row items-start gap-3">
           <View className="flex-1">
             <TextField isInvalid={field("periodStart") !== null}>
-              <LabelWithHint label="Starts" hint="Optional" />
+              <Label>Starts</Label>
               <Input
                 ref={(node: InputRef | null) => {
                   inputs.current.periodStart = node;
@@ -286,7 +292,7 @@ function PatientFundingScreen({
           </View>
           <View className="flex-1">
             <TextField isInvalid={field("periodEnd") !== null}>
-              <LabelWithHint label="Ends" hint="Optional" />
+              <Label>Ends</Label>
               <Input
                 ref={(node: InputRef | null) => {
                   inputs.current.periodEnd = node;
@@ -341,19 +347,11 @@ function PatientFundingScreen({
           )}
         </View>
 
-        <Text className="text-sm text-muted">
-          Need a different funder? Add its type in Kineō on your computer, under Settings.
-        </Text>
-
-        {editing ? (
-          <Button
-            variant="ghost"
-            className="min-h-11 self-start"
-            onPress={() => void endFunding(editing)}
-          >
-            End funding
-          </Button>
-        ) : null}
+        {editing ? null : (
+          <Text className="text-xs text-muted">
+            Need a different funder? Add its type in Kineō on your computer, under Settings.
+          </Text>
+        )}
       </View>
     </Screen>
   );
