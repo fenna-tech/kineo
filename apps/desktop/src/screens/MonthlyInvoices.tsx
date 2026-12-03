@@ -145,7 +145,10 @@ export function MonthlyInvoices() {
         sent += 1;
       } catch (caught) {
         const reason = userMessage(caught);
-        if (reason === null) throw caught;
+        if (reason === null) {
+          setSending(false);
+          throw caught;
+        }
         setError(
           `${label} wasn't sent. ${reason} Open it to fix this, then send the rest.${sent > 0 ? ` ${countLabel(sent, "invoice")} sent before it.` : ""}`,
         );

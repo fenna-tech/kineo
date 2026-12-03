@@ -675,8 +675,12 @@ export class DemoStore {
     if (!month) return [];
     const billingMonth = `${month.year}-${pad(month.month)}`;
     const touched: string[] = [];
+    // Same order as the writer's `ORDER BY full_name COLLATE NOCASE, id`: SQLite's NOCASE
+    // folds only ASCII letters, then compares by code unit.
+    const nocase = (text: string) => text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+    const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
     const people = this.state.patients.toSorted(
-      (a, b) => a.fullName.localeCompare(b.fullName, "en-CA") || a.id.localeCompare(b.id),
+      (a, b) => byCodeUnit(nocase(a.fullName), nocase(b.fullName)) || byCodeUnit(a.id, b.id),
     );
     for (const patient of people) {
       const rateCents = patient.profileDetails.monthlyRateCents;
