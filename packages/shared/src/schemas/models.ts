@@ -11,6 +11,15 @@ import {
   MAX_PATIENT_PHONE_LENGTH,
   PATIENT_EMAIL_PATTERN,
 } from "../patients/details";
+import { profileDetailsSchema } from "../practice/details";
+import {
+  billingPayerSchema,
+  invoiceFrequencySchema,
+  patientFieldGroupSchema,
+  personTermSchema,
+  practiceTypeSchema,
+} from "../practice/profiles";
+import { visitSectionsSchema } from "../practice/templates";
 
 /**
  * Zod schemas for every record Kineō stores. Shapes use camelCase; the data
@@ -65,6 +74,8 @@ export const patientSchema = z
     phoneOnInvoice: z.boolean().default(false),
     customDetails: z.array(patientCustomDetailSchema).max(MAX_PATIENT_CUSTOM_DETAILS).default([]),
     detailsRequired: z.boolean().default(false),
+    /** Practice-specific details such as room, stay dates and contacts. */
+    profileDetails: profileDetailsSchema.default({}),
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -140,6 +151,10 @@ export const visitSchema = z.object({
   noteEditedAt: timestamp,
   /** The one invoice this visit is on, if any. */
   invoiceId: id.nullable(),
+  /** The note template this visit was written in; null for a plain note. */
+  templateId: id.nullable().default(null),
+  /** What was written per template section; null for a plain note. */
+  sections: visitSectionsSchema.default(null),
   createdAt: timestamp,
   updatedAt: timestamp,
 });
@@ -382,6 +397,29 @@ export const practiceSettingsSchema = z.object({
   invoiceNumberFormat: invoiceNumberFormatSchema,
   /** The lowest number for the next invoice, to carry on from numbers used before. */
   invoiceNumberStart: z.int().min(1).max(MAX_INVOICE_NUMBER_START),
+  practiceType: practiceTypeSchema.default("physio"),
+  /** What the practice calls the people it sees; null means the profile's default. */
+  personTerm: personTermSchema.nullable().default(null),
+  /** Patient field groups to show; null means the profile's default. */
+  patientFieldGroups: z
+    .array(patientFieldGroupSchema)
+    .refine((groups) => new Set(groups).size === groups.length, {
+      message: "Each field group can only be listed once.",
+    })
+    .nullable()
+    .default(null),
+  billingPayers: z
+    .array(billingPayerSchema)
+    .min(1)
+    .max(4)
+    .refine((payers) => new Set(payers).size === payers.length, {
+      message: "Each payer can only be listed once.",
+    })
+    .default(["patient"]),
+  invoiceFrequency: invoiceFrequencySchema.default("per_visit"),
+  /** The day of the month (1 to 28) monthly invoice drafts start. */
+  draftDay: z.int().min(1).max(28).default(1),
+  onboardedAt: timestamp.nullable().default(null),
   updatedAt: timestamp,
 });
 

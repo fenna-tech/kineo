@@ -43,6 +43,8 @@ const visit: Visit = {
   note: "Range of motion improving.",
   noteEditedAt: created,
   invoiceId: null,
+  templateId: null,
+  sections: null,
   createdAt: created,
   updatedAt: created,
 };

@@ -20,6 +20,8 @@ const visit: Visit = {
   note: "Shoulder flexion 120°.",
   noteEditedAt: created,
   invoiceId: null,
+  templateId: null,
+  sections: null,
   createdAt: created,
   updatedAt: created,
 };
