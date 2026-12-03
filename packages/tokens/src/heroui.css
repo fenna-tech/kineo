@@ -1,5 +1,5 @@
 /*
- * Kineō theme for HeroUI v3 (desktop). Values match src/index.ts; the token tests
+ * Kineō theme for HeroUI v3 (desktop). Values match src/index.ts and DESIGN.md; the token tests
  * fail if they drift apart. Import after "@heroui/styles":
  *
  *   @import "tailwindcss";
@@ -12,7 +12,8 @@
  */
 
 @theme {
-  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans:
+    "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 @layer base {
@@ -21,143 +22,151 @@
   [data-theme="light"] {
     color-scheme: light;
 
-    /*
-     * Primary (HeroUI calls it accent). Buttons and links use the stronger shade so
-     * text on and in them reaches 4.5:1; the brand #0284c7 is for focus and borders.
-     */
-    --accent: #0369a1;
-    --accent-hover: #075985;
+    /* Teal accent (HeroUI calls it accent): the one filled action, focus, selection. */
+    --accent: #007a6b;
+    --accent-hover: #006255;
     --accent-foreground: #ffffff;
-    --accent-soft: #e0f2fe;
-    --accent-soft-foreground: #075985;
-    --focus: #0284c7;
+    --accent-soft: #e7faf6;
+    --accent-soft-foreground: #006255;
+    --focus: #007a6b;
 
-    /* Page, text and surfaces */
-    --background: #f7fbff;
-    --foreground: #11181c;
+    /* Warm neutral page, text and surfaces */
+    --background: #fbfaf8;
+    --foreground: #191713;
     --surface: #ffffff;
     --overlay: #ffffff;
-    --muted: #71717a;
-    --border: #e4e4e7;
-    --separator: #e4e4e7;
-    --link: #0369a1;
+    --muted: #5b5752;
+    --border: #e3dfda;
+    --separator: #e3dfda;
+    --link: #007a6b;
 
-    /* Inputs: grey fill at rest, white with a primary border on focus */
-    --field-background: #f4f4f5;
-    --field-placeholder: #67676f;
+    /* Kineō extras: quiet panels, hover fill, the sidebar, strong borders */
+    --subtle: #f4f2ef;
+    --muted-fill: #ece9e5;
+    --sidebar: #f4f2ef;
+    --border-strong: #cecac4;
+
+    /* Inputs: filled at rest, white with an accent border on focus */
+    --field-background: #f4f2ef;
+    --field-placeholder: #6b6761;
     --field-focus: #ffffff;
-    --field-border: #878791;
+    --field-border: #a29e98;
     --field-border-width: 1px;
-    --field-border-focus: #0284c7;
+    --field-border-focus: #007a6b;
     --field-shadow: none;
     /* Switch off track (controlTrack): 3:1 on a card */
-    --switch-control-bg: #878791;
+    --switch-control-bg: #6b6761;
 
     /* Errors */
-    --danger: #b42318;
+    --danger: #b02b27;
     --danger-foreground: #ffffff;
 
     /* Funding chip text (chipText); its outline is --field-border (inputEdge) */
-    --chip-text: #3f3f46;
+    --chip-text: #5b5752;
 
     /* Status tags (statusTags): text and fill per state */
-    --tag-not-invoiced-fg: #3f3f46;
-    --tag-not-invoiced-bg: #f4f4f5;
-    --tag-draft-fg: #075985;
-    --tag-draft-bg: #e0f2fe;
-    --tag-sent-fg: #92400e;
-    --tag-sent-bg: #fef3c7;
-    --tag-paid-fg: #166534;
-    --tag-paid-bg: #dcfce7;
-    --tag-cancelled-fg: #52525b;
-    --tag-cancelled-bg: #e4e4e7;
-    --tag-error-fg: #b42318;
-    --tag-error-bg: #fee4e2;
+    --tag-not-invoiced-fg: #5b5752;
+    --tag-not-invoiced-bg: #f4f2ef;
+    --tag-draft-fg: #246099;
+    --tag-draft-bg: #e9f5ff;
+    --tag-sent-fg: #8a5600;
+    --tag-sent-bg: #fff4d7;
+    --tag-paid-fg: #196632;
+    --tag-paid-bg: #e6fae9;
+    --tag-cancelled-fg: #5b5752;
+    --tag-cancelled-bg: #ece9e5;
+    --tag-error-fg: #b02b27;
+    --tag-error-bg: #ffedeb;
 
-    /* Toasts are inverse: dark on a light page. Undo uses the dark palette's link. */
-    --toast-bg: #11181c;
-    --toast-fg: #f7fbff;
-    --toast-action: #38bdf8;
-    --toast-action-fg: #082f49;
+    /* Toasts are inverse: dark on a light page. Undo uses the dark palette's accent. */
+    --toast-bg: #191713;
+    --toast-fg: #f2f0ec;
+    --toast-action: #2bb39f;
+    --toast-action-fg: #062a24;
     /* The close badge's edge (3:1 on the toast and the page) and its hover fill */
-    --toast-edge: #6b7684;
-    --toast-hover: #2b3540;
+    --toast-edge: #6e6962;
+    --toast-hover: #33302b;
 
-    /* Shape: 12px for inputs and buttons (radius-lg), 16px for cards */
-    --radius: 0.75rem;
-    --field-radius: 0.75rem;
+    /* Shape: 6px for controls (radius), 8px for cards and tables */
+    --radius: 0.375rem;
+    --field-radius: 0.375rem;
 
-    /* Soft shadows */
-    --surface-shadow: 0 1px 2px 0 rgba(17, 24, 28, 0.04), 0 2px 8px 0 rgba(17, 24, 28, 0.06);
-    --overlay-shadow: 0 4px 12px 0 rgba(17, 24, 28, 0.08), 0 16px 32px 0 rgba(17, 24, 28, 0.1);
+    /* 1px rings on cards; shadows only on menus, dialogs and toasts */
+    --surface-shadow: 0 0 0 1px #e3dfda;
+    --overlay-shadow: 0 4px 12px 0 rgba(25, 23, 19, 0.08), 0 16px 32px 0 rgba(25, 23, 19, 0.12);
   }
 
   .dark,
   [data-theme="dark"] {
     color-scheme: dark;
 
-    /* Lighter sky accent; button text turns dark, since white fails on it. */
-    --accent: #38bdf8;
-    --accent-hover: #7dd3fc;
-    --accent-foreground: #082f49;
-    --accent-soft: #0c4a6e;
-    --accent-soft-foreground: #bae6fd;
-    --focus: #38bdf8;
+    /* Lighter teal; button text turns dark, since white fails on it. */
+    --accent: #2bb39f;
+    --accent-hover: #4cc7b4;
+    --accent-foreground: #062a24;
+    --accent-soft: #12302b;
+    --accent-soft-foreground: #7ddbcb;
+    --focus: #2bb39f;
 
-    /* Blue-tinted near-black page, lighter surfaces for depth */
-    --background: #0b1117;
-    --foreground: #e6edf3;
-    --surface: #151c24;
-    --overlay: #151c24;
-    --muted: #9aa4af;
-    --border: #2b3540;
-    --separator: #2b3540;
-    --link: #38bdf8;
+    /* Warm near-black page, lighter surfaces for depth */
+    --background: #141311;
+    --foreground: #f2f0ec;
+    --surface: #1c1b18;
+    --overlay: #1c1b18;
+    --muted: #a9a49c;
+    --border: #33302b;
+    --separator: #33302b;
+    --link: #2bb39f;
 
-    /* Inputs: raised fill at rest, surface with a sky border on focus */
-    --field-background: #232d38;
-    --field-placeholder: #8b95a0;
-    --field-focus: #151c24;
-    --field-border: #6b7684;
-    --field-border-focus: #38bdf8;
+    --subtle: #25231f;
+    --muted-fill: #2e2b27;
+    --sidebar: #181714;
+    --border-strong: #4a4640;
+
+    /* Inputs: raised fill at rest, surface with a teal border on focus */
+    --field-background: #25231f;
+    --field-placeholder: #96918a;
+    --field-focus: #1c1b18;
+    --field-border: #6e6962;
+    --field-border-focus: #2bb39f;
 
     /* Errors */
-    --danger: #fca5a5;
-    --danger-foreground: #450a0a;
+    --danger: #f59a93;
+    --danger-foreground: #3a1715;
 
     /* Secondary buttons and other neutral fills use the raised fill, not HeroUI's grey */
-    --default: #232d38;
-    --default-hover: #2b3540;
-    --default-foreground: #e6edf3;
-    --switch-control-bg: #6b7684;
+    --default: #25231f;
+    --default-hover: #33302b;
+    --default-foreground: #f2f0ec;
+    --switch-control-bg: #6e6962;
 
-    /* Depth from a 1px ring (the raised fill colour), not shadows */
-    --surface-shadow: 0 0 0 1px #232d38;
-    --overlay-shadow: 0 0 0 1px #2b3540;
+    /* Depth from a 1px ring, not shadows */
+    --surface-shadow: 0 0 0 1px #33302b;
+    --overlay-shadow: 0 0 0 1px #33302b;
 
-    --chip-text: #d4d4d8;
+    --chip-text: #a9a49c;
 
     /* Status tags (statusTags): text and fill per state */
-    --tag-not-invoiced-fg: #d4d4d8;
-    --tag-not-invoiced-bg: #232d38;
-    --tag-draft-fg: #bae6fd;
-    --tag-draft-bg: #0c4a6e;
-    --tag-sent-fg: #fcd34d;
-    --tag-sent-bg: #422006;
-    --tag-paid-fg: #86efac;
-    --tag-paid-bg: #052e16;
-    --tag-cancelled-fg: #e4e4e7;
-    --tag-cancelled-bg: #3f3f46;
-    --tag-error-fg: #fca5a5;
-    --tag-error-bg: #450a0a;
+    --tag-not-invoiced-fg: #a9a49c;
+    --tag-not-invoiced-bg: #2e2b27;
+    --tag-draft-fg: #8cc4f5;
+    --tag-draft-bg: #15263a;
+    --tag-sent-fg: #f2c46b;
+    --tag-sent-bg: #33270e;
+    --tag-paid-fg: #7fd69a;
+    --tag-paid-bg: #12301b;
+    --tag-cancelled-fg: #a9a49c;
+    --tag-cancelled-bg: #33302b;
+    --tag-error-fg: #f59a93;
+    --tag-error-bg: #3a1715;
 
-    /* Toasts are inverse: light on a dark page. Undo uses the light palette's link. */
-    --toast-bg: #e6edf3;
-    --toast-fg: #0b1117;
-    --toast-action: #0369a1;
+    /* Toasts are inverse: light on a dark page. Undo uses the light palette's accent. */
+    --toast-bg: #f2f0ec;
+    --toast-fg: #141311;
+    --toast-action: #007a6b;
     --toast-action-fg: #ffffff;
-    --toast-edge: #6b7684;
-    --toast-hover: #cdd6df;
+    --toast-edge: #6e6962;
+    --toast-hover: #e3dfda;
   }
 
   /* Inverse toasts (design brief): the toast's own text, muted text and action

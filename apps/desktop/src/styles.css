@@ -1,6 +1,6 @@
-/* Inter (app UI), Nunito (an invoice font choice) and Sora 600 (the wordmark) are
-   bundled so they work offline. Inter's optical-size build gives large headings its
-   display shapes and small text its text shapes, under the same "Inter Variable" name. */
+/* IBM Plex Sans (app UI), Inter and Nunito (invoice font choices) and Sora 600 (the
+   wordmark) are bundled so they work offline. */
+@import "@fontsource-variable/ibm-plex-sans";
 @import "@fontsource-variable/inter/opsz.css";
 @import "@fontsource-variable/nunito";
 @import "@fontsource/sora/600.css";
@@ -9,17 +9,17 @@
 /* Kineō palette, radius, shadows and font, from @kineo/tokens. */
 @import "@kineo/tokens/heroui.css";
 
-/* Type rules (better-typography): smoothing once at the root, unitless line-heights
-   by role, slight tracking on large headings, even wrapping, and Inter's tailed "l"
-   (cv05) so l, I and 1 stay distinct in names and invoice numbers. */
+/* Type rules (DESIGN.md §3): smoothing once at the root, 14/20 body, slight tracking
+   on large headings, even wrapping. Amounts, dates, quantities and invoice numbers
+   use tabular figures: the `tabular-nums` utility, or the `.numeric` class. */
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
   body {
-    line-height: 1.5;
-    font-feature-settings: "cv05" 1;
+    font-size: 0.875rem;
+    line-height: 1.4286;
   }
   h1,
   h2,
@@ -28,7 +28,12 @@
     text-wrap: balance;
   }
   h1 {
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
+  }
+  .numeric,
+  time,
+  td[data-numeric] {
+    font-variant-numeric: tabular-nums;
   }
   p,
   li {

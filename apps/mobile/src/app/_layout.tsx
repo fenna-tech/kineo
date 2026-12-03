@@ -3,12 +3,12 @@
 import "@/utils/polyfills";
 import "../../global.css";
 import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
+  IBMPlexSans_400Regular,
+  IBMPlexSans_500Medium,
+  IBMPlexSans_600SemiBold,
+  IBMPlexSans_700Bold,
   useFonts,
-} from "@expo-google-fonts/inter";
+} from "@expo-google-fonts/ibm-plex-sans";
 import { nativeFontFaces } from "@kineo/tokens";
 import { SyncStreamConnectionMethod } from "@powersync/react-native";
 import { NativeTabs } from "expo-router/native-tabs";
@@ -54,24 +54,24 @@ const OWN_SPACING = Platform.OS === "ios";
  */
 const FALLBACK_TOAST_SPACE = (Platform.OS === "ios" ? 49 : 80) + 88;
 
-/** Inter's weights, bundled with the app, under the names the theme uses. */
-const INTER = {
-  [nativeFontFaces.normal]: Inter_400Regular,
-  [nativeFontFaces.medium]: Inter_500Medium,
-  [nativeFontFaces.semibold]: Inter_600SemiBold,
-  [nativeFontFaces.bold]: Inter_700Bold,
+/** IBM Plex Sans's weights, bundled with the app, under the names the theme uses. */
+const PLEX = {
+  [nativeFontFaces.normal]: IBMPlexSans_400Regular,
+  [nativeFontFaces.medium]: IBMPlexSans_500Medium,
+  [nativeFontFaces.semibold]: IBMPlexSans_600SemiBold,
+  [nativeFontFaces.bold]: IBMPlexSans_700Bold,
 };
 
 /**
- * The app's root: HeroUI Native, Inter, and the bottom tab bar (design brief: Home,
- * Patients, Invoices, Settings), shown once signed in. The active tab is the brand sky blue.
+ * The app's root: HeroUI Native, IBM Plex Sans, and the bottom tab bar (design brief: Home,
+ * Patients, Invoices, Settings), shown once signed in. The active tab is the teal accent.
  */
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts(INTER);
+  const [fontsLoaded, fontError] = useFonts(PLEX);
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const toastBottom = useToastBottom() ?? insets.bottom + FALLBACK_TOAST_SPACE;
-  // Hold the first frame until Inter is ready (it's bundled, so this is brief), so
+  // Hold the first frame until IBM Plex Sans is ready (it's bundled, so this is brief), so
   // text never flashes in another font. If loading fails, carry on with the system font.
   if (!fontsLoaded && !fontError) return null;
 
@@ -93,8 +93,8 @@ export default function RootLayout() {
           <AuthGate>
             {(userId) => (
               <SignedInPractice userId={userId}>
-                {/* Active tab: sky icon (brand), label in the darker link blue, since sky
-              text is only about 4:1 on the tab bar and text needs 4.5:1. */}
+                {/* Active tab: teal icon and label (accent); the accent reaches
+              4.5:1 on the tab bar in both modes. */}
                 <NativeTabs
                   tintColor={colors.primary}
                   iconColor={{ selected: colors.primary }}

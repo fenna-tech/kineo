@@ -37,8 +37,8 @@ describe("renderPage", () => {
 
   it("has the copyright line and colour variables from @kineo/tokens", () => {
     expect(html).toContain(site.copyright);
-    expect(html).toContain("--color-action: #0369A1;");
-    expect(html).toContain("--color-sky: #0284C7;");
+    expect(html).toContain("--color-action: #007A6B;");
+    expect(html).toContain("--color-sky: #007A6B;");
   });
 
   it("keeps a noindex page out of search results, without a canonical URL", () => {
