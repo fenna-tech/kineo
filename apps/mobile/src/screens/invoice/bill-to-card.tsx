@@ -85,8 +85,8 @@ function CardLink({
       {...(accessibilityLabel === undefined ? {} : { accessibilityLabel })}
       {...(expanded === undefined ? {} : { accessibilityState: { expanded } })}
       onPress={onPress}
-      // A 44-tall target that takes no more room than the text in the layout.
-      className="-my-3 min-h-11 justify-center active:opacity-70"
+      // A full 44-tall target, counted in the layout so nothing below covers it.
+      className="min-h-11 justify-center active:opacity-70"
     >
       <Text className="text-[13px] font-medium text-link">{label}</Text>
     </Pressable>
@@ -195,7 +195,7 @@ export function BillToCard({
   const canChange = billTo.kind === "funding" || hasFunding;
 
   return (
-    <Card accessibilityLabel="Bill to details" className="gap-2 p-4">
+    <Card accessibilityLabel="Bill to details" className="gap-2 px-4 pt-1 pb-4">
       <View className="flex-row items-center justify-between gap-2">
         <Text className="text-[13px] font-medium text-muted">Bill to</Text>
         {canChange ? <CardLink label="Change" onPress={() => setChanging(true)} /> : null}

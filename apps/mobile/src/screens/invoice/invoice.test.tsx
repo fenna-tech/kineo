@@ -449,6 +449,16 @@ describe("Invoice editor", () => {
     expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 
+  it("says a draft already on the server is saved on this device while offline", async () => {
+    await renderScreen(
+      <SyncStatusProvider value={{ hasSynced: true, connected: false }}>
+        <Invoice invoiceId={INVOICE} />
+      </SyncStatusProvider>,
+      rows("draft"),
+    );
+    expect(screen.getByText("Riley Example · 1 visit · Saved on this device")).toBeTruthy();
+  });
+
   it("says so when the invoice isn't there", async () => {
     await renderScreen(<Invoice invoiceId="ffffffff-0000-4000-8000-000000000009" />, rows("draft"));
     expect(screen.getByRole("header", { name: "Invoice not found" })).toBeTruthy();
