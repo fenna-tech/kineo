@@ -16,7 +16,7 @@ interface ScreenProps {
   aside?: ReactNode;
   /** A quiet line under the heading, such as "Last visit 4 Nov · Right ankle". */
   subtitle?: string | null;
-  /** Show the back link above the heading, named for the screen it leaves to. Every screen except Home has one. */
+  /** Show the back link above the heading, named for the screen it leaves to. Screens the sidebar opens directly (Home, Patients, Invoices, Ready to invoice, Funding) leave it out; every other screen has one. */
   back?: boolean;
   /** Optional handler when the back link is pressed. If omitted, navigates back. */
   onBack?: (() => void) | undefined;
