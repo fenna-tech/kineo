@@ -148,7 +148,7 @@
 
     /* Status tags (statusTags): text and fill per state */
     --tag-not-invoiced-fg: #a9a49c;
-    --tag-not-invoiced-bg: #25231f;
+    --tag-not-invoiced-bg: #2e2b27;
     --tag-draft-fg: #8cc4f5;
     --tag-draft-bg: #15263a;
     --tag-sent-fg: #f2c46b;
@@ -156,7 +156,7 @@
     --tag-paid-fg: #7fd69a;
     --tag-paid-bg: #12301b;
     --tag-cancelled-fg: #a9a49c;
-    --tag-cancelled-bg: #2e2b27;
+    --tag-cancelled-bg: #33302b;
     --tag-error-fg: #f59a93;
     --tag-error-bg: #3a1715;
 

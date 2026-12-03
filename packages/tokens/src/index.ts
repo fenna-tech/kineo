@@ -111,11 +111,11 @@ export const darkColors = {
 
 /** Status tags for the dark palette: dark fills with light text, same hues as `statusTags`. */
 export const darkStatusTags = {
-  notInvoiced: { label: "Not invoiced", text: "#A9A49C", background: "#25231F" },
+  notInvoiced: { label: "Not invoiced", text: "#A9A49C", background: "#2E2B27" },
   draft: { label: "Draft", text: "#8CC4F5", background: "#15263A" },
   sent: { label: "Waiting on payment", text: "#F2C46B", background: "#33270E" },
   paid: { label: "Paid", text: "#7FD69A", background: "#12301B" },
-  cancelled: { label: "Cancelled", text: "#A9A49C", background: "#2E2B27" },
+  cancelled: { label: "Cancelled", text: "#A9A49C", background: "#33302B" },
   error: { label: "Error", text: "#F59A93", background: "#3A1715" },
 } as const satisfies Record<StatusTagToken, { label: string; text: string; background: string }>;
 

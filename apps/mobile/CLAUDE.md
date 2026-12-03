@@ -42,8 +42,8 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Styling (HeroUI Native + Uniwind)
 
-- Style with Tailwind classes in `className` (Uniwind). The theme (palette, radius, shadows, Inter) comes from `@kineo/tokens/heroui-native.css`, imported by `global.css`; change colours there, never in screens, and never hard-code hex values.
+- Style with Tailwind classes in `className` (Uniwind). The theme (palette, radius, shadows, IBM Plex Sans; values from the root `DESIGN.md`) comes from `@kineo/tokens/heroui-native.css`, imported by `global.css`; change colours there, never in screens, and never hard-code hex values.
 - `className` works on React Native's own components. Components from other packages (e.g. `SafeAreaView` from `react-native-safe-area-context`) need wrapping once with `withUniwind` from `uniwind`, or their classes are silently ignored.
 - Light and dark: the Appearance setting (`src/theme/appearance.ts`, saved on the phone) sets Uniwind's theme to `system`, `light` or `dark`; `_layout.tsx` imports it so it applies from the first frame. Where code needs a colour value (SVG strokes, the native tab bar, status tags), use `useThemeColors()` / `useThemeStatusTags()` from `src/theme/theme-colors.ts`, never `colors` from `@kineo/tokens` directly. Uniwind needs every theme to define the same variables, so theme-wide values (fonts) go in `@theme`, not a light or dark variant.
-- Inter is bundled with `@expo-google-fonts/inter` and loaded under the names in `nativeFontFaces` (`@kineo/tokens`).
+- IBM Plex Sans is bundled with `@expo-google-fonts/ibm-plex-sans` and loaded under the names in `nativeFontFaces` (`@kineo/tokens`).
 - After changing `global.css` or the theme, restart Metro with `--clear` if styles look stale.

@@ -59,7 +59,8 @@ Primitives are warm OKLCH neutrals (hue 75) and a teal accent (hue 182). Compone
 Some colours are not in the Figma collection and are picked from it in code:
 
 - **Switch off track** (`controlTrack`): `text/placeholder` in light and `border/input` in dark. Each reaches 3:1 on a card.
-- **Cancelled tag:** uses `status/neutral` text on `bg/muted`, so it is not the same grey as Not invoiced.
+- **Cancelled tag:** uses `status/neutral` text on a darker grey (`bg/muted` in light, `border/subtle` in dark), so it is not the same grey as Not invoiced.
+- **Invoice accents** (Invoice style) are not in the collection: invoices are printed on white paper, so they keep their own five accents, each 4.5:1 on white.
 
 ### 2a. Measured contrast table
 
