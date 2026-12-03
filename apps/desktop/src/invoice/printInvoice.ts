@@ -139,7 +139,7 @@ export function downloadInvoicePdf(html: string, number: string): Promise<void> 
       if (outcome === "saved") notify("PDF saved");
     },
     () => {
-      notifyError("The PDF couldn't be saved. Try again.");
+      notifyError("The PDF couldn't be saved.", () => void downloadInvoicePdf(html, number));
     },
   );
 }

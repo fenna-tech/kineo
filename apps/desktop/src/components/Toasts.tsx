@@ -28,7 +28,21 @@ export function notify(message: string, undo?: () => void): string {
   return id;
 }
 
-/** An action failed; `message` says what to do. */
-export function notifyError(message: string): string {
-  return toast.danger(message);
+/**
+ * An action failed; `message` says what to do. With `retry`, the toast has a Retry
+ * button and stays until it's used or closed.
+ */
+export function notifyError(message: string, retry?: () => void): string {
+  if (!retry) return toast.danger(message);
+  const id: string = toast.danger(message, {
+    timeout: 0,
+    actionProps: {
+      children: "Retry",
+      onPress: () => {
+        retry();
+        toast.close(id);
+      },
+    },
+  });
+  return id;
 }

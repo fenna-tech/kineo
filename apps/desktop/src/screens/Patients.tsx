@@ -1,3 +1,4 @@
+import { Magnifier, Person } from "@gravity-ui/icons";
 import { Button, SearchField } from "@heroui/react";
 import {
   activeFundingsFor,
@@ -208,9 +209,18 @@ export function Patients() {
           aria-label={`No ${words.plural} yet`}
           className="flex flex-col items-center gap-4 px-6 py-10 text-center"
         >
-          <div className="flex flex-col gap-1">
+          <span
+            aria-hidden
+            className="flex size-10 items-center justify-center rounded-full bg-accent-soft text-accent-soft-foreground"
+          >
+            <Person width={20} height={20} />
+          </span>
+          <div className="flex max-w-sm flex-col gap-1">
             <h2 className="text-[15px] font-semibold">No {words.plural} yet</h2>
-            <p className="text-sm text-muted">Add your first {words.singular} to start a note.</p>
+            <p className="text-sm text-muted">
+              Add your first {words.singular} to start a note. Everything in Kineō starts with a{" "}
+              {words.singular}: notes, funding and invoices.
+            </p>
           </div>
           {newButton}
         </section>
@@ -281,13 +291,33 @@ export function Patients() {
           </div>
 
           {rows.length === 0 ? (
-            <p className="py-6 text-sm text-muted">
-              {searching
-                ? `No ${words.plural} match “${query.trim()}”`
-                : status === "discharged"
-                  ? `No discharged ${words.plural}`
-                  : `No ${words.plural} match these filters`}
-            </p>
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface px-6 py-10 text-center">
+              <span
+                aria-hidden
+                className="flex size-10 items-center justify-center rounded-full bg-default text-muted"
+              >
+                <Magnifier width={18} height={18} />
+              </span>
+              <p className="font-medium">
+                {searching
+                  ? `No ${words.plural} match “${query.trim()}”`
+                  : status === "discharged"
+                    ? `No discharged ${words.plural}`
+                    : `No ${words.plural} match these filters`}
+              </p>
+              <p className="max-w-sm text-sm text-muted">
+                {searching
+                  ? `Check the spelling, or add them now if they're new.`
+                  : `Try a different filter to see more.`}
+              </p>
+              <div className="flex gap-2">
+                {searching ? (
+                  <Button variant="ghost" className="h-9" onPress={() => setQuery("")}>
+                    Show all {words.plural}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-border bg-surface">
               <table aria-label={words.Plural} className="w-full border-collapse text-left text-sm">

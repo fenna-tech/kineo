@@ -31,10 +31,23 @@ const itemClass =
 /** What the sync line says. Without a report (offline demo, tests) it says only what's true. */
 export function syncLabel(status: SyncStatusSummary | null): string {
   if (status === null) return "Stored on this device";
-  if (status.uploadRefused) return "Stored on this device · not syncing";
-  if (!status.hasSynced) return status.connected ? "Syncing" : "Stored on this device";
+  if (status.uploadRefused) return "Changes not saved";
+  if (!status.hasSynced) return status.connected ? "Syncing…" : "Stored on this device";
   return status.connected ? "Synced" : "Offline · stored on this device";
 }
+
+/** Colour of the sync line: quiet normally, amber offline, red when changes are refused. */
+export function syncTone(status: SyncStatusSummary | null): "quiet" | "offline" | "refused" {
+  if (status?.uploadRefused) return "refused";
+  if (status?.hasSynced && !status.connected) return "offline";
+  return "quiet";
+}
+
+const syncToneClass = {
+  quiet: "text-muted",
+  offline: "text-warning",
+  refused: "text-danger",
+} as const;
 
 /**
  * The left sidebar on every screen: the practice, patient search (also Ctrl or Cmd+K),
@@ -162,8 +175,11 @@ export function Sidebar() {
             current: settingsCurrent,
           }}
         />
-        <p className="flex items-center gap-2 px-2.5 py-1.5 text-xs leading-4 text-muted">
-          <span className="text-accent">
+        <p
+          data-sync-tone={syncTone(status)}
+          className={`flex items-center gap-2 px-2.5 py-1.5 text-xs leading-4 ${syncToneClass[syncTone(status)]}`}
+        >
+          <span className={syncTone(status) === "quiet" ? "text-accent" : undefined}>
             <SyncIcon />
           </span>
           {syncLabel(status)}

@@ -50,4 +50,18 @@ describe("toasts", () => {
     });
     expect(await screen.findByText("Add at least one line item before sending.")).toBeTruthy();
   });
+
+  it("runs Retry from an error toast and closes it", async () => {
+    const { user } = renderApp();
+    const retry = vi.fn<() => void>();
+    act(() => {
+      notifyError("Couldn't save. Trying again", retry);
+    });
+    await screen.findByText("Couldn't save. Trying again");
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(screen.queryByText("Couldn't save. Trying again")).toBeNull();
+    });
+  });
 });
