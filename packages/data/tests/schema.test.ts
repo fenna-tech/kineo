@@ -27,11 +27,11 @@ describe("local schema matches the migrations", () => {
     expect(Object.keys(migrationFiles).length).toBeGreaterThan(0);
   });
 
-  it("has exactly the server's eleven tables", () => {
+  it("has exactly the server's twelve tables", () => {
     expect([...local.keys()].toSorted(alphabetical)).toEqual(
       [...server.keys()].toSorted(alphabetical),
     );
-    expect(local.size).toBe(11);
+    expect(local.size).toBe(12);
   });
 
   for (const [table, columns] of server) {

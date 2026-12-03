@@ -1,7 +1,7 @@
 import { column, Schema, Table } from "@powersync/common";
 
 /*
- * The local copy of the eleven server tables (supabase/migrations), as plain
+ * The local copy of the twelve server tables (supabase/migrations), as plain
  * definitions. PowerSync adds `id` (text) itself. SQLite has three column types, so:
  * uuid, text, date and timestamptz are text (ISO-8601 for dates and times);
  * integer, bigint and boolean are integer (booleans are 0 or 1, money is cents).
@@ -52,6 +52,18 @@ export const TABLE_DEFINITIONS = {
       invoice_number_separator: "text",
       invoice_number_digits: "integer",
       invoice_number_start: "integer",
+      // The practice profile: 'physio', 'care_home' or 'support_worker'.
+      practice_type: "text",
+      // 'patient', 'resident' or 'client'; null means the profile's word.
+      person_term: "text",
+      // A JSON array of field group names, or null for the profile's (jsonb on the server).
+      patient_field_groups: "text",
+      // A JSON array of 'patient', 'family', 'funder', 'facility' (jsonb on the server).
+      billing_payers: "text",
+      // 'per_visit', 'monthly' or 'fortnightly', and the day of the month drafts are made.
+      invoice_frequency: "text",
+      draft_day: "integer",
+      onboarded_at: "text",
       updated_at: "text",
     },
   },
@@ -86,6 +98,8 @@ export const TABLE_DEFINITIONS = {
       // A JSON array of {id, label, value, show_on_invoice} (jsonb on the server).
       custom_details: "text",
       details_required: "integer",
+      // A JSON object of the profile's fields: room, stay dates, contacts… (jsonb on the server).
+      profile_details: "text",
       created_at: "text",
       updated_at: "text",
     },
@@ -138,6 +152,10 @@ export const TABLE_DEFINITIONS = {
       note: "text",
       note_edited_at: "text",
       invoice_id: "text",
+      // The note template the note was written from, if any.
+      template_id: "text",
+      // A JSON object of section id to text or picked options, or null (jsonb on the server).
+      sections: "text",
       created_at: "text",
       updated_at: "text",
     },
@@ -198,6 +216,21 @@ export const TABLE_DEFINITIONS = {
       updated_at: "text",
     },
     indexes: { patient: ["patient_id"], type: ["funding_type_id"] },
+  },
+  note_templates: {
+    columns: {
+      owner_id: "text",
+      name: "text",
+      description: "text",
+      // A JSON array of {id, label, hint, kind, options} (jsonb on the server).
+      sections: "text",
+      is_default: "integer",
+      position: "integer",
+      // Templates are archived, never deleted (the server refuses deletes).
+      archived_at: "text",
+      created_at: "text",
+      updated_at: "text",
+    },
   },
 } as const satisfies Record<string, TableDefinition>;
 
@@ -285,6 +318,7 @@ export const BOOLEAN_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   ],
   invoices: ["tax_enabled"],
   invoice_styles: ["show_made_with"],
+  note_templates: ["is_default"],
 };
 
 /** Every table's row type, keyed by table name. */
@@ -300,3 +334,4 @@ export type VisitItemRow = Database["visit_items"];
 export type InvoiceLineRow = Database["invoice_lines"];
 export type FundingTypeRow = Database["funding_types"];
 export type PatientFundingRow = Database["patient_fundings"];
+export type NoteTemplateRow = Database["note_templates"];
