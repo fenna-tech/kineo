@@ -88,9 +88,12 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select coalesce(
-    jsonb_typeof(c) = 'object'
-    and (select bool_and(k in ('id', 'name', 'relationship', 'phone', 'email', 'poa', 'bill_to'))
+  -- CASE guards each step, so a malformed value returns false instead of raising
+  -- an error that could echo the value back.
+  select case
+    when c is null or jsonb_typeof(c) <> 'object' then false
+    else coalesce(
+    (select bool_and(k in ('id', 'name', 'relationship', 'phone', 'email', 'poa', 'bill_to'))
            from jsonb_object_keys(c) as k)
     and jsonb_typeof(c -> 'id') = 'string'
     and (c ->> 'id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -108,7 +111,8 @@ as $$
     and (not c ? 'poa' or jsonb_typeof(c -> 'poa') = 'boolean')
     and (not c ? 'bill_to' or jsonb_typeof(c -> 'bill_to') = 'boolean'),
     false
-  );
+  )
+  end;
 $$;
 
 -- A text value at most `max_len` characters long, or the key is absent.
@@ -139,9 +143,10 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select coalesce(
-    jsonb_typeof(d) = 'object'
-    and coalesce((
+  select case
+    when d is null or jsonb_typeof(d) <> 'object' then false
+    else coalesce(
+    coalesce((
       select bool_and(k in (
                'room', 'wing', 'admitted_on', 'discharged_on', 'stay', 'care_level',
                'date_of_birth', 'funding_source', 'monthly_rate_cents',
@@ -153,7 +158,11 @@ as $$
     and public.optional_date_valid(d, 'admitted_on')
     and public.optional_date_valid(d, 'discharged_on')
     and (not (d ? 'admitted_on' and d ? 'discharged_on')
-         or (d ->> 'discharged_on')::date >= (d ->> 'admitted_on')::date)
+         or case
+           when public.is_iso_date(d ->> 'admitted_on') and public.is_iso_date(d ->> 'discharged_on')
+             then (d ->> 'discharged_on')::date >= (d ->> 'admitted_on')::date
+           else false
+         end)
     and (not d ? 'stay' or (d ->> 'stay') in ('long_term', 'respite'))
     and public.optional_text_valid(d, 'care_level', 60)
     and public.optional_date_valid(d, 'date_of_birth')
@@ -163,16 +172,19 @@ as $$
              and (d ->> 'monthly_rate_cents') ~ '^\d{1,12}$'))
     and public.optional_text_valid(d, 'monthly_rate_label', 80)
     and (not d ? 'contacts'
-         or (jsonb_typeof(d -> 'contacts') = 'array'
-             and jsonb_array_length(d -> 'contacts') <= 6
-             and coalesce((
-               select bool_and(public.patient_contact_valid(c))
-                      and count(distinct lower(c ->> 'id')) = count(*)
-                      and count(*) filter (where (c ->> 'bill_to')::boolean) <= 1
-                 from jsonb_array_elements(d -> 'contacts') as c
-             ), true))),
+         or case
+           when jsonb_typeof(d -> 'contacts') <> 'array' then false
+           when jsonb_array_length(d -> 'contacts') > 6 then false
+           else coalesce((
+             select bool_and(public.patient_contact_valid(c))
+                    and count(distinct lower(c ->> 'id')) = count(*)
+                    and count(*) filter (where c -> 'bill_to' = 'true'::jsonb) <= 1
+               from jsonb_array_elements(d -> 'contacts') as c
+           ), true)
+         end),
     false
-  );
+  )
+  end;
 $$;
 
 -- One section of a note template.
@@ -182,9 +194,10 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select coalesce(
-    jsonb_typeof(s) = 'object'
-    and (select bool_and(k in ('id', 'label', 'hint', 'kind', 'options'))
+  select case
+    when s is null or jsonb_typeof(s) <> 'object' then false
+    else coalesce(
+    (select bool_and(k in ('id', 'label', 'hint', 'kind', 'options'))
            from jsonb_object_keys(s) as k)
     and jsonb_typeof(s -> 'id') = 'string'
     and (s ->> 'id') ~ '^[a-z0-9_-]{1,40}$'
@@ -195,16 +208,17 @@ as $$
     and (s ->> 'kind') in ('text', 'choice', 'multi')
     and case
       when (s ->> 'kind') = 'text' then not s ? 'options'
-      else jsonb_typeof(s -> 'options') = 'array'
-        and jsonb_array_length(s -> 'options') between 2 and 8
-        and (select bool_and(jsonb_typeof(o) = 'string'
-                             and btrim(o #>> '{}') <> ''
-                             and char_length(o #>> '{}') <= 40)
-                    and count(distinct lower(btrim(o #>> '{}'))) = count(*)
-               from jsonb_array_elements(s -> 'options') as o)
+      when jsonb_typeof(s -> 'options') is distinct from 'array' then false
+      when jsonb_array_length(s -> 'options') not between 2 and 8 then false
+      else (select bool_and(jsonb_typeof(o) = 'string'
+                            and btrim(o #>> '{}') <> ''
+                            and char_length(o #>> '{}') <= 40)
+                   and count(distinct lower(btrim(o #>> '{}'))) = count(*)
+              from jsonb_array_elements(s -> 'options') as o)
     end,
     false
-  );
+  )
+  end;
 $$;
 
 create function public.note_template_sections_valid(p jsonb)
@@ -490,3 +504,27 @@ create policy note_templates_delete_own on public.note_templates for delete to a
 
 -- Offline copies on every device (infra/powersync/sync-config.yaml lists it too).
 alter publication powersync add table public.note_templates;
+
+-- The validators read no tables, but keep them off the anon API like own_row_id.
+revoke execute on function
+  public.is_iso_date(text),
+  public.string_set_valid(jsonb, text[], integer, integer),
+  public.patient_contact_valid(jsonb),
+  public.optional_text_valid(jsonb, text, integer),
+  public.optional_date_valid(jsonb, text),
+  public.patient_profile_details_valid(jsonb),
+  public.note_template_section_valid(jsonb),
+  public.note_template_sections_valid(jsonb),
+  public.visit_sections_valid(jsonb)
+  from public, anon;
+grant execute on function
+  public.is_iso_date(text),
+  public.string_set_valid(jsonb, text[], integer, integer),
+  public.patient_contact_valid(jsonb),
+  public.optional_text_valid(jsonb, text, integer),
+  public.optional_date_valid(jsonb, text),
+  public.patient_profile_details_valid(jsonb),
+  public.note_template_section_valid(jsonb),
+  public.note_template_sections_valid(jsonb),
+  public.visit_sections_valid(jsonb)
+  to authenticated, service_role;

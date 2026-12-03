@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(41);
+select plan(47);
 
 -- UUID groups: …1xx settings, …2xx patients, …3xx templates, …4xx visits,
 -- …5xx invoices, …6xx contact ids.
@@ -274,6 +274,14 @@ select throws_ok(
   '23514', null, 'section keys are template section ids'
 );
 
+insert into public.note_templates (id, owner_id, name, sections) values
+  ('00000000-0000-4000-8000-000000000398', 'user_test_physio', 'Other practice''s template', '[]');
+select throws_ok(
+  $$update public.visits set template_id = '00000000-0000-4000-8000-000000000398'
+     where id = '00000000-0000-4000-8000-000000000401'$$,
+  '23503', null, 'a visit can''t use a template another practice owns'
+);
+
 select throws_ok(
   $$update public.visits set template_id = '00000000-0000-4000-8000-000000000399'
      where id = '00000000-0000-4000-8000-000000000401'$$,
@@ -300,6 +308,39 @@ select throws_ok(
 select throws_ok(
   $$update public.visits set template_id = null where id = '00000000-0000-4000-8000-000000000401'$$,
   '23514', null, 'a note''s template locks once its invoice is paid'
+);
+
+-- Malformed values are refused cleanly (a check violation, never a cast error
+-- that could echo the value back) ----------------------------------------------
+
+select throws_ok(
+  $$update public.patients set profile_details = '{"admitted_on": "2024-02-30", "discharged_on": "2024-03-01"}'
+     where id = '00000000-0000-4000-8000-000000000201'$$,
+  '23514', null, 'an impossible stay date is refused as invalid, not as a cast error'
+);
+
+select throws_ok(
+  $$update public.patients set profile_details =
+     '{"contacts": [{"id": "00000000-0000-4000-8000-000000000603", "name": "A", "bill_to": "x"}]}'
+     where id = '00000000-0000-4000-8000-000000000201'$$,
+  '23514', null, 'a contact''s bill-to that isn''t true or false is refused as invalid'
+);
+
+select throws_ok(
+  $$update public.patients set profile_details = '{"contacts": ["Not an object"]}'
+     where id = '00000000-0000-4000-8000-000000000201'$$,
+  '23514', null, 'a contact that isn''t an object is refused as invalid'
+);
+
+select throws_ok(
+  $$update public.patients set profile_details = 'null'::jsonb
+     where id = '00000000-0000-4000-8000-000000000201'$$,
+  null, null, 'profile details can''t be cleared with a JSON null'
+);
+
+select throws_ok(
+  $$update public.practice_settings set billing_payers = to_jsonb('null'::text) where owner_id = 'user_test_physio'$$,
+  null, null, 'billing payers can''t be cleared with a JSON null upload'
 );
 
 select * from finish();
