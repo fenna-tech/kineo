@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(47);
+select plan(48);
 
 -- UUID groups: …1xx settings, …2xx patients, …3xx templates, …4xx visits,
 -- …5xx invoices, …6xx contact ids.
@@ -335,12 +335,19 @@ select throws_ok(
 select throws_ok(
   $$update public.patients set profile_details = 'null'::jsonb
      where id = '00000000-0000-4000-8000-000000000201'$$,
-  null, null, 'profile details can''t be cleared with a JSON null'
+  '23514', null, 'profile details can''t be cleared with a JSON null'
 );
 
 select throws_ok(
   $$update public.practice_settings set billing_payers = to_jsonb('null'::text) where owner_id = 'user_test_physio'$$,
-  null, null, 'billing payers can''t be cleared with a JSON null upload'
+  '23514', null, 'billing payers can''t be cleared with a JSON null upload'
+);
+
+select throws_ok(
+  $$update public.patients set profile_details = to_jsonb('{"room": "12'::text)
+     where id = '00000000-0000-4000-8000-000000000201'$$,
+  '22P02', 'This value isn''t valid JSON.',
+  'a malformed JSON text upload is refused without echoing it'
 );
 
 select * from finish();

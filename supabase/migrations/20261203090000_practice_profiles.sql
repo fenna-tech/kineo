@@ -268,6 +268,23 @@ as $$
   end;
 $$;
 
+-- Parse a JSON text upload into jsonb. A malformed payload raises a short
+-- error without the usual "JSON data, line 1: ..." detail, which would echo
+-- patient or note text back.
+create function public.jsonb_from_json_text(v jsonb)
+returns jsonb
+language plpgsql
+immutable
+set search_path = ''
+as $$
+begin
+  return (v #>> '{}')::jsonb;
+exception
+  when others then
+    raise exception 'This value isn''t valid JSON.' using errcode = 'invalid_text_representation';
+end;
+$$;
+
 -- Practice settings -----------------------------------------------------------
 
 alter table public.practice_settings
@@ -307,13 +324,13 @@ set search_path = ''
 as $$
 begin
   if jsonb_typeof(new.patient_field_groups) = 'string' then
-    new.patient_field_groups := (new.patient_field_groups #>> '{}')::jsonb;
+    new.patient_field_groups := public.jsonb_from_json_text(new.patient_field_groups);
   end if;
   if jsonb_typeof(new.patient_field_groups) = 'null' then
     new.patient_field_groups := null;
   end if;
   if jsonb_typeof(new.billing_payers) = 'string' then
-    new.billing_payers := (new.billing_payers #>> '{}')::jsonb;
+    new.billing_payers := public.jsonb_from_json_text(new.billing_payers);
   end if;
   return new;
 end;
@@ -340,13 +357,13 @@ set search_path = ''
 as $$
 begin
   if jsonb_typeof(new.parent_names) = 'string' then
-    new.parent_names := (new.parent_names #>> '{}')::jsonb;
+    new.parent_names := public.jsonb_from_json_text(new.parent_names);
   end if;
   if jsonb_typeof(new.custom_details) = 'string' then
-    new.custom_details := (new.custom_details #>> '{}')::jsonb;
+    new.custom_details := public.jsonb_from_json_text(new.custom_details);
   end if;
   if jsonb_typeof(new.profile_details) = 'string' then
-    new.profile_details := (new.profile_details #>> '{}')::jsonb;
+    new.profile_details := public.jsonb_from_json_text(new.profile_details);
   end if;
   return new;
 end;
@@ -403,7 +420,7 @@ set search_path = ''
 as $$
 begin
   if jsonb_typeof(new.sections) = 'string' then
-    new.sections := (new.sections #>> '{}')::jsonb;
+    new.sections := public.jsonb_from_json_text(new.sections);
   end if;
   return new;
 end;
@@ -448,7 +465,7 @@ set search_path = ''
 as $$
 begin
   if jsonb_typeof(new.sections) = 'string' then
-    new.sections := (new.sections #>> '{}')::jsonb;
+    new.sections := public.jsonb_from_json_text(new.sections);
   end if;
   if jsonb_typeof(new.sections) = 'null' then
     new.sections := null;
@@ -515,7 +532,8 @@ revoke execute on function
   public.patient_profile_details_valid(jsonb),
   public.note_template_section_valid(jsonb),
   public.note_template_sections_valid(jsonb),
-  public.visit_sections_valid(jsonb)
+  public.visit_sections_valid(jsonb),
+  public.jsonb_from_json_text(jsonb)
   from public, anon;
 grant execute on function
   public.is_iso_date(text),
@@ -526,5 +544,6 @@ grant execute on function
   public.patient_profile_details_valid(jsonb),
   public.note_template_section_valid(jsonb),
   public.note_template_sections_valid(jsonb),
-  public.visit_sections_valid(jsonb)
+  public.visit_sections_valid(jsonb),
+  public.jsonb_from_json_text(jsonb)
   to authenticated, service_role;
