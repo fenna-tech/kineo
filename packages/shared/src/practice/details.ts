@@ -71,7 +71,7 @@ export const profileDetailsSchema = z
       });
     }
     const contacts = details.contacts ?? [];
-    if (new Set(contacts.map((contact) => contact.id)).size !== contacts.length) {
+    if (new Set(contacts.map((contact) => contact.id.toLowerCase())).size !== contacts.length) {
       ctx.addIssue({
         code: "custom",
         path: ["contacts"],

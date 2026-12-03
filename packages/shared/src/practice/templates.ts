@@ -54,7 +54,8 @@ export const noteTemplateSectionSchema = z
         message: "Add between 2 and 8 options.",
       });
     }
-    if (new Set(options).size !== options.length) {
+    // Same rule as the server: options differ ignoring case and outer spaces.
+    if (new Set(options.map((option) => option.trim().toLowerCase())).size !== options.length) {
       ctx.addIssue({ code: "custom", path: ["options"], message: "Options must be different." });
     }
   });
@@ -102,7 +103,7 @@ const sectionValueSchema = z.union([
 
 /** What was written in a visit's sections, keyed by section id; null for a plain note. */
 export const visitSectionsSchema = z
-  .record(z.string(), sectionValueSchema)
+  .record(z.string().regex(/^[a-z0-9_-]{1,40}$/, "Unknown note section."), sectionValueSchema)
   .refine((sections) => Object.keys(sections).length <= MAX_TEMPLATE_SECTIONS, {
     message: "Use 12 sections or fewer.",
   })

@@ -449,3 +449,33 @@ describe("model defaults", () => {
     expect(visit.sections).toBeNull();
   });
 });
+
+describe("matches the server's case rules", () => {
+  it("refuses options that differ only by case or spaces", () => {
+    expect(
+      noteTemplateSectionSchema.safeParse({
+        id: "mood",
+        label: "Mood",
+        kind: "choice",
+        options: ["Calm", " calm"],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("refuses contact ids that differ only by case", () => {
+    const id = "0000000a-0000-4000-8000-000000000001";
+    expect(
+      profileDetailsSchema.safeParse({
+        contacts: [
+          { id, name: "Alex Example" },
+          { id: id.toUpperCase(), name: "Sam Example" },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("only takes section ids as visit section keys", () => {
+    expect(visitSectionsSchema.safeParse({ notes: "Settled." }).success).toBe(true);
+    expect(visitSectionsSchema.safeParse({ "Not An Id": "x" }).success).toBe(false);
+  });
+});
