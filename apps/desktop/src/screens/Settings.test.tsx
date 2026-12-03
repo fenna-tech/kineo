@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { accountRequestMailto } from "@kineo/shared";
 import { createDemoState, DemoStore } from "../data/store";
+import { SETTINGS_SECTIONS } from "../components/SettingsScreen";
 import { renderApp } from "../test/render";
 import { APPEARANCE_STORAGE_KEY } from "../theme/appearance";
 
@@ -16,7 +17,7 @@ describe("Settings footer", () => {
   });
 
   it("shows Terms, Privacy, Send feedback, Close account or get your data and the app version", async () => {
-    renderApp("/settings");
+    renderApp("/settings/account");
     const legal = screen.getByRole("navigation", { name: "Legal" });
     expect(within(legal).getByRole("link", { name: "Terms" })).toBeTruthy();
     expect(within(legal).getByRole("link", { name: "Privacy" })).toBeTruthy();
@@ -37,7 +38,7 @@ describe("Settings footer", () => {
   it("opens the feedback email with the version and nothing else", async () => {
     Object.assign(globalThis, { isTauri: true });
     openUrl.mockResolvedValue(undefined);
-    const { user } = renderApp("/settings");
+    const { user } = renderApp("/settings/account");
     await screen.findByText("Kineō 0.1.0");
     await user.click(screen.getByRole("link", { name: "Send feedback" }));
     expect(openUrl).toHaveBeenCalledTimes(1);
@@ -50,7 +51,7 @@ describe("Settings footer", () => {
   it("opens the account request email with the prompt, app name, and version", async () => {
     Object.assign(globalThis, { isTauri: true });
     openUrl.mockResolvedValue(undefined);
-    const { user } = renderApp("/settings");
+    const { user } = renderApp("/settings/account");
     await screen.findByText("Kineō 0.1.0");
     await user.click(screen.getByRole("link", { name: "Close account or get your data" }));
     expect(openUrl).toHaveBeenCalledTimes(1);
@@ -68,7 +69,7 @@ describe("Settings footer", () => {
   it("contains no patient PII or note text in the account request mailto call", async () => {
     Object.assign(globalThis, { isTauri: true });
     openUrl.mockResolvedValue(undefined);
-    const { user } = renderApp("/settings");
+    const { user } = renderApp("/settings/account");
     await screen.findByText("Kineō 0.1.0");
     await user.click(screen.getByRole("link", { name: "Close account or get your data" }));
     const calledUrl = openUrl.mock.calls[0]?.[0] ?? "";
@@ -78,62 +79,86 @@ describe("Settings footer", () => {
   });
 });
 
+function settingsNav() {
+  return within(screen.getByRole("navigation", { name: "Settings sections" }));
+}
+
 describe("Settings", () => {
-  it("lists the three sections", () => {
-    renderApp("/settings");
-    expect(screen.getByRole("button", { name: /^Your profile/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Price list and tax/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Invoice style/ })).toBeTruthy();
+  it("opens on Practice profile", () => {
+    const { router } = renderApp("/settings");
+    expect(router.state.location.pathname).toBe("/settings/practice");
+    expect(screen.getByRole("heading", { level: 1, name: "Practice profile" })).toBeTruthy();
   });
 
-  it("shows each row's current value", () => {
-    renderApp("/settings");
-    expect(screen.getByRole("button", { name: /^Your profile/ }).textContent).toContain(
-      "Your name, clinic and contact details",
-    );
-    expect(screen.getByRole("button", { name: /^Price list and tax/ }).textContent).toContain(
-      "items · Tax 5%",
-    );
-    expect(screen.getByRole("button", { name: /^Invoice style/ }).textContent).toContain(
-      "Sky accent · Clean font · logo left",
-    );
-    // Nothing is wrong with the demo profile, so no problem line.
-    expect(screen.queryByText(/shown on invoices but empty/)).toBeNull();
+  it("lists every settings page in order, with the current one marked", () => {
+    renderApp("/settings/practice");
+    const links = settingsNav().getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Practice profile",
+      "Your profile",
+      "Price list and tax",
+      "Invoice numbers",
+      "Invoice style",
+      "Note templates",
+      "Funding types",
+      "Appearance and account",
+    ]);
+    expect(
+      settingsNav().getByRole("link", { name: "Practice profile" }).getAttribute("aria-current"),
+    ).toBe("page");
+    expect(
+      settingsNav().getByRole("link", { name: "Your profile" }).getAttribute("aria-current"),
+    ).toBeNull();
   });
 
-  it("lists Funding types with how many there are and how many lack a recipient", () => {
-    renderApp("/settings");
-    const row = screen.getByRole("button", { name: /^Funding types/ });
-    // The demo has Autism Funding (complete) and ICBC (no recipient yet).
-    expect(row.textContent).toContain("2 types \u00b7 1 is missing a recipient");
-  });
+  it.each(SETTINGS_SECTIONS.filter((section) => section.paths.length > 0))(
+    "opens $label from the nav",
+    async ({ label, to }) => {
+      const { user, router } = renderApp(
+        to === "/settings/practice" ? "/settings/account" : "/settings/practice",
+      );
+      await user.click(settingsNav().getByRole("link", { name: label }));
+      expect(router.state.location.pathname).toBe(to);
+      expect(settingsNav().getByRole("link", { name: label }).getAttribute("aria-current")).toBe(
+        "page",
+      );
+    },
+  );
 
-  it("opens Funding types", async () => {
-    const { user, router } = renderApp("/settings");
-    await user.click(screen.getByRole("button", { name: /^Funding types/ }));
+  it("links to Funding types, which the sidebar marks as Funding", async () => {
+    const { user, router } = renderApp("/settings/practice");
+    await user.click(settingsNav().getByRole("link", { name: "Funding types" }));
     expect(router.state.location.pathname).toBe("/settings/funding-types");
   });
 
-  it("says there are no funding types when there are none", () => {
-    const store = new DemoStore({ ...createDemoState(), fundingTypes: [], patientFundings: [] });
-    renderApp("/settings", store);
-    expect(screen.getByRole("button", { name: /^Funding types/ }).textContent).toContain(
-      "No funding types",
+  it("opens Invoice numbers on the price list page", () => {
+    renderApp("/settings/invoice-numbers");
+    expect(screen.getByRole("heading", { level: 1, name: "Price list and tax" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Invoice numbers" })).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 2, name: "Invoice numbers" }),
     );
   });
 
-  it("says which profile field is shown on invoices but empty", () => {
+  it("flags Your profile when a field shown on invoices is empty", () => {
     const state = createDemoState();
     const store = new DemoStore({
       ...state,
       profile: { ...state.profile, phone: { value: "", showOnInvoice: true } },
     });
-    renderApp("/settings", store);
-    expect(screen.getByText("Phone is shown on invoices but empty")).toBeTruthy();
+    renderApp("/settings/practice", store);
+    const link = settingsNav().getByRole("link", { name: /^Your profile/ });
+    expect(within(link).getByRole("img", { name: "Needs attention" })).toBeTruthy();
+  });
+
+  it("doesn't flag Your profile when nothing is missing", () => {
+    renderApp("/settings/practice");
+    expect(settingsNav().queryByRole("img", { name: "Needs attention" })).toBeNull();
   });
 
   it("switches Appearance at once and remembers it on this computer", async () => {
-    const { user } = renderApp("/settings");
+    const { user } = renderApp("/settings/account");
+    expect(screen.getByRole("heading", { level: 1, name: "Appearance and account" })).toBeTruthy();
     const group = screen.getByRole("radiogroup", { name: "Appearance" });
     expect(
       within(group).getByRole("radio", { name: "Match system" }).getAttribute("aria-checked"),
@@ -146,23 +171,5 @@ describe("Settings", () => {
     );
     await user.click(within(group).getByRole("radio", { name: "Match system" }));
     expect(localStorage.getItem(APPEARANCE_STORAGE_KEY)).toBe("system");
-  });
-
-  it("opens Your profile", async () => {
-    const { user, router } = renderApp("/settings");
-    await user.click(screen.getByRole("button", { name: /^Your profile/ }));
-    expect(router.state.location.pathname).toBe("/settings/profile");
-  });
-
-  it("opens Price list and tax", async () => {
-    const { user, router } = renderApp("/settings");
-    await user.click(screen.getByRole("button", { name: /^Price list and tax/ }));
-    expect(router.state.location.pathname).toBe("/settings/price-list");
-  });
-
-  it("opens Invoice style", async () => {
-    const { user, router } = renderApp("/settings");
-    await user.click(screen.getByRole("button", { name: /^Invoice style/ }));
-    expect(router.state.location.pathname).toBe("/settings/invoice-style");
   });
 });

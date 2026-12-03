@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DemoPracticeStore } from "../data/demoPracticeStore";
 import { createDemoState, DemoStore } from "../data/store";
@@ -16,10 +16,17 @@ function previewHtml(): string {
 
 const PATH = "/settings/invoice-style";
 
+/** A page in the settings nav. */
+function navLink(name: string) {
+  return within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("link", {
+    name,
+  });
+}
+
 describe("Invoice style", () => {
   it("opens from Settings", async () => {
     const { user, router } = renderApp("/settings");
-    await user.click(screen.getByRole("button", { name: /^Invoice style/ }));
+    await user.click(navLink("Invoice style"));
     expect(router.state.location.pathname).toBe(PATH);
     expect(screen.getByRole("heading", { level: 1, name: "Invoice style" })).toBeTruthy();
   });

@@ -81,7 +81,7 @@ describe("PatientNote: the screen", () => {
     expect(templates.getByRole("button", { name: /Treatment note/ })).toBeTruthy();
     expect(templates.getByRole("button", { name: /Blank note/ })).toBeTruthy();
     expect(templates.getByRole("link", { name: "Edit in Settings" }).getAttribute("href")).toBe(
-      "/settings",
+      "/settings/note-templates",
     );
   });
 

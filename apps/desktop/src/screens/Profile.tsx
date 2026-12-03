@@ -1,4 +1,4 @@
-import { AlertDialog, Button, FieldError, Input, Label, Switch, TextField } from "@heroui/react";
+import { FieldError, Input, Label, Switch, TextField } from "@heroui/react";
 import {
   PROFILE_FIELD_KEYS,
   PROFILE_FIELD_LABELS,
@@ -9,7 +9,7 @@ import {
 } from "@kineo/shared";
 import { useState, type FormEvent } from "react";
 import { PendingButton } from "../components/PendingButton";
-import { Screen, useGoBack } from "../components/Screen";
+import { SETTINGS_CARD, SettingsScreen } from "../components/SettingsScreen";
 import { notify, notifyError } from "../components/Toasts";
 import { userMessage } from "../components/userMessage";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
@@ -24,16 +24,14 @@ function pickFields(profile: ProfileFields): ProfileFields {
   };
 }
 
-/** Your profile: five details, each with whether it appears on invoices. */
+/** Settings › Your profile: five details, each with whether it appears on invoices. */
 export function Profile() {
   const store = useStore();
   const { profile } = usePracticeData();
-  const goBack = useGoBack();
   const [fields, setFields] = useState<ProfileFields>(() => pickFields(profile));
   const [saving, setSaving] = useState(false);
   // Errors appear after the first save attempt, then update as you type.
   const [showErrors, setShowErrors] = useState(false);
-  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   const isDirty = PROFILE_FIELD_KEYS.some(
     (key) =>
@@ -69,19 +67,16 @@ export function Profile() {
   }
 
   return (
-    <Screen
-      back
-      onBack={() => {
-        if (isDirty) setConfirmingDiscard(true);
-        else goBack();
-      }}
+    <SettingsScreen
       title="Your profile"
+      subtitle="Fields shown on invoices are required."
+      isDirty={isDirty}
       action={
         <PendingButton
           type="submit"
           form="profile-form"
           variant="primary"
-          className="h-11 px-5"
+          className="h-11 px-4"
           pending={saving}
           pendingLabel="Saving…"
         >
@@ -89,10 +84,10 @@ export function Profile() {
         </PendingButton>
       }
     >
-      <p className="text-muted">Fields shown on invoices are required.</p>
       <form
         id="profile-form"
-        className="flex max-w-xl flex-col gap-5"
+        aria-label="Your profile"
+        className={`${SETTINGS_CARD} gap-5`}
         onSubmit={(event) => void save(event)}
         noValidate
       >
@@ -129,39 +124,6 @@ export function Profile() {
           );
         })}
       </form>
-
-      <AlertDialog.Backdrop isOpen={confirmingDiscard} onOpenChange={setConfirmingDiscard}>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog>
-            <AlertDialog.Header>
-              <AlertDialog.Heading>Discard your changes?</AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <p>Your profile edits haven't been saved.</p>
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button
-                variant="secondary"
-                className="h-11"
-                autoFocus
-                onPress={() => setConfirmingDiscard(false)}
-              >
-                Keep editing
-              </Button>
-              <Button
-                variant="danger"
-                className="h-11"
-                onPress={() => {
-                  setConfirmingDiscard(false);
-                  goBack();
-                }}
-              >
-                Discard changes
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
-    </Screen>
+    </SettingsScreen>
   );
 }

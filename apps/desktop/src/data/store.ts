@@ -42,6 +42,7 @@ import {
   practiceSettingsSchema,
   priceItemSchema,
   invoiceStyleSchema,
+  noteTemplateSchema,
   profileErrors,
   refreshDraftBillTo,
   removeVisitFromInvoice,
@@ -78,7 +79,12 @@ import {
   type VisitSections,
 } from "@kineo/shared";
 import { createDemoPractice } from "@kineo/data/demo";
-import type { ProfileSettingsInput, RemovedVisit, StructuredNote } from "@kineo/data";
+import type {
+  NoteTemplateInput,
+  ProfileSettingsInput,
+  RemovedVisit,
+  StructuredNote,
+} from "@kineo/data";
 import type { SettingsInput } from "./practiceStore";
 
 /**
@@ -131,6 +137,23 @@ export const browserEnvironment: StoreEnvironment = {
 /** A change the store couldn't make, such as a record that's gone. The message is safe to show. */
 export class StoreError extends Error {
   override name = "StoreError";
+}
+
+/** The template if it fits the shared schema; otherwise the first problem, safe to show. */
+function checkedNoteTemplate(candidate: NoteTemplate): NoteTemplate {
+  const result = noteTemplateSchema.safeParse(candidate);
+  if (!result.success) {
+    throw new StoreError(result.error.issues[0]?.message ?? "Check this template.");
+  }
+  return result.data;
+}
+
+/** Templates in list order, as the local database reads them. */
+function inListOrder(templates: readonly NoteTemplate[]): NoteTemplate[] {
+  return templates.toSorted(
+    (a, b) =>
+      a.position - b.position || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  );
 }
 
 function replaceById<T extends { id: string }>(items: readonly T[], next: T): T[] {
@@ -1358,6 +1381,120 @@ export class DemoStore {
           }));
     this.commit({ ...this.state, settings: parsed.data, noteTemplates });
     return parsed.data;
+  }
+
+  /**
+   * Saves the practice profile choices like `completeOnboarding`, without marking the
+   * practice as set up again or adding templates. Tax and invoice numbers stay as they are.
+   */
+  saveProfileSettings(input: ProfileSettingsInput): PracticeSettings {
+    const parsed = practiceSettingsSchema.safeParse({
+      ...this.state.settings,
+      ...input,
+      updatedAt: this.env.now(),
+    });
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path[0];
+      throw new StoreError(
+        field === "draftDay"
+          ? "Choose a draft day from 1 to 28."
+          : field === "billingPayers"
+            ? "Choose between one and four different payers."
+            : field === "patientFieldGroups"
+              ? "Choose each patient field only once."
+              : "Choose one of the listed options.",
+      );
+    }
+    this.commit({ ...this.state, settings: parsed.data });
+    return parsed.data;
+  }
+
+  private noteTemplate(id: string): NoteTemplate {
+    const found = this.state.noteTemplates.find((template) => template.id === id);
+    if (!found) throw new StoreError("That note template no longer exists.");
+    return found;
+  }
+
+  /** The templates with `saved` in place (or added), and the default taken from the others when it's the default. */
+  private withTemplate(saved: NoteTemplate, now: string): NoteTemplate[] {
+    const others = this.state.noteTemplates.map((template) =>
+      saved.isDefault && template.id !== saved.id && template.isDefault
+        ? { ...template, isDefault: false, updatedAt: now }
+        : template,
+    );
+    return others.some((template) => template.id === saved.id)
+      ? replaceById(others, saved)
+      : [...others, saved];
+  }
+
+  /**
+   * Adds a note template (no `id`, placed last) or changes one. Making it the default
+   * takes the default from the others. An archived template can't be the default.
+   */
+  saveNoteTemplate(input: NoteTemplateInput): NoteTemplate {
+    const now = this.env.now();
+    let saved: NoteTemplate;
+    if (input.id === undefined) {
+      const last = Math.max(-1, ...this.state.noteTemplates.map((template) => template.position));
+      saved = checkedNoteTemplate({
+        id: this.env.newId(),
+        ownerId: this.state.settings.ownerId,
+        name: input.name,
+        description: input.description,
+        sections: [...input.sections],
+        isDefault: input.isDefault,
+        position: last + 1,
+        archivedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    } else {
+      const current = this.noteTemplate(input.id);
+      saved = checkedNoteTemplate({
+        ...current,
+        name: input.name,
+        description: input.description,
+        sections: [...input.sections],
+        isDefault: input.isDefault,
+        updatedAt: now,
+      });
+      if (saved.isDefault && saved.archivedAt !== null) {
+        throw new StoreError("Restore this template before making it the default.");
+      }
+    }
+    this.commit({ ...this.state, noteTemplates: this.withTemplate(saved, now) });
+    return saved;
+  }
+
+  /** Archives a template (it stays on the notes written from it); it stops being the default. */
+  archiveNoteTemplate(id: string): NoteTemplate {
+    const now = this.env.now();
+    const next = { ...this.noteTemplate(id), isDefault: false, archivedAt: now, updatedAt: now };
+    this.commit({ ...this.state, noteTemplates: replaceById(this.state.noteTemplates, next) });
+    return next;
+  }
+
+  /** Undo for `archiveNoteTemplate`. It isn't the default again. */
+  restoreNoteTemplate(id: string): NoteTemplate {
+    const next = { ...this.noteTemplate(id), archivedAt: null, updatedAt: this.env.now() };
+    this.commit({ ...this.state, noteTemplates: replaceById(this.state.noteTemplates, next) });
+    return next;
+  }
+
+  /** Moves a template to a place in the list (0 is first; past the end means last). */
+  moveNoteTemplate(id: string, position: number): NoteTemplate[] {
+    const moving = this.noteTemplate(id);
+    if (!Number.isInteger(position) || position < 0) {
+      throw new StoreError("Choose a place in the list.");
+    }
+    const others = inListOrder(this.state.noteTemplates).filter((template) => template.id !== id);
+    others.splice(Math.min(position, others.length), 0, moving);
+    const now = this.env.now();
+    const result = others.map((template, index) =>
+      template.position === index ? template : { ...template, position: index, updatedAt: now },
+    );
+    this.commit({ ...this.state, noteTemplates: result });
+    return result;
   }
 
   /**

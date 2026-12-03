@@ -115,6 +115,17 @@ export class DemoPracticeStore implements PracticeStore {
     this.run(() => this.demo.saveInvoiceStyle(input));
   completeOnboarding: PracticeStore["completeOnboarding"] = (input) =>
     this.run(() => this.demo.completeOnboarding(input));
+  saveProfileSettings: PracticeStore["saveProfileSettings"] = (input) =>
+    this.run(() => this.demo.saveProfileSettings(input));
+
+  saveNoteTemplate: PracticeStore["saveNoteTemplate"] = (input) =>
+    this.run(() => this.demo.saveNoteTemplate(input));
+  archiveNoteTemplate: PracticeStore["archiveNoteTemplate"] = (id) =>
+    this.run(() => this.demo.archiveNoteTemplate(id));
+  restoreNoteTemplate: PracticeStore["restoreNoteTemplate"] = (id) =>
+    this.run(() => this.demo.restoreNoteTemplate(id));
+  moveNoteTemplate: PracticeStore["moveNoteTemplate"] = (id, position) =>
+    this.run(() => this.demo.moveNoteTemplate(id, position));
 
   uploadLogo: PracticeStore["uploadLogo"] = async (file) => {
     const problem = logoFileError(file);

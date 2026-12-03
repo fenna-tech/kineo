@@ -221,7 +221,7 @@ function NoteScreen({ patientId, chosen }: { patientId: string; chosen: Visit | 
                 Templates
               </h2>
               <Link
-                to="/settings"
+                to="/settings/note-templates"
                 className="inline-flex min-h-8 items-center text-[13px] text-accent underline"
               >
                 Edit in Settings

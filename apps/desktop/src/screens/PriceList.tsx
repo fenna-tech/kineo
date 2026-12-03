@@ -15,11 +15,11 @@ import {
   type PriceItemDraft,
   type PriceItemErrors,
 } from "@kineo/shared";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { InvoiceNumberFields } from "../components/InvoiceNumberFields";
 import { PendingButton } from "../components/PendingButton";
 import { PriceItemDialog } from "../components/PriceItemDialog";
-import { Screen } from "../components/Screen";
+import { SETTINGS_CARD, SettingsScreen } from "../components/SettingsScreen";
 import { notify, notifyError } from "../components/Toasts";
 import { userMessage } from "../components/userMessage";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
@@ -38,53 +38,68 @@ async function attempt(change: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
-/** Price list and tax: what you charge, your default tax rate and invoice numbers. */
-export function PriceList() {
+/**
+ * Settings › Price list and tax: what you charge, your default tax rate and how invoice
+ * numbers look. "Invoice numbers" in the settings nav opens the same page at that card.
+ */
+export function PriceList({ section = "price-list" }: { section?: "price-list" | "numbers" }) {
   const store = useStore();
   const { priceItems } = usePracticeData();
   const [adding, setAdding] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   return (
-    <Screen
-      back
+    <SettingsScreen
       title="Price list and tax"
+      subtitle="Changing a price doesn't change invoices you've already made."
       action={
-        <Button variant="primary" className="h-11 px-5" onPress={() => setAdding(true)}>
-          Add item
-        </Button>
+        <PendingButton
+          type="submit"
+          form="price-settings-form"
+          variant="primary"
+          className="h-11 px-4"
+          pending={saving}
+          pendingLabel="Saving…"
+        >
+          Save settings
+        </PendingButton>
       }
     >
-      <section aria-labelledby="price-list-heading" className="flex flex-col gap-3">
-        <h2 id="price-list-heading" className="text-lg font-semibold">
-          Price list
-        </h2>
+      <section aria-labelledby="price-list-heading" className={SETTINGS_CARD}>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="price-list-heading" className="text-base font-semibold">
+            Price list
+          </h2>
+          {priceItems.length > 0 ? (
+            <Button variant="secondary" className="h-11 px-4" onPress={() => setAdding(true)}>
+              Add item
+            </Button>
+          ) : null}
+        </div>
         {priceItems.length === 0 ? (
           <div className="flex flex-col items-start gap-2">
             <p className="text-sm text-muted">
               No items yet. Add what you charge for so you can put it on invoices.
             </p>
-            <Button variant="ghost" className="h-11" onPress={() => setAdding(true)}>
+            <Button variant="secondary" className="h-11" onPress={() => setAdding(true)}>
               Add your first item
             </Button>
           </div>
         ) : (
           <ul
             aria-label="Price list"
-            className="flex flex-col divide-y divide-separator rounded-2xl bg-surface shadow-surface"
+            className="flex flex-col divide-y divide-separator rounded-lg border border-border"
           >
             {priceItems.map((item) => (
               <PriceItemRow key={item.id} item={item} store={store} />
             ))}
           </ul>
         )}
-        <p className="text-sm text-muted">
-          Changing a price doesn't change invoices you've already made.
-        </p>
       </section>
 
-      <SettingsForm store={store} />
+      <SettingsForm store={store} onSavingChange={setSaving} focusNumbers={section === "numbers"} />
       <PriceItemDialog isOpen={adding} onOpenChange={setAdding} />
-    </Screen>
+    </SettingsScreen>
   );
 }
 
@@ -203,7 +218,23 @@ function PriceItemRow({ item, store }: { item: PriceItem; store: PracticeStore }
   );
 }
 
-function SettingsForm({ store }: { store: PracticeStore }) {
+function SettingsForm({
+  store,
+  onSavingChange,
+  focusNumbers,
+}: {
+  store: PracticeStore;
+  onSavingChange: (saving: boolean) => void;
+  focusNumbers: boolean;
+}) {
+  const numbersRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!focusNumbers) return;
+    const heading = numbersRef.current;
+    // jsdom has no scrollIntoView.
+    heading?.scrollIntoView?.({ block: "start" });
+    heading?.focus({ preventScroll: true });
+  }, [focusNumbers]);
   const { settings, invoices } = usePracticeData();
   const [rate, setRate] = useState(() => formatPercent(settings.defaultTaxRateBasisPoints));
   const [rateError, setRateError] = useState<string | null>(null);
@@ -212,7 +243,11 @@ function SettingsForm({ store }: { store: PracticeStore }) {
   // Null until it's changed: until then the saved starting number stays as it is.
   const [next, setNext] = useState<string | null>(null);
   const [nextError, setNextError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSavingState] = useState(false);
+  function setSaving(value: boolean) {
+    setSavingState(value);
+    onSavingChange(value);
+  }
 
   const today = localDateString(new Date());
   const nextValue = next ?? String(savedNext);
@@ -257,16 +292,26 @@ function SettingsForm({ store }: { store: PracticeStore }) {
   }
 
   return (
-    <section aria-labelledby="tax-heading" className="flex flex-col gap-3 pt-4">
-      <h2 id="tax-heading" className="text-lg font-semibold">
-        Tax and invoice numbers
-      </h2>
-      <form
-        className="flex max-w-md flex-col gap-4"
-        onSubmit={(event) => void save(event)}
-        noValidate
-      >
+    <form
+      id="price-settings-form"
+      aria-label="Tax and invoice numbers"
+      className="flex flex-col gap-6"
+      onSubmit={(event) => {
+        // A second press while saving does nothing.
+        if (saving) {
+          event.preventDefault();
+          return;
+        }
+        void save(event);
+      }}
+      noValidate
+    >
+      <section aria-labelledby="tax-heading" className={SETTINGS_CARD}>
+        <h2 id="tax-heading" className="text-base font-semibold">
+          Tax
+        </h2>
         <TextField
+          className="max-w-xs"
           value={rate}
           onChange={(value) => {
             setRate(value);
@@ -281,7 +326,16 @@ function SettingsForm({ store }: { store: PracticeStore }) {
         <p className="-mt-2 text-sm text-muted">
           Used when you turn tax on for an invoice. Tax is off by default.
         </p>
-        <h3 className="pt-2 font-semibold">Invoice numbers</h3>
+      </section>
+      <section aria-labelledby="numbers-heading" className={SETTINGS_CARD}>
+        <h2
+          id="numbers-heading"
+          ref={numbersRef}
+          tabIndex={-1}
+          className="text-base font-semibold focus:outline-none"
+        >
+          Invoice numbers
+        </h2>
         <InvoiceNumberFields
           format={format}
           onFormatChange={setFormat}
@@ -294,18 +348,7 @@ function SettingsForm({ store }: { store: PracticeStore }) {
           example={example}
           today={today}
         />
-        <div>
-          <PendingButton
-            type="submit"
-            variant="primary"
-            className="h-11 px-5"
-            pending={saving}
-            pendingLabel="Saving…"
-          >
-            Save settings
-          </PendingButton>
-        </div>
-      </form>
-    </section>
+      </section>
+    </form>
   );
 }

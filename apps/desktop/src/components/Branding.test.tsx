@@ -14,10 +14,13 @@ beforeEach(() => {
 });
 
 const SETTINGS_SCREENS = [
-  "/settings",
+  "/settings/account",
+  "/settings/practice",
   "/settings/profile",
   "/settings/price-list",
+  "/settings/invoice-numbers",
   "/settings/invoice-style",
+  "/settings/note-templates",
 ];
 
 describe("Wordmark and legal links", () => {
@@ -29,8 +32,8 @@ describe("Wordmark and legal links", () => {
     },
   );
 
-  it("shows Terms and Privacy at the bottom of Settings", () => {
-    renderApp("/settings");
+  it("shows Terms and Privacy at the bottom of Appearance and account", () => {
+    renderApp("/settings/account");
     const footer = screen.getByRole("contentinfo");
     const legal = within(footer).getByRole("navigation", { name: "Legal" });
     expect(within(legal).getByRole("link", { name: "Terms" }).getAttribute("href")).toBe(
@@ -42,17 +45,17 @@ describe("Wordmark and legal links", () => {
   });
 
   it("opens the legal pages in the default browser, not inside the app", async () => {
-    const { user, router } = renderApp("/settings");
+    const { user, router } = renderApp("/settings/account");
     await user.click(screen.getByRole("link", { name: "Privacy" }));
     expect(invoke).toHaveBeenCalledWith("open_in_browser", {
       url: "https://getkineo.work/privacy/",
     });
-    expect(router.state.location.pathname).toBe("/settings");
+    expect(router.state.location.pathname).toBe("/settings/account");
   });
 
   it("says what to do if the page can't be opened", async () => {
     invoke.mockRejectedValueOnce("Couldn't open the page.");
-    const { user } = renderApp("/settings");
+    const { user } = renderApp("/settings/account");
     await user.click(screen.getByRole("link", { name: "Terms" }));
     expect(
       await screen.findByText(

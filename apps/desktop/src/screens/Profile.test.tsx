@@ -6,6 +6,13 @@ function field(name: string) {
   return screen.getByRole("textbox", { name: new RegExp(`^${name}`) });
 }
 
+/** A page in the settings nav. */
+function navLink(name: string) {
+  return within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("link", {
+    name,
+  });
+}
+
 describe("Your profile", () => {
   it("introduces the rule and keeps Save profile at the top right", () => {
     renderApp("/settings/profile");
@@ -17,7 +24,7 @@ describe("Your profile", () => {
 
   it("opens from Settings", async () => {
     const { user, router } = renderApp("/settings");
-    await user.click(screen.getByRole("button", { name: /^Your profile/ }));
+    await user.click(navLink("Your profile"));
     expect(router.state.location.pathname).toBe("/settings/profile");
     expect(screen.getByRole("heading", { level: 1, name: "Your profile" })).toBeTruthy();
   });
@@ -82,27 +89,27 @@ describe("Your profile", () => {
     expect(store.getState().profile.phone).toEqual({ value: "", showOnInvoice: false });
   });
 
-  describe("warn before Back drops unsaved edits", () => {
-    it("navigates straight back to Settings when Back is pressed with no edits", async () => {
+  describe("warn before the settings nav drops unsaved edits", () => {
+    it("leaves straight away with no edits", async () => {
       const { user, router } = renderApp("/settings");
-      await user.click(screen.getByRole("button", { name: /^Your profile/ }));
+      await user.click(navLink("Your profile"));
       expect(router.state.location.pathname).toBe("/settings/profile");
 
-      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
+      await user.click(navLink("Price list and tax"));
       expect(screen.queryByRole("alertdialog", { name: "Discard your changes?" })).toBeNull();
-      expect(router.state.location.pathname).toBe("/settings");
+      expect(router.state.location.pathname).toBe("/settings/price-list");
     });
 
     it("warns about unsaved edits before leaving when a field was edited", async () => {
       const { user, router } = renderApp("/settings");
-      await user.click(screen.getByRole("button", { name: /^Your profile/ }));
+      await user.click(navLink("Your profile"));
       await user.type(field("Full name"), " Jr.");
 
-      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
+      await user.click(navLink("Price list and tax"));
       const dialog = within(
         await screen.findByRole("alertdialog", { name: "Discard your changes?" }),
       );
-      expect(dialog.getByText("Your profile edits haven't been saved.")).toBeTruthy();
+      expect(dialog.getByText("Your edits to your profile haven't been saved.")).toBeTruthy();
       expect(dialog.getByRole("button", { name: "Keep editing" })).toBeTruthy();
       expect(dialog.getByRole("button", { name: "Discard changes" })).toBeTruthy();
       expect(router.state.location.pathname).toBe("/settings/profile");
@@ -110,24 +117,24 @@ describe("Your profile", () => {
 
     it("warns about unsaved edits before leaving when an invoice switch was toggled", async () => {
       const { user, router } = renderApp("/settings");
-      await user.click(screen.getByRole("button", { name: /^Your profile/ }));
+      await user.click(navLink("Your profile"));
       await user.click(screen.getByRole("switch", { name: "Show phone on invoices" }));
 
-      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
+      await user.click(navLink("Price list and tax"));
       const dialog = within(
         await screen.findByRole("alertdialog", { name: "Discard your changes?" }),
       );
-      expect(dialog.getByText("Your profile edits haven't been saved.")).toBeTruthy();
+      expect(dialog.getByText("Your edits to your profile haven't been saved.")).toBeTruthy();
       expect(router.state.location.pathname).toBe("/settings/profile");
     });
 
     it("keeps edits and stays on Your profile when Keep editing is clicked", async () => {
       const { user, router } = renderApp("/settings");
-      await user.click(screen.getByRole("button", { name: /^Your profile/ }));
+      await user.click(navLink("Your profile"));
       await user.clear(field("Clinic name"));
       await user.type(field("Clinic name"), "Sample Clinic");
 
-      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
+      await user.click(navLink("Price list and tax"));
       const dialog = within(
         await screen.findByRole("alertdialog", { name: "Discard your changes?" }),
       );
@@ -140,12 +147,12 @@ describe("Your profile", () => {
       expect(field("Clinic name")).toHaveProperty("value", "Sample Clinic");
     });
 
-    it("discards changes and navigates back to Settings when Discard changes is clicked", async () => {
+    it("discards changes and leaves when Discard changes is clicked", async () => {
       const { user, router } = renderApp("/settings");
-      await user.click(screen.getByRole("button", { name: /^Your profile/ }));
+      await user.click(navLink("Your profile"));
       await user.type(field("Full name"), " Jr.");
 
-      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
+      await user.click(navLink("Price list and tax"));
       const dialog = within(
         await screen.findByRole("alertdialog", { name: "Discard your changes?" }),
       );
@@ -154,20 +161,20 @@ describe("Your profile", () => {
       await waitFor(() =>
         expect(screen.queryByRole("alertdialog", { name: "Discard your changes?" })).toBeNull(),
       );
-      expect(router.state.location.pathname).toBe("/settings");
+      expect(router.state.location.pathname).toBe("/settings/price-list");
     });
 
-    it("navigates straight back to Settings when Back is pressed after saving", async () => {
+    it("leaves straight away after saving", async () => {
       const { user, router } = renderApp("/settings");
-      await user.click(screen.getByRole("button", { name: /^Your profile/ }));
+      await user.click(navLink("Your profile"));
       await user.clear(field("Clinic name"));
       await user.type(field("Clinic name"), "Sample Clinic");
       await user.click(screen.getByRole("button", { name: "Save profile" }));
       expect(await screen.findByText("Profile saved")).toBeTruthy();
 
-      await user.click(screen.getByRole("button", { name: "Back to Settings" }));
+      await user.click(navLink("Price list and tax"));
       expect(screen.queryByRole("alertdialog", { name: "Discard your changes?" })).toBeNull();
-      expect(router.state.location.pathname).toBe("/settings");
+      expect(router.state.location.pathname).toBe("/settings/price-list");
     });
   });
 });

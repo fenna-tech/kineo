@@ -101,12 +101,14 @@ describe("sidebar", () => {
     expect(router.state.location.pathname).toBe("/patients");
   });
 
-  it("goes back to the parent screen from the back link", async () => {
+  it("opens Settings on its first page, with no back link", async () => {
     const { user, router } = renderApp("/settings/funding-types");
     await user.click(screen.getByRole("link", { name: "Settings" }));
-    expect(router.state.location.pathname).toBe("/settings");
-    await user.click(screen.getByRole("button", { name: "Back to Home" }));
-    expect(router.state.location.pathname).toBe("/settings/funding-types");
+    expect(router.state.location.pathname).toBe("/settings/practice");
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
   });
 
   it("opens Home and focuses the patient search from the search field", async () => {

@@ -323,6 +323,34 @@ describe("LiveStore", () => {
     expect(logos.remove).not.toHaveBeenCalled();
   });
 
+  it("passes practice profile and note template changes through to the writer", async () => {
+    const { store } = setup();
+    const choices = {
+      practiceType: "care_home" as const,
+      personTerm: null,
+      patientFieldGroups: null,
+      billingPayers: ["family" as const],
+      invoiceFrequency: "monthly" as const,
+      draftDay: 1,
+    };
+    const template = {
+      name: "Shift note",
+      description: "",
+      sections: [{ id: "notes", label: "Notes", kind: "text" as const }],
+      isDefault: false,
+    };
+    await store.saveProfileSettings(choices);
+    await store.saveNoteTemplate(template);
+    await store.archiveNoteTemplate("t");
+    await store.restoreNoteTemplate("t");
+    await store.moveNoteTemplate("t", 2);
+    expect(mocks.writer.saveProfileSettings).toHaveBeenCalledWith(choices);
+    expect(mocks.writer.saveNoteTemplate).toHaveBeenCalledWith(template);
+    expect(mocks.writer.archiveNoteTemplate).toHaveBeenCalledWith("t");
+    expect(mocks.writer.restoreNoteTemplate).toHaveBeenCalledWith("t");
+    expect(mocks.writer.moveNoteTemplate).toHaveBeenCalledWith("t", 2);
+  });
+
   it("passes items through to the writer", async () => {
     const { store } = setup();
     const items = [{ priceItemId: null, name: "Item", unitPriceCents: 100, quantity: 1 }];

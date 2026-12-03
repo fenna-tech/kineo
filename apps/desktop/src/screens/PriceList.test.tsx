@@ -26,10 +26,17 @@ function delay(ms: number) {
   return new Promise<void>((done) => setTimeout(done, ms));
 }
 
+/** A page in the settings nav. */
+function navLink(name: string) {
+  return within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("link", {
+    name,
+  });
+}
+
 describe("Price list and tax", () => {
   it("opens from Settings", async () => {
     const { user, router } = renderApp("/settings");
-    await user.click(screen.getByRole("button", { name: /^Price list and tax/ }));
+    await user.click(navLink("Price list and tax"));
     expect(router.state.location.pathname).toBe(PATH);
     expect(screen.getByRole("heading", { level: 1, name: "Price list and tax" })).toBeTruthy();
   });
