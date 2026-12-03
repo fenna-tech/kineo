@@ -1,4 +1,4 @@
-import { ChevronRight, Person } from "@gravity-ui/icons";
+import { Check, ChevronRight, Magnifier, Person } from "@gravity-ui/icons";
 import { Button, SearchField } from "@heroui/react";
 import {
   initials,
@@ -157,21 +157,35 @@ export function Home() {
             ))}
           </ul>
         ) : (
-          <div className="flex flex-col items-start gap-2">
-            <p className="text-sm text-muted">
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface px-6 py-10 text-center">
+            <span
+              aria-hidden
+              className="flex size-10 items-center justify-center rounded-full bg-default text-muted"
+            >
+              <Magnifier width={18} height={18} />
+            </span>
+            <p className="font-medium">
               No {words.plural} match “{query.trim()}”.
             </p>
-            <Button
-              variant="secondary"
-              className="h-9"
-              onPress={() =>
-                void navigate("/patients/new", {
-                  state: { name: query.trim() } satisfies NewPatientState,
-                })
-              }
-            >
-              Add “{query.trim()}” as a new {words.singular}
-            </Button>
+            <p className="text-sm text-muted">
+              Check the spelling, or add them now if they're new.
+            </p>
+            <div className="flex gap-2">
+              <Button variant="ghost" className="h-9" onPress={() => setQuery("")}>
+                Clear search
+              </Button>
+              <Button
+                variant="secondary"
+                className="h-9"
+                onPress={() =>
+                  void navigate("/patients/new", {
+                    state: { name: query.trim() } satisfies NewPatientState,
+                  })
+                }
+              >
+                Add “{query.trim()}” as a new {words.singular}
+              </Button>
+            </div>
           </div>
         )
       ) : noPatients ? (
@@ -181,7 +195,7 @@ export function Home() {
         >
           <span
             aria-hidden
-            className="flex size-10 items-center justify-center rounded-xl bg-accent-soft text-accent-soft-foreground"
+            className="flex size-10 items-center justify-center rounded-full bg-accent-soft text-accent-soft-foreground"
           >
             <Person width={20} height={20} />
           </span>
@@ -281,7 +295,13 @@ export function Home() {
               To do
             </h2>
             {groups.allCaughtUp ? (
-              <div className="rounded-lg border border-border bg-surface px-4 py-6 text-center">
+              <div className="flex flex-col items-center gap-1 rounded-lg border border-border bg-surface px-4 py-6 text-center">
+                <span
+                  aria-hidden
+                  className="mb-2 flex size-10 items-center justify-center rounded-full bg-accent-soft text-accent-soft-foreground"
+                >
+                  <Check width={18} height={18} />
+                </span>
                 <p className="font-medium">You're all caught up</p>
                 <p className="text-sm text-muted">Nothing to invoice or chase right now.</p>
               </div>

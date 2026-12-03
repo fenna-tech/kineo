@@ -111,19 +111,23 @@ export function FormSkeleton({
   );
 }
 
-/** Patients: the heading, a toolbar and a table of rows. */
+/** Patients: the heading, a search field and a bordered table with a header bar and rows. */
 export function PatientsSkeleton({ showBlocks }: SkeletonProps) {
   return (
     <Screen wide title="Patients">
       <Busy label="Loading patients" showBlocks={showBlocks}>
-        <Skeleton className="h-9 w-96 rounded-lg" />
-        <div className="flex flex-col divide-y divide-separator rounded-xl bg-surface">
-          {[0, 1, 2, 3, 4].map((row) => (
-            <div key={row} className="flex min-h-12 items-center gap-4 px-4 py-2">
-              <Skeleton className="size-7 rounded-full" />
-              <Skeleton className="h-4 w-40 rounded-full" />
-              <Skeleton className="h-4 flex-1 rounded-full" />
-              <Skeleton className="h-4 w-20 rounded-full" />
+        <Skeleton className="h-10 w-full rounded-lg" />
+        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+          <div className="flex h-9 items-center gap-4 bg-(--muted-fill) px-4">
+            <Skeleton className="h-3 w-16 rounded-full" />
+          </div>
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => (
+            <div key={row} className="flex min-h-14 items-center gap-4 px-4 py-2">
+              <Skeleton className="size-7 rounded-lg" />
+              <Skeleton className="h-3 w-44 rounded-full" />
+              <Skeleton className="h-3 w-32 rounded-full" />
+              <Skeleton className="h-3 flex-1 rounded-full" />
+              <Skeleton className="h-3 w-14 rounded-full" />
             </div>
           ))}
         </div>

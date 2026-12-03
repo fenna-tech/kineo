@@ -8,7 +8,7 @@ import { createDemoState, DemoStore } from "../data/store";
 import { createAppRouter } from "../router";
 import { SyncStatusProvider } from "../data/syncStatus";
 import { renderApp } from "../test/render";
-import { syncLabel } from "./Sidebar";
+import { syncLabel, syncTone } from "./Sidebar";
 
 function mainNav() {
   return within(screen.getByRole("navigation", { name: "Main" }));
@@ -145,10 +145,33 @@ describe("sidebar", () => {
     expect(syncLabel({ hasSynced: true, connected: false })).toBe(
       "Offline · stored on this device",
     );
-    expect(syncLabel({ hasSynced: false, connected: true })).toBe("Syncing");
+    expect(syncLabel({ hasSynced: false, connected: true })).toBe("Syncing…");
     expect(syncLabel({ hasSynced: true, connected: true, uploadRefused: true })).toBe(
-      "Stored on this device · not syncing",
+      "Changes not saved",
     );
+  });
+
+  it("tones the sync line: quiet, amber offline, red when refused", () => {
+    expect(syncTone(null)).toBe("quiet");
+    expect(syncTone({ hasSynced: true, connected: true })).toBe("quiet");
+    expect(syncTone({ hasSynced: false, connected: true })).toBe("quiet");
+    expect(syncTone({ hasSynced: true, connected: false })).toBe("offline");
+    expect(syncTone({ hasSynced: true, connected: true, uploadRefused: true })).toBe("refused");
+  });
+
+  it.each([
+    [{ hasSynced: true, connected: false }, "Offline · stored on this device", "offline"],
+    [{ hasSynced: false, connected: true }, "Syncing…", "quiet"],
+    [{ hasSynced: true, connected: true, uploadRefused: true }, "Changes not saved", "refused"],
+  ] as const)("shows %j on the sync line", (status, label, tone) => {
+    render(
+      <SyncStatusProvider value={status}>
+        <PracticeStoreProvider store={new DemoPracticeStore(new DemoStore())}>
+          <RouterProvider router={createAppRouter(["/"])} />
+        </PracticeStoreProvider>
+      </SyncStatusProvider>,
+    );
+    expect(screen.getByText(label).closest("p")?.getAttribute("data-sync-tone")).toBe(tone);
   });
 
   it("shows the sync status reported to the app", () => {

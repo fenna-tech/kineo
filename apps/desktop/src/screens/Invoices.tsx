@@ -1,3 +1,4 @@
+import { FileText } from "@gravity-ui/icons";
 import { Button, SearchField } from "@heroui/react";
 import { statusTagFor, statusTags } from "@kineo/tokens";
 import {
@@ -125,6 +126,7 @@ export function Invoices() {
     return (
       <Screen wide title="Invoices">
         <div className="rounded-xl border border-border bg-surface px-6 py-10 text-center">
+          <FileText aria-hidden width={20} height={20} className="mx-auto mb-3 text-muted" />
           <p className="font-medium">No invoices yet</p>
           <p className="text-sm text-muted">
             Invoice a {words.singular}'s visits from their page and they'll show up here.

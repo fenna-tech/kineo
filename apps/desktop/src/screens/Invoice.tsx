@@ -276,6 +276,18 @@ function DraftEditor({ invoiceId }: { invoiceId: string }) {
       }
       action={sendActions}
     >
+      {notOnServer && status?.connected === false ? (
+        <div
+          role="alert"
+          className="flex flex-col gap-0.5 rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning"
+        >
+          <p className="font-semibold">You're offline</p>
+          <p>
+            Changes are saved on this device. Sending waits until it reconnects, so the invoice gets
+            its number in order.
+          </p>
+        </div>
+      ) : null}
       {notOnServer ? (
         <div className="-mt-4 flex flex-col gap-1 text-sm">
           <p>

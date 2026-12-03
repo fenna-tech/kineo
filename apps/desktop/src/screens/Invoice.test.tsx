@@ -451,8 +451,9 @@ describe("A new invoice not yet on the server", () => {
       "disabled",
       true,
     );
-    // Said once, under the title, not again in the alert.
-    expect(screen.queryByRole("alert")).toBeNull();
+    const offlineAlert = screen.getByRole("alert");
+    expect(within(offlineAlert).getByText("You're offline")).toBeTruthy();
+    expect(offlineAlert.textContent).toContain("Sending waits until it reconnects");
 
     const iframe = screen.getByTitle("New invoice as the patient sees it");
     expect(iframe.getAttribute("srcDoc")).toContain("Given when you&#39;re online");

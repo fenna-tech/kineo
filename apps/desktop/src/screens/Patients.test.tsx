@@ -75,6 +75,10 @@ describe("Patients list", () => {
     await user.clear(screen.getByPlaceholderText("Search by name"));
     await user.type(screen.getByPlaceholderText("Search by name"), "Zzz");
     expect(screen.getByText("No patients match “Zzz”")).toBeTruthy();
+    expect(screen.getByText("Check the spelling, or add them now if they're new.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "New patient" })).toHaveLength(2);
+    await user.click(screen.getAllByRole("button", { name: "Clear search" }).at(-1)!);
+    expect(screen.queryByText("No patients match “Zzz”")).toBeNull();
   });
 
   it("shows an empty state with the New button when there are no patients", () => {
