@@ -384,6 +384,8 @@ export class DemoStore {
       note: text,
       noteEditedAt: now,
       invoiceId: null,
+      templateId: null,
+      sections: null,
       createdAt: now,
       updatedAt: now,
     };

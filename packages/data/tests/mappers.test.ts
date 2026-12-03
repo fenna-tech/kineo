@@ -79,6 +79,7 @@ describe("row mappers", () => {
       phoneOnInvoice: false,
       customDetails: [],
       detailsRequired: false,
+      profileDetails: {},
       createdAt: "2026-11-01T09:00:00+00:00",
       updatedAt: "2026-11-02T09:00:00+00:00",
     });
@@ -106,6 +107,7 @@ describe("row mappers", () => {
       phoneOnInvoice: false,
       customDetails: [],
       detailsRequired: false,
+      profileDetails: {},
     });
   });
 
@@ -148,6 +150,7 @@ describe("row mappers", () => {
         { id: D2, label: "Emergency contact", value: "604-555-0199", showOnInvoice: false },
       ],
       detailsRequired: true,
+      profileDetails: {},
       createdAt: "2026-11-01T09:00:00+00:00",
       updatedAt: "2026-11-02T09:00:00+00:00",
     });
@@ -435,6 +438,13 @@ describe("one-per-practitioner rows", () => {
       defaultTaxRateBasisPoints: 0,
       invoiceNumberFormat: DEFAULT_INVOICE_NUMBER_FORMAT,
       invoiceNumberStart: 1,
+      practiceType: "physio",
+      personTerm: null,
+      patientFieldGroups: null,
+      billingPayers: ["patient"],
+      invoiceFrequency: "per_visit",
+      draftDay: 1,
+      onboardedAt: null,
       updatedAt: NOW,
     });
     expect(toInvoiceStyle(undefined, OWNER, NOW)).toEqual({
