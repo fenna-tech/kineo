@@ -83,17 +83,18 @@ describe("Add funding", () => {
     expect(screen.getByText("Funding type")).toBeTruthy();
     // A required field's label carries HeroUI's asterisk.
     expect(screen.getByText(/^Billing number/)).toBeTruthy();
-    expect(screen.getByText("Required")).toBeTruthy();
+    expect(screen.getByText("Required · shown on invoices")).toBeTruthy();
     expect(screen.getByText("Starts")).toBeTruthy();
     expect(screen.getByText("Ends")).toBeTruthy();
-    expect(screen.getAllByText("Optional")).toHaveLength(2);
+    // The period is optional; it needs no hint.
+    expect(screen.queryByText("Optional")).toBeNull();
     expect(field("Starts").props.placeholder).toBe("e.g. 1 Apr 2026");
     expect(
       screen.getByText(
         "Need a different funder? Add its type in Kineō on your computer, under Settings.",
       ),
     ).toBeTruthy();
-    expect(screen.queryByText("End funding")).toBeNull();
+    expect(screen.queryByText("End this funding")).toBeNull();
   });
 
   it("names who the invoices go to", async () => {
@@ -232,7 +233,7 @@ describe("Edit funding", () => {
 
   it("ends the funding today, goes back and offers Undo, which brings it back", async () => {
     const { writes } = await renderEdit();
-    await fireEvent.press(screen.getByText("End funding"));
+    await fireEvent.press(screen.getByText("End this funding"));
     await waitFor(() => expect(writes.length).toBe(1));
     expect(writes[0]?.sql).toContain("UPDATE patient_fundings SET ended_on");
     expect(writes[0]?.parameters).toEqual(["2026-11-12", TEST_NOW, FUNDING_ID]);

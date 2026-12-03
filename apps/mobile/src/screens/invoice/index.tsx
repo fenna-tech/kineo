@@ -16,6 +16,7 @@ import { router } from "expo-router";
 import { BottomSheet, Button, Card, Checkbox, Switch, useToast } from "heroui-native";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { AccessibilityInfo, findNodeHandle, Pressable, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { StatusTag } from "@/components/status-tag";
 import { openInvoicePreview } from "@/components/open-invoice";
 import { PendingButton } from "@/components/pending-button";
@@ -110,7 +111,9 @@ function InvoiceScreen({ invoiceId, today = new Date() }: { invoiceId: string; t
   const offline = notYetOnServerCopy("phone");
   const shownVisits = editorVisits(visits, invoice, false);
   const visitsOnIt = shownVisits.filter((visit) => visit.invoiceId === invoice.id).length;
-  const summary = `${patient?.fullName ?? "Unknown patient"} · ${countLabel(visitsOnIt, "visit")}`;
+  // Offline, say the draft is safe on the phone (the notice above covers a new one not yet uploaded).
+  const savedHere = status?.connected === false && !waiting ? " · Saved on this device" : "";
+  const summary = `${patient?.fullName ?? "Unknown patient"} · ${countLabel(visitsOnIt, "visit")}${savedHere}`;
   const taxRate = invoice.taxEnabled
     ? invoice.taxRateBasisPoints
     : settings.defaultTaxRateBasisPoints;
@@ -220,11 +223,12 @@ function InvoiceScreen({ invoiceId, today = new Date() }: { invoiceId: string; t
           <Text className="shrink text-sm text-muted">{summary}</Text>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={showVisits ? "Done changing visits" : "Change visits"}
             accessibilityState={{ expanded: showVisits }}
             onPress={() => setShowVisits((shown) => !shown)}
             className="min-h-11 justify-center active:opacity-70"
           >
-            <Text className="text-sm font-medium text-link">
+            <Text className="text-[13px] font-medium text-link">
               {showVisits ? "Done" : "Change visits"}
             </Text>
           </Pressable>
@@ -292,9 +296,9 @@ function InvoiceScreen({ invoiceId, today = new Date() }: { invoiceId: string; t
         )
       ) : null}
 
-      <Card accessibilityLabel="Line items" className="px-4 py-0">
+      <Card accessibilityLabel="Line items" className="p-0">
         {lines.length === 0 ? (
-          <Text className="py-4 text-sm text-muted">No line items yet.</Text>
+          <Text className="px-4 py-4 text-sm text-muted">No line items yet.</Text>
         ) : (
           lines.map((line, index) => (
             <LineRow
@@ -330,14 +334,32 @@ function InvoiceScreen({ invoiceId, today = new Date() }: { invoiceId: string; t
         )}
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Add line"
           onPress={() => setAddingLine(true)}
-          className="min-h-13 flex-row items-center border-t border-separator active:opacity-70"
+          className={`min-h-12 flex-row items-center gap-2 px-4 active:opacity-70 ${lines.length === 0 ? "" : "border-t border-separator"}`}
         >
-          <Text className="font-medium text-link">+ Add line item</Text>
+          <Svg
+            width={16}
+            height={16}
+            viewBox="0 0 24 24"
+            fill="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Path
+              d="M12 5v14M5 12h14"
+              stroke={colors.textOnTint}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+          </Svg>
+          <Text className="font-medium" style={{ color: colors.textOnTint }}>
+            Add line
+          </Text>
         </Pressable>
       </Card>
 
-      <Card className="px-4 py-1">
+      <Card className="px-4 py-0.5">
         <Pressable
           accessibilityRole="switch"
           accessibilityLabel={`Add tax (${formatRate(taxRate)})`}
@@ -359,16 +381,19 @@ function InvoiceScreen({ invoiceId, today = new Date() }: { invoiceId: string; t
         </Pressable>
       </Card>
 
-      <Card accessibilityLabel="Totals" className="gap-2 p-4">
-        <TotalRow label="Subtotal" amount={formatCad(totals.subtotalCents)} />
+      {/* Subtotal and tax only matter once tax is on; the total always shows. */}
+      <View accessibilityLabel="Totals" className="gap-2 px-1">
         {invoice.taxEnabled ? (
-          <TotalRow
-            label={`Tax (${formatRate(invoice.taxRateBasisPoints)})`}
-            amount={formatCad(totals.taxCents)}
-          />
+          <>
+            <TotalRow label="Subtotal" amount={formatCad(totals.subtotalCents)} />
+            <TotalRow
+              label={`Tax (${formatRate(invoice.taxRateBasisPoints)})`}
+              amount={formatCad(totals.taxCents)}
+            />
+          </>
         ) : null}
         <TotalRow label="Total" amount={formatCad(totals.totalCents)} strong />
-      </Card>
+      </View>
 
       <Button
         variant="ghost"
@@ -505,25 +530,32 @@ function LineRow({
     if (node !== null && node !== undefined) AccessibilityInfo.setAccessibilityFocus(node);
   }, [focusRequest, open]);
   const title = dates ? `${dates.label} \u00b7 ${line.name}` : line.name;
+  // Under the name: the visit date on a funded invoice, then the quantity ("4 Nov · qty 2").
+  const under = dates ? `${dates.label} · qty ${line.quantity}` : `qty ${line.quantity}`;
   const summary = (
     <>
-      <Text className="shrink text-foreground">{title}</Text>
-      <View className="flex-row items-center gap-2">
-        <Text className="text-muted tabular-nums">{line.quantity} ×</Text>
-        <Text className="font-medium text-foreground tabular-nums">{amount}</Text>
+      <View className="shrink gap-0.5">
+        <Text className="text-foreground">{line.name}</Text>
+        <Text
+          className="text-xs tabular-nums"
+          style={{ color: dates?.problem ? colors.error : colors.mutedText }}
+        >
+          {under}
+        </Text>
       </View>
+      <Text className="font-medium text-foreground tabular-nums">{amount}</Text>
     </>
   );
   const border = first ? "" : "border-t border-separator";
 
   return (
-    <View accessibilityLabel={line.name} className={border}>
+    <View accessibilityLabel={line.name} className={`px-4 ${border}`}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${line.quantity} ×, ${amount}`}
         accessibilityState={{ expanded: open }}
         onPress={onToggle}
-        className="min-h-13 flex-row items-center justify-between gap-3 active:opacity-70"
+        className="min-h-13 flex-row items-center justify-between gap-3 py-2.5 active:opacity-70"
       >
         {summary}
       </Pressable>
@@ -623,9 +655,11 @@ function TotalRow({
 }) {
   return (
     <View accessibilityLabel={`${label}: ${amount}`} className="flex-row justify-between gap-3">
-      <Text className={strong ? "font-bold text-lg text-foreground" : "text-muted"}>{label}</Text>
+      <Text className={strong ? "font-semibold text-base text-foreground" : "text-muted"}>
+        {label}
+      </Text>
       <Text
-        className={`tabular-nums ${strong ? "font-bold text-lg text-foreground" : "text-muted"}`}
+        className={`tabular-nums ${strong ? "font-semibold text-base text-foreground" : "text-muted"}`}
       >
         {amount}
       </Text>

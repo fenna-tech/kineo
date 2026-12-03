@@ -1,4 +1,7 @@
 import {
+  countLabel,
+  formatCad,
+  INVOICE_GROUP_SHORT_LABELS,
   initialInvoiceGroup,
   invoiceGroupPill,
   invoiceGroups,
@@ -8,13 +11,14 @@ import { statusTagFor, statusTags } from "@kineo/tokens";
 import { router } from "expo-router";
 import { Card } from "heroui-native";
 import { useMemo } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { StatusTag } from "@/components/status-tag";
 import { openInvoice } from "@/components/open-invoice";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { ListSkeleton } from "@/components/skeletons";
 import { PracticeGate, usePracticeData } from "@/data/practice-data";
+import { useThemeColors } from "@/theme/theme-colors";
 import { invoiceRows } from "@/utils/invoice-list";
 
 /** What an empty group says. */
@@ -38,6 +42,7 @@ const EMPTY: Record<InvoiceGroupKey, { title: string; body: string }> = {
  */
 function InvoicesScreen({ group }: { group?: InvoiceGroupKey | undefined }) {
   const practice = usePracticeData();
+  const colors = useThemeColors();
   const groups = useMemo(() => invoiceGroups(practice.invoices), [practice.invoices]);
   const rows = useMemo(
     () => new Map(invoiceRows(practice).map((row) => [row.id, row])),
@@ -61,67 +66,93 @@ function InvoicesScreen({ group }: { group?: InvoiceGroupKey | undefined }) {
   const shown = groups.find((candidate) => candidate.key === shownKey);
   const shownRows = (shown?.invoices ?? []).flatMap((invoice) => rows.get(invoice.id) ?? []);
 
+  const shownCents = shownRows.reduce((sum, row) => sum + row.totalCents, 0);
+
   return (
     <Screen title="Invoices">
-      <View
-        accessibilityRole="tablist"
-        accessibilityLabel="Invoice groups"
-        className="-mt-2 flex-row flex-wrap gap-2"
-      >
-        {groups.map((candidate) => {
-          const pill = invoiceGroupPill(candidate);
-          const selected = candidate.key === shownKey;
-          return (
-            <Pressable
-              key={candidate.key}
-              accessibilityRole="tab"
-              accessibilityLabel={pill.accessibilityLabel}
-              accessibilityState={{ selected }}
-              onPress={() => router.setParams({ group: candidate.key })}
-              className={`min-h-11 justify-center rounded-full px-4 active:opacity-70 ${
-                selected ? "bg-accent" : "border border-border bg-surface"
-              }`}
-            >
-              <Text
-                className={`font-medium tabular-nums ${
-                  selected ? "text-accent-foreground" : "text-foreground"
-                }`}
+      <View className="-mt-4 gap-2">
+        {/* One line of pills that scrolls sideways when the text is large. */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityRole="tablist"
+          accessibilityLabel="Invoice groups"
+          className="-mx-4"
+          contentContainerClassName="gap-1.5 px-4"
+        >
+          {groups.map((candidate) => {
+            const pill = invoiceGroupPill(candidate);
+            const selected = candidate.key === shownKey;
+            return (
+              // A 44-tall target around the 32-tall pill.
+              <Pressable
+                key={candidate.key}
+                accessibilityRole="tab"
+                accessibilityLabel={pill.accessibilityLabel}
+                accessibilityState={{ selected }}
+                onPress={() => router.setParams({ group: candidate.key })}
+                className="min-h-11 justify-center active:opacity-70"
               >
-                {pill.text}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+                <View
+                  className={`min-h-8 flex-row items-center gap-1 rounded-full px-2.5 ${
+                    selected ? "bg-foreground" : "border border-border bg-surface"
+                  }`}
+                >
+                  <Text
+                    className={`text-[13px] font-medium ${selected ? "text-background" : "text-foreground"}`}
+                  >
+                    {INVOICE_GROUP_SHORT_LABELS[candidate.key]}
+                  </Text>
+                  <Text
+                    className={`text-[13px] font-medium tabular-nums ${selected ? "" : "text-muted"}`}
+                    style={selected ? { color: colors.borderStrong } : undefined}
+                  >
+                    {candidate.invoices.length}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
-      {shownRows.length === 0 ? (
-        <Card className="items-center px-6 py-10">
-          <Text className="font-medium text-foreground">{EMPTY[shownKey].title}</Text>
-          <Text className="text-center text-sm text-muted">{EMPTY[shownKey].body}</Text>
-        </Card>
-      ) : (
-        <Card accessibilityLabel={`Invoices: ${shown?.label ?? ""}`} className="px-4 py-1">
-          {shownRows.map((row, index) => (
-            <Pressable
-              key={row.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${row.number}, ${row.patientName}, ${row.total}, ${statusTags[statusTagFor(row.status)].label}`}
-              onPress={() => openInvoice(row.id)}
-              className={`min-h-14 flex-row items-center gap-3 py-2 active:opacity-70 ${index > 0 ? "border-t border-separator" : ""}`}
+        {shownRows.length === 0 ? (
+          <Card className="items-center px-6 py-10">
+            <Text className="font-medium text-foreground">{EMPTY[shownKey].title}</Text>
+            <Text className="text-center text-sm text-muted">{EMPTY[shownKey].body}</Text>
+          </Card>
+        ) : (
+          <>
+            <Card accessibilityLabel={`Invoices: ${shown?.label ?? ""}`} className="p-0">
+              {shownRows.map((row, index) => (
+                <Pressable
+                  key={row.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${row.number}, ${row.patientName}, ${row.total}, ${statusTags[statusTagFor(row.status)].label}`}
+                  onPress={() => openInvoice(row.id)}
+                  className={`gap-1.5 px-4 py-3 active:opacity-70 ${index > 0 ? "border-t border-separator" : ""}`}
+                >
+                  <View className="flex-row items-start justify-between gap-3">
+                    <Text className="shrink font-medium text-foreground">{row.patientName}</Text>
+                    <Text className="font-medium text-foreground tabular-nums">{row.total}</Text>
+                  </View>
+                  <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <Text className="text-xs text-muted tabular-nums">{row.number}</Text>
+                    <StatusTag status={row.status} />
+                  </View>
+                </Pressable>
+              ))}
+            </Card>
+            <View
+              accessible
+              accessibilityLabel={`${countLabel(shownRows.length, "invoice")}, ${formatCad(shownCents)} in all`}
+              className="flex-row items-center justify-between gap-3"
             >
-              <View className="flex-1">
-                <Text className="font-medium text-foreground">{row.patientName}</Text>
-                <Text className="text-sm text-muted tabular-nums">{row.number}</Text>
-              </View>
-              {/* Total over its tag, so a long tag never squeezes the patient's name. */}
-              <View className="items-end gap-1">
-                <Text className="font-medium text-foreground tabular-nums">{row.total}</Text>
-                <StatusTag status={row.status} />
-              </View>
-            </Pressable>
-          ))}
-        </Card>
-      )}
+              <Text className="text-xs text-muted">{countLabel(shownRows.length, "invoice")}</Text>
+              <Text className="font-medium text-muted tabular-nums">{formatCad(shownCents)}</Text>
+            </View>
+          </>
+        )}
+      </View>
     </Screen>
   );
 }

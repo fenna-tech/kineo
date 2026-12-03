@@ -55,10 +55,10 @@ describe("Invoices", () => {
       "Paid, 1 invoice",
       "Cancelled, 0 invoices",
     ]);
-    expect(screen.getByText("Not sent yet · 1")).toBeTruthy();
-    expect(screen.getByText("Waiting · 1")).toBeTruthy();
-    expect(screen.getByText("Paid · 1")).toBeTruthy();
-    expect(screen.getByText("Cancelled · 0")).toBeTruthy();
+    // Each pill shows its short name with the count beside it.
+    expect(within(tab(/^Not sent yet/)).getByText("1")).toBeTruthy();
+    expect(within(tab(/^Waiting on payment/)).getByText("Waiting")).toBeTruthy();
+    expect(within(tab(/^Cancelled/)).getByText("0")).toBeTruthy();
     expect(tab(/^Not sent yet/).props.accessibilityState).toMatchObject({ selected: true });
 
     // Only the draft shows, with its number, patient, total and tag.
@@ -68,6 +68,8 @@ describe("Invoices", () => {
     expect(draft.getByText("$120.00")).toBeTruthy();
     expect(list.queryByText("INV-0001")).toBeNull();
     expect(list.queryByText("INV-0002")).toBeNull();
+    // Under the list: how many are shown and what they add up to.
+    expect(screen.getByLabelText("1 invoice, $120.00 in all")).toBeTruthy();
   });
 
   it("opens on the group asked for, such as Waiting on payment from Home", async () => {
@@ -90,7 +92,7 @@ describe("Invoices", () => {
       { ...practice, invoices: practice.invoices.filter((invoice) => invoice.status !== "sent") },
       "waiting",
     );
-    expect(screen.getByText("Waiting · 0")).toBeTruthy();
+    expect(tab(/^Waiting on payment, 0 invoices$/)).toBeTruthy();
     expect(screen.getByText("You're all caught up")).toBeTruthy();
     expect(screen.getByText("Sent invoices waiting on payment show up here.")).toBeTruthy();
   });
@@ -115,8 +117,8 @@ describe("Invoices", () => {
       },
       "cancelled",
     );
-    expect(screen.getByText("Cancelled · 1")).toBeTruthy();
-    expect(screen.getByText("Waiting · 0")).toBeTruthy();
+    expect(tab(/^Cancelled, 1 invoice$/)).toBeTruthy();
+    expect(tab(/^Waiting on payment, 0 invoices$/)).toBeTruthy();
     const list = within(screen.getByLabelText("Invoices: Cancelled"));
     expect(list.getByLabelText(/^INV-0002, .+, Cancelled$/)).toBeTruthy();
   });

@@ -7,6 +7,8 @@ export interface InvoiceRow {
   number: string;
   patientName: string;
   total: string;
+  /** The total in cents, for adding up a group. */
+  totalCents: number;
   status: InvoiceStatus;
 }
 
@@ -21,16 +23,18 @@ export function invoiceRows(
   const names = new Map(patients.map((patient) => [patient.id, patient.fullName]));
   return invoices
     .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.number - a.number)
-    .map((invoice) => ({
-      id: invoice.id,
-      number: invoiceNumberLabel(invoice, settings.invoiceNumberFormat),
-      patientName: names.get(invoice.patientId) ?? "Unknown patient",
-      total: formatCad(
-        invoiceTotals(
-          lineItems.filter((line) => line.invoiceId === invoice.id),
-          invoice,
-        ).totalCents,
-      ),
-      status: invoice.status,
-    }));
+    .map((invoice) => {
+      const totalCents = invoiceTotals(
+        lineItems.filter((line) => line.invoiceId === invoice.id),
+        invoice,
+      ).totalCents;
+      return {
+        id: invoice.id,
+        number: invoiceNumberLabel(invoice, settings.invoiceNumberFormat),
+        patientName: names.get(invoice.patientId) ?? "Unknown patient",
+        total: formatCad(totalCents),
+        totalCents,
+        status: invoice.status,
+      };
+    });
 }

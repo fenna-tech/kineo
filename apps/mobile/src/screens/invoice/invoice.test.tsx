@@ -169,11 +169,11 @@ describe("Invoice editor", () => {
 
     // Lines are collapsed to name, quantity and amount.
     const visit = within(screen.getByLabelText("Follow-up visit"));
-    expect(visit.getByText("2 ×")).toBeTruthy();
+    expect(visit.getByText("qty 2")).toBeTruthy();
     expect(visit.getByText("$190.00")).toBeTruthy();
     expect(screen.queryByText("$95.00 each")).toBeNull();
-    // 2 × 95.00 + 19.99, no tax.
-    expect(screen.getByLabelText("Subtotal: $209.99")).toBeTruthy();
+    // 2 × 95.00 + 19.99, no tax: only the total shows.
+    expect(screen.queryByLabelText(/^Subtotal/)).toBeNull();
     expect(screen.getByLabelText("Total: $209.99")).toBeTruthy();
     expect(screen.queryByLabelText(/^Tax/)).toBeNull();
   });
@@ -181,6 +181,7 @@ describe("Invoice editor", () => {
   it("works tax out once on the subtotal, rounded half up", async () => {
     await renderEditor("draft", { tax: true });
     // 5% of 209.99 is 10.4995, which rounds to 10.50.
+    expect(screen.getByLabelText("Subtotal: $209.99")).toBeTruthy();
     expect(screen.getByLabelText("Tax (5%): $10.50")).toBeTruthy();
     expect(screen.getByLabelText("Total: $220.49")).toBeTruthy();
   });
@@ -206,14 +207,14 @@ describe("Invoice editor", () => {
     await waitFor(() => expect(writes.length).toBe(4));
     expect(writes[2]?.parameters).toEqual([null, TEST_NOW, V_ON]);
 
-    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Done changing visits" }));
     expect(screen.queryByLabelText("Visits")).toBeNull();
   });
 
   it("adds a line from the price list sheet, copying its name and price", async () => {
     const { writes } = await renderEditor("draft");
     // (gorhom's test mock always renders the sheet's content, open or not.)
-    await fireEvent.press(screen.getByRole("button", { name: "+ Add line item" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Add line" }));
     expect(screen.getByText("Add line item")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Add Taping, $19.99"));
     await waitFor(() => expect(writes.length).toBe(2));
@@ -245,7 +246,7 @@ describe("Invoice editor", () => {
           ? priceRow(NEW_ID, "Dry needling", 8000)
           : base(sql, parameters),
     );
-    await fireEvent.press(screen.getByRole("button", { name: "+ Add line item" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Add line" }));
     await fireEvent.press(screen.getByRole("button", { name: "+ New price list item" }));
     expect(screen.getByText("New item")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Item name"), "Dry needling");
@@ -306,7 +307,7 @@ describe("Invoice editor", () => {
       price_items: [],
     });
     expect(screen.getByText("No line items yet.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "+ Add line item" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Add line" }));
     expect(screen.getByText("Your price list is empty.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "+ New price list item" })).toBeTruthy();
     expect(screen.getByLabelText("Total: $0.00")).toBeTruthy();
@@ -448,6 +449,16 @@ describe("Invoice editor", () => {
     expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 
+  it("says a draft already on the server is saved on this device while offline", async () => {
+    await renderScreen(
+      <SyncStatusProvider value={{ hasSynced: true, connected: false }}>
+        <Invoice invoiceId={INVOICE} />
+      </SyncStatusProvider>,
+      rows("draft"),
+    );
+    expect(screen.getByText("Riley Example · 1 visit · Saved on this device")).toBeTruthy();
+  });
+
   it("says so when the invoice isn't there", async () => {
     await renderScreen(<Invoice invoiceId="ffffffff-0000-4000-8000-000000000009" />, rows("draft"));
     expect(screen.getByRole("header", { name: "Invoice not found" })).toBeTruthy();
@@ -460,8 +471,9 @@ describe("Invoice detail", () => {
     await renderEditor("sent", { tax: true });
     expect(screen.getByText("Waiting on payment")).toBeTruthy();
     // 209.99 + 5% tax (10.4995, rounded half up to 10.50).
-    expect(screen.getByRole("header", { name: "$220.49" })).toBeTruthy();
-    expect(screen.getByText("INV-0004 · Riley Example · sent 12 Nov")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "INV-0004" })).toBeTruthy();
+    expect(screen.getByLabelText("Total $220.49")).toBeTruthy();
+    expect(screen.getByText("Riley Example · sent 12 Nov")).toBeTruthy();
     expect(screen.getByLabelText("Visits: 28 Oct")).toBeTruthy();
     expect(screen.getByLabelText("Tax: 5% · $10.50")).toBeTruthy();
     expect(screen.getByLabelText("Back")).toBeTruthy();
@@ -476,7 +488,7 @@ describe("Invoice detail", () => {
   it("says None when there's no tax", async () => {
     await renderEditor("sent");
     expect(screen.getByLabelText("Tax: None")).toBeTruthy();
-    expect(screen.getByRole("header", { name: "$209.99" })).toBeTruthy();
+    expect(screen.getByLabelText("Total $209.99")).toBeTruthy();
   });
 
   it("opens the PDF again from View PDF", async () => {
@@ -543,7 +555,7 @@ describe("Invoice detail", () => {
   it("shows a paid invoice with the day it was paid, and nothing to press but View PDF", async () => {
     await renderEditor("paid");
     expect(screen.getByText("Paid")).toBeTruthy();
-    expect(screen.getByText("INV-0004 · Riley Example · paid 12 Nov")).toBeTruthy();
+    expect(screen.getByText("Riley Example · paid 12 Nov")).toBeTruthy();
     expect(screen.queryByText("Record payment")).toBeNull();
     expect(screen.getByRole("button", { name: "View PDF" })).toBeTruthy();
   });
@@ -702,7 +714,7 @@ describe("Invoice detail", () => {
     it("shows a cancelled invoice as a record: tag, date, kept visit dates, only View PDF", async () => {
       await renderEditor("cancelled");
       expect(screen.getAllByText("Cancelled").length).toBeGreaterThan(0);
-      expect(screen.getByText("INV-0004 · Riley Example · cancelled 12 Nov")).toBeTruthy();
+      expect(screen.getByText("Riley Example · cancelled 12 Nov")).toBeTruthy();
       expect(screen.getByLabelText("Visits: 20 Oct, 28 Oct")).toBeTruthy();
       expect(screen.queryByText("Record payment")).toBeNull();
       expect(screen.queryByText("Cancel invoice")).toBeNull();
@@ -805,7 +817,10 @@ describe("Bill to", () => {
     await renderBilling(fundedInvoice());
     const funded = within(screen.getByLabelText("Bill to details"));
     expect(funded.getByTestId("funding-chip-funding")).toBeTruthy();
-    expect(funded.getByText("Example Branch")).toBeTruthy();
+    // The recipient and the details' values on one line; the fields open on Edit details.
+    expect(funded.getByText("Example Branch · 4821")).toBeTruthy();
+    expect(screen.queryByLabelText("Billing number")).toBeNull();
+    await fireEvent.press(funded.getByText("Edit details"));
     // A required field's label carries HeroUI's asterisk.
     expect(funded.getByText(/^Billing number/)).toBeTruthy();
     expect(funded.getByText("Required")).toBeTruthy();
@@ -816,6 +831,7 @@ describe("Bill to", () => {
 
   it("saves a detail on leaving the field", async () => {
     const { writes } = await renderBilling(fundedInvoice());
+    await fireEvent.press(card().getByText("Edit details"));
     await fireEvent.changeText(screen.getByLabelText("Billing number"), " 9999 ");
     await fireEvent(screen.getByLabelText("Billing number"), "blur");
     await waitFor(() => expect(writes.length).toBe(1));
@@ -827,6 +843,7 @@ describe("Bill to", () => {
 
   it("says what to do when a detail is cleared, and Preview and send doesn't go on", async () => {
     const { setRows, writes } = await renderBilling(fundedInvoice());
+    await fireEvent.press(card().getByText("Edit details"));
     await fireEvent.changeText(screen.getByLabelText("Billing number"), "");
     await fireEvent(screen.getByLabelText("Billing number"), "blur");
     await waitFor(() => expect(writes.length).toBe(1));
@@ -836,10 +853,26 @@ describe("Bill to", () => {
     });
     await setRows(billingRows(cleared));
     expect(await screen.findByText("Add the billing number before sending.")).toBeTruthy();
+    // A missing detail keeps its field open, with no Done to close it.
+    expect(screen.queryByRole("button", { name: "Done editing details" })).toBeNull();
 
     await fireEvent.press(screen.getByText("Preview and send"));
     expect(mockRouter.navigate).not.toHaveBeenCalled();
     expect(screen.getByText("Add the billing number before sending.")).toBeTruthy();
+  });
+
+  it("keeps a missing detail's field open once it's filled in, until Done", async () => {
+    const cleared = fundedInvoice({
+      bill_to_details: JSON.stringify([{ id: DETAIL, label: "Billing number", value: "" }]),
+    });
+    const { setRows } = await renderBilling(cleared);
+    expect(screen.getByLabelText("Billing number")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Billing number"), "5555");
+    await fireEvent(screen.getByLabelText("Billing number"), "blur");
+    await setRows(billingRows(fundedInvoice()));
+    expect(screen.getByLabelText("Billing number")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Done editing details" }));
+    expect(screen.queryByLabelText("Billing number")).toBeNull();
   });
 
   it("goes to the preview when Bill to has nothing missing", async () => {
@@ -865,6 +898,7 @@ describe("Bill to", () => {
       { ...billingRows(invoice), funding_types: [dateType] },
       billingLookup(invoice),
     );
+    await fireEvent.press(card().getByText("Edit details"));
     await fireEvent.changeText(screen.getByLabelText("Authorization date"), "April 1");
     await fireEvent(screen.getByLabelText("Authorization date"), "blur");
     expect(await screen.findByText("Enter a date like 1 Apr 2026.")).toBeTruthy();
@@ -884,7 +918,13 @@ describe("Bill to", () => {
     expect(choices[0]?.props.accessibilityState).toMatchObject({ checked: true });
     expect(choices[1]?.props.accessibilityState).toMatchObject({ checked: false });
 
+    // Picking a row changes nothing until Done.
     await fireEvent.press(choices[1] ?? group);
+    expect(writes).toHaveLength(0);
+    expect(
+      within(screen.getByLabelText("Bill to")).getAllByRole("radio")[1]?.props.accessibilityState,
+    ).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(writes.length).toBeGreaterThan(0));
     expect(writes[0]?.sql).toContain("UPDATE invoices SET bill_to_kind");
     expect(writes[0]?.parameters.slice(0, 6)).toEqual([
@@ -1058,21 +1098,18 @@ describe("Bill to on a sent invoice", () => {
   };
   const LOCKED = "Locked once sent. Later changes to the funding don't alter this invoice.";
 
-  it("shows the funding, recipient and client details as a record, with the status tag", async () => {
+  it("shows the funding and client details as a record, with the status tag", async () => {
     await renderScreen(<Invoice invoiceId={INVOICE} today={TODAY} />, {
       ...rows("sent"),
       invoices: [sentFunded],
     });
-    const billTo = within(screen.getByLabelText("Bill to details"));
-    expect(billTo.getByTestId("funding-chip-funding")).toBeTruthy();
-    expect(billTo.getByText("Autism Funding")).toBeTruthy();
-    expect(billTo.getByText("Example Branch")).toBeTruthy();
-    expect(billTo.getByText("Bill for Riley Example \u00b7 Billing number 4821")).toBeTruthy();
-    // The tag is in the eyebrow only, not repeated in the card.
-    expect(billTo.queryByLabelText("Waiting on payment")).toBeNull();
-    expect(billTo.queryByText("Waiting on payment")).toBeNull();
+    expect(screen.getByLabelText("Bill to: Autism Funding \u00b7 Example Branch")).toBeTruthy();
+    expect(
+      screen.getByLabelText("Details: Bill for Riley Example \u00b7 Billing number 4821"),
+    ).toBeTruthy();
+    // The tag shows once, over the amount.
     expect(screen.getAllByText("Waiting on payment")).toHaveLength(1);
-    expect(billTo.getByText(LOCKED)).toBeTruthy();
+    expect(screen.getByText(LOCKED)).toBeTruthy();
   });
 
   it("has nothing to change: no Change, no inputs", async () => {
@@ -1100,11 +1137,8 @@ describe("Bill to on a sent invoice", () => {
         },
       ],
     });
-    const billTo = within(screen.getByLabelText("Bill to details"));
-    expect(billTo.getByTestId("funding-chip-selfPay")).toBeTruthy();
-    expect(billTo.getByText("Riley Example")).toBeTruthy();
-    expect(billTo.queryByText(/^Bill for /)).toBeNull();
-    expect(billTo.getByText("Locked once sent.")).toBeTruthy();
-    expect(billTo.queryByText(/funding/)).toBeNull();
+    expect(screen.getByLabelText("Bill to: Riley Example \u00b7 Self-pay")).toBeTruthy();
+    expect(screen.getByText("Locked once sent.")).toBeTruthy();
+    expect(screen.queryByText(/funding/)).toBeNull();
   });
 });

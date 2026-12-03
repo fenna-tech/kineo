@@ -1,17 +1,18 @@
 import {
   billToOptions,
-  type BillToOption,
   type FundingType,
   type InvoiceBillTo,
   type Patient,
   type PatientFunding,
 } from "@kineo/shared";
-import { BottomSheet, useToast } from "heroui-native";
+import { BottomSheet, Button, useToast } from "heroui-native";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { usePracticeWriter } from "@/data/practice-data";
 import { useThemeColors } from "@/theme/theme-colors";
 import { userMessage } from "@/utils/user-message";
+import { FundingChip } from "./funding-chip";
 import { Text } from "./text";
 
 const CHANGE_FAILED = "That change couldn't be saved. Try again.";
@@ -36,8 +37,8 @@ function Radio({ selected }: { selected: boolean }) {
 
 /**
  * The sheet that changes who a draft invoice is billed to: one row for each of the
- * patient's current fundings, then Self-pay. Choosing a row changes the invoice and
- * closes the sheet.
+ * patient's current fundings, then the patient themselves (self-pay). Tapping a row
+ * picks it; Done changes the invoice and closes the sheet.
  */
 export function BillToSheet({
   isOpen,
@@ -63,10 +64,19 @@ export function BillToSheet({
   const { toast } = useToast();
   const colors = useThemeColors();
   const options = billToOptions({ patient, fundings, types, today, current });
+  // The row picked but not yet saved; null until a row is tapped.
+  const [picked, setPicked] = useState<string | null>(null);
+  const chosenKey = picked ?? options.find((option) => option.selected)?.key ?? null;
 
-  async function choose(option: BillToOption) {
-    onOpenChange(false);
-    if (option.selected) return;
+  function openChange(open: boolean) {
+    if (!open) setPicked(null);
+    onOpenChange(open);
+  }
+
+  async function done() {
+    const option = options.find((candidate) => candidate.key === chosenKey);
+    openChange(false);
+    if (!option || option.selected) return;
     try {
       await writer.setBillTo(
         invoiceId,
@@ -81,45 +91,53 @@ export function BillToSheet({
   }
 
   return (
-    <BottomSheet isOpen={isOpen} onOpenChange={onOpenChange}>
+    <BottomSheet isOpen={isOpen} onOpenChange={openChange}>
       <BottomSheet.Portal>
         <BottomSheet.Overlay />
         <BottomSheet.Content>
-          <View className="gap-3 pb-6">
-            <BottomSheet.Title>Bill to</BottomSheet.Title>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Bill to" className="gap-1">
-              {options.map((option) => (
-                <Pressable
-                  key={option.key}
-                  accessibilityRole="radio"
-                  accessibilityLabel={
-                    option.detail === "" ? option.title : `${option.title}, ${option.detail}`
-                  }
-                  accessibilityState={{ checked: option.selected }}
-                  onPress={() => void choose(option)}
-                  className="min-h-13 flex-row items-center gap-3 rounded-xl px-3 py-2 active:opacity-70"
-                  style={option.selected ? { backgroundColor: colors.tint } : undefined}
-                >
-                  <Radio selected={option.selected} />
-                  <View className="shrink gap-0.5">
-                    <Text
-                      className="font-bold"
-                      style={{ color: option.selected ? colors.textOnTint : colors.text }}
-                    >
-                      {option.title}
-                    </Text>
-                    {option.detail === "" ? null : (
-                      <Text
-                        className="text-sm"
-                        style={{ color: option.selected ? colors.textOnTint : colors.mutedText }}
-                      >
-                        {option.detail}
-                      </Text>
-                    )}
-                  </View>
-                </Pressable>
-              ))}
+          <View className="gap-4 pb-6">
+            <BottomSheet.Title>Who should this invoice go to?</BottomSheet.Title>
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Bill to"
+              className="overflow-hidden rounded-lg border border-border"
+            >
+              {options.map((option, index) => {
+                const chosen = option.key === chosenKey;
+                const selfPay = option.key === "patient";
+                // Self-pay is named by who pays (the patient); a funding by its type.
+                const title = selfPay && option.detail !== "" ? option.detail : option.title;
+                const detail = selfPay ? "" : option.detail;
+                return (
+                  <Pressable
+                    key={option.key}
+                    accessibilityRole="radio"
+                    accessibilityLabel={
+                      option.detail === "" ? option.title : `${option.title}, ${option.detail}`
+                    }
+                    accessibilityState={{ checked: chosen }}
+                    onPress={() => setPicked(option.key)}
+                    className={`min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-70 ${index > 0 ? "border-t border-separator" : ""}`}
+                    style={chosen ? { backgroundColor: colors.tint } : undefined}
+                  >
+                    <Radio selected={chosen} />
+                    <View className="flex-1 gap-0.5">
+                      <Text className="font-medium text-foreground">{title}</Text>
+                      {detail === "" ? null : (
+                        <Text className="text-xs text-muted tabular-nums">{detail}</Text>
+                      )}
+                    </View>
+                    <FundingChip
+                      variant={selfPay ? "selfPay" : "funding"}
+                      label={selfPay ? "Self-pay" : "Funder"}
+                    />
+                  </Pressable>
+                );
+              })}
             </View>
+            <Button className="min-h-12 w-full" onPress={() => void done()}>
+              Done
+            </Button>
           </View>
         </BottomSheet.Content>
       </BottomSheet.Portal>

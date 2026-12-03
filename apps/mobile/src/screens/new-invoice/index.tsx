@@ -1,6 +1,8 @@
 import {
   continueLabel,
+  formatCad,
   formatDayMonth,
+  lineTotalCents,
   formatTodayTitle,
   noteExcerpt,
   pickedVisitIds,
@@ -15,6 +17,7 @@ import { Screen } from "@/components/screen";
 import { FormSkeleton } from "@/components/skeletons";
 import { Text } from "@/components/text";
 import { PracticeGate, usePracticeData, usePracticeWriter } from "@/data/practice-data";
+import { useThemeColors } from "@/theme/theme-colors";
 import { localDate } from "@/utils/local-date";
 import { userMessage } from "@/utils/user-message";
 
@@ -31,8 +34,9 @@ function cancel(): void {
  */
 function NewInvoiceScreen({ patientId, today = new Date() }: { patientId: string; today?: Date }) {
   const writer = usePracticeWriter();
-  const { patients, visits, invoices } = usePracticeData();
+  const { patients, visits, visitItems, invoices } = usePracticeData();
   const { toast } = useToast();
+  const colors = useThemeColors();
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [createdId, setCreatedId] = useState<string | null>(null);
@@ -117,13 +121,23 @@ function NewInvoiceScreen({ patientId, today = new Date() }: { patientId: string
           </Text>
         </Card>
       ) : (
-        <Card accessibilityLabel="Visits not invoiced" className="px-4 py-0">
+        <Card accessibilityLabel="Visits not invoiced" className="p-0">
           {offered.map((visit, index) => {
             const date =
               visit.visitDate === todayDate
                 ? formatTodayTitle(todayDate)
                 : formatDayMonth(visit.visitDate, todayDate);
-            const excerpt = noteExcerpt(visit.note, 60);
+            const items = visitItems.filter((item) => item.visitId === visit.id);
+            // What was done, from the visit's items; the note's start when it has none.
+            const detail =
+              items.length > 0
+                ? items
+                    .map((item) =>
+                      item.quantity > 1 ? `${item.name} × ${item.quantity}` : item.name,
+                    )
+                    .join(" · ")
+                : noteExcerpt(visit.note, 60);
+            const cents = items.reduce((sum, item) => sum + lineTotalCents(item), 0);
             const selected = !unticked.has(visit.id);
             return (
               // The whole row is the target; the box inside only shows the state.
@@ -134,7 +148,7 @@ function NewInvoiceScreen({ patientId, today = new Date() }: { patientId: string
                 accessibilityState={{ checked: selected, disabled: creating }}
                 disabled={creating}
                 onPress={() => toggle(visit.id)}
-                className={`min-h-14 flex-row items-center gap-3 py-2 ${index > 0 ? "border-t border-separator" : ""}`}
+                className={`min-h-16 flex-row items-center gap-3 px-4 py-3 ${index > 0 ? "border-t border-separator" : ""}`}
               >
                 <Checkbox
                   isSelected={selected}
@@ -143,22 +157,30 @@ function NewInvoiceScreen({ patientId, today = new Date() }: { patientId: string
                   accessibilityElementsHidden
                   importantForAccessibility="no-hide-descendants"
                 />
-                <View className="flex-1">
-                  <Text className="text-foreground">{date}</Text>
-                  {excerpt === "" ? null : (
-                    <Text numberOfLines={1} className="text-sm text-muted">
-                      {excerpt}
+                <View className="flex-1 gap-0.5">
+                  <Text className="font-medium text-foreground tabular-nums">{date}</Text>
+                  {detail === "" ? null : (
+                    <Text numberOfLines={1} className="text-xs text-muted">
+                      {detail}
                     </Text>
                   )}
                 </View>
+                {cents > 0 ? (
+                  <Text className="font-medium text-foreground tabular-nums">
+                    {formatCad(cents)}
+                  </Text>
+                ) : null}
               </Pressable>
             );
           })}
         </Card>
       )}
-      <Text className="text-sm text-muted">
-        A visit can be on one invoice only. Visits already invoiced aren't shown.
-      </Text>
+      <View className="rounded-lg px-3 py-2.5" style={{ backgroundColor: colors.subtle }}>
+        <Text className="text-xs text-muted">
+          The draft and its number are made when you continue. Visits already on an invoice aren't
+          shown.
+        </Text>
+      </View>
     </Screen>
   );
 }
