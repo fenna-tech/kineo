@@ -1,6 +1,6 @@
 import type { UploadRejection } from "@kineo/shared";
 
-/** The eleven server tables. Nothing else is ever uploaded. */
+/** The twelve server tables. Nothing else is ever uploaded. */
 export const TABLES = [
   "profiles",
   "practice_settings",
@@ -13,6 +13,7 @@ export const TABLES = [
   "funding_types",
   "patient_fundings",
   "visit_items",
+  "note_templates",
 ] as const;
 
 /**

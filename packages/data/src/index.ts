@@ -7,6 +7,7 @@ export type {
   InvoiceLineRow,
   InvoiceRow,
   InvoiceStyleRow,
+  NoteTemplateRow,
   PatientFundingRow,
   PatientRow,
   PracticeSettingsRow,
@@ -15,11 +16,18 @@ export type {
   VisitItemRow,
   VisitRow,
 } from "./schema";
-export { RowError, toIsoTimestamp } from "./mappers";
+export { RowError, toIsoTimestamp, toNoteTemplate } from "./mappers";
 export { PRACTICE_QUERIES, buildPracticeData, watchPracticeData } from "./practiceData";
 export type { PracticeData, PracticeDataHandlers } from "./practiceData";
 export { PracticeWriter, WriteError } from "./writes";
-export type { PatientWriteInput, RemovedVisit, WriteEnvironment } from "./writes";
+export type {
+  NoteTemplateInput,
+  PatientWriteInput,
+  ProfileSettingsInput,
+  RemovedVisit,
+  StructuredNote,
+  WriteEnvironment,
+} from "./writes";
 export { rowsOf } from "./database";
 export type { QueryRows, WatchableDatabase, WritableDatabase, WriteContext } from "./database";
 export { PENDING_INVOICES_QUERY, watchPendingInvoices } from "./pendingInvoices";

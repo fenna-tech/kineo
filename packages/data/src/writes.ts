@@ -1,4 +1,5 @@
 import {
+  DEFAULT_INVOICE_NUMBER_FORMAT,
   FundingRuleError,
   InvoiceRuleError,
   NoteRuleError,
@@ -9,6 +10,8 @@ import {
   addVisitToInvoice,
   billToFor,
   billToProblems,
+  billingMonthFor,
+  BUILT_IN_TEMPLATES,
   dayInputValue,
   defaultBillTo,
   fundingTypeErrors,
@@ -20,6 +23,12 @@ import {
   invoiceStyleSchema,
   lineFromPriceItem,
   lineItemSchema,
+  monthlyLine,
+  noteTemplateSchema,
+  profileDetailsSchema,
+  sectionsToNoteText,
+  visitSectionsSchema,
+  daysInResidence,
   linesFromVisitItems,
   linesLeavingWithVisit,
   linesLosingDate,
@@ -60,11 +69,20 @@ import {
   type InvoiceStatus,
   type InvoiceStyle,
   type LineItem,
+  type NoteTemplate,
+  type NoteTemplateSection,
   type Patient,
   type PatientCustomDetailInput,
   type PatientDetailsErrorField,
   type PatientDetailsErrors,
   type PatientFunding,
+  type BillingPayer,
+  type InvoiceFrequency,
+  type PatientFieldGroup,
+  type PersonTerm,
+  type PracticeType,
+  type ProfileDetails,
+  type VisitSections,
   type PracticeSettings,
   type PriceItem,
   type Profile,
@@ -76,9 +94,11 @@ import {
 import type { WritableDatabase, WriteContext } from "./database";
 import {
   RowError,
+  profileDetailsToJson,
   toFundingType,
   toInvoice,
   toLineItem,
+  toNoteTemplate,
   toPatient,
   toPatientFunding,
   toPriceItem,
@@ -91,6 +111,7 @@ import type {
   FundingTypeRow,
   InvoiceLineRow,
   InvoiceRow,
+  NoteTemplateRow,
   PatientFundingRow,
   PatientRow,
   PracticeSettingsRow,
@@ -111,6 +132,33 @@ export interface PatientWriteInput {
   phone?: string;
   phoneOnInvoice?: boolean;
   customDetails?: readonly PatientCustomDetailInput[];
+  /** Room, stay dates, contacts, monthly rate and the like; checked against the shared schema. */
+  profileDetails?: ProfileDetails;
+}
+
+/** A note written in a template's sections: the template and what was written in each. */
+export interface StructuredNote {
+  templateId: string;
+  sections: NonNullable<VisitSections>;
+}
+
+/** What a practice chooses about how it works (the practice profile). */
+export interface ProfileSettingsInput {
+  practiceType: PracticeType;
+  personTerm: PersonTerm | null;
+  patientFieldGroups: readonly PatientFieldGroup[] | null;
+  billingPayers: readonly BillingPayer[];
+  invoiceFrequency: InvoiceFrequency;
+  draftDay: number;
+}
+
+/** A note template to add (no `id`) or change. */
+export interface NoteTemplateInput {
+  id?: string;
+  name: string;
+  description: string;
+  sections: readonly NoteTemplateSection[];
+  isDefault: boolean;
 }
 
 /** A deleted visit with its items, as `deleteVisit` returns it and `restoreVisit` takes it back. */
@@ -148,36 +196,40 @@ export class PracticeWriter {
 
   async addPatient(input: PatientWriteInput): Promise<Patient> {
     const normalised = normalisePatientDetails(input);
-    const error = firstPatientDetailsError(patientDetailsErrors(normalised, { required: true }));
-    if (error) throw new WriteError(error);
-    const now = this.env.now();
-    const reason = input.reasonForVisit.trim();
-    const patient = patientSchema.parse({
-      id: this.env.newId(),
-      ownerId: this.env.ownerId,
-      fullName: normalised.fullName,
-      reasonForVisit: reason === "" ? null : reason,
-      billingAddress: "",
-      isChild: normalised.isChild,
-      parentNames: normalised.parentNames,
-      parentNamesOnInvoice: normalised.parentNamesOnInvoice,
-      email: normalised.email,
-      emailOnInvoice: normalised.emailOnInvoice,
-      phone: normalised.phone,
-      phoneOnInvoice: normalised.phoneOnInvoice,
-      customDetails: normalised.customDetails,
-      detailsRequired: true,
-      createdAt: now,
-      updatedAt: now,
-    });
-    await this.db.writeTransaction((tx) =>
-      tx.execute(
+    const profileDetails = checkedProfileDetails(input.profileDetails);
+    return this.db.writeTransaction(async (tx) => {
+      // As on the server: only a physio practice (or no settings yet) needs email and phone.
+      const required = (await this.readSettings(tx)).practiceType === "physio";
+      const error = firstPatientDetailsError(patientDetailsErrors(normalised, { required }));
+      if (error) throw new WriteError(error);
+      const now = this.env.now();
+      const reason = input.reasonForVisit.trim();
+      const patient = patientSchema.parse({
+        id: this.env.newId(),
+        ownerId: this.env.ownerId,
+        fullName: normalised.fullName,
+        reasonForVisit: reason === "" ? null : reason,
+        billingAddress: "",
+        isChild: normalised.isChild,
+        parentNames: normalised.parentNames,
+        parentNamesOnInvoice: normalised.parentNamesOnInvoice,
+        email: normalised.email,
+        emailOnInvoice: normalised.emailOnInvoice,
+        phone: normalised.phone,
+        phoneOnInvoice: normalised.phoneOnInvoice,
+        customDetails: normalised.customDetails,
+        detailsRequired: required,
+        profileDetails,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await tx.execute(
         `INSERT INTO patients (
            id, owner_id, full_name, reason_for_visit, is_child, parent_names,
            parent_names_on_invoice, email, email_on_invoice, phone, phone_on_invoice,
-           custom_details, details_required, created_at, updated_at
+           custom_details, details_required, profile_details, created_at, updated_at
          )
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           patient.id,
           patient.ownerId,
@@ -191,12 +243,14 @@ export class PracticeWriter {
           patient.phone,
           patient.phoneOnInvoice ? 1 : 0,
           serializePatientCustomDetails(patient.customDetails),
+          required ? 1 : 0,
+          profileDetailsToJson(patient.profileDetails),
           now,
           now,
         ],
-      ),
-    );
-    return patient;
+      );
+      return patient;
+    });
   }
 
   /**
@@ -206,6 +260,8 @@ export class PracticeWriter {
    */
   async updatePatient(patientId: string, input: PatientWriteInput): Promise<Patient> {
     const reason = input.reasonForVisit.trim();
+    const profileDetails =
+      input.profileDetails === undefined ? undefined : checkedProfileDetails(input.profileDetails);
     return this.db.writeTransaction(async (tx) => {
       const row = await tx.getOptional<PatientRow>(
         "SELECT * FROM patients WHERE id = ? AND owner_id = ?",
@@ -236,13 +292,14 @@ export class PracticeWriter {
         ...normalised,
         reasonForVisit: reason === "" ? null : reason,
         detailsRequired: current.detailsRequired,
+        profileDetails: profileDetails ?? current.profileDetails,
         updatedAt: now,
       });
       await tx.execute(
         `UPDATE patients SET
            full_name = ?, reason_for_visit = ?, is_child = ?, parent_names = ?,
            parent_names_on_invoice = ?, email = ?, email_on_invoice = ?, phone = ?,
-           phone_on_invoice = ?, custom_details = ?, updated_at = ?
+           phone_on_invoice = ?, custom_details = ?, profile_details = ?, updated_at = ?
          WHERE id = ?`,
         [
           patient.fullName,
@@ -255,6 +312,7 @@ export class PracticeWriter {
           patient.phone,
           patient.phoneOnInvoice ? 1 : 0,
           serializePatientCustomDetails(patient.customDetails),
+          profileDetailsToJson(patient.profileDetails),
           now,
           patient.id,
         ],
@@ -279,16 +337,20 @@ export class PracticeWriter {
 
   /**
    * Saves a note as a new visit, on `visitDate` (today unless given; never a later
-   * day). Empty notes are refused.
+   * day). Empty notes are refused. With `structured`, the note was written in a
+   * template's sections: they're stored as written and the plain `note` is filled
+   * from them (`note` is then ignored).
    */
   async saveVisit(
     patientId: string,
     note: string,
     visitDate?: string,
     items: readonly VisitItemDraft[] = [],
+    structured?: StructuredNote,
   ): Promise<Visit> {
-    const text = note.trim();
-    if (text === "") throw new NoteRuleError("Write a note before saving the visit.");
+    if (!structured && note.trim() === "") {
+      throw new NoteRuleError("Write a note before saving the visit.");
+    }
     const date = visitDate ?? this.env.today();
     const dateProblem = visitDateProblem(date, this.env.today());
     if (dateProblem) throw new NoteRuleError(dateProblem);
@@ -298,6 +360,9 @@ export class PracticeWriter {
         [patientId, this.env.ownerId],
       );
       if (!patient) throw new WriteError("That patient no longer exists.");
+      const written = structured ? await this.structuredNote(tx, structured) : null;
+      const text = written ? written.text : note.trim();
+      if (text === "") throw new NoteRuleError("Write a note before saving the visit.");
       const now = this.env.now();
       const visit = visitSchema.parse({
         id: this.env.newId(),
@@ -307,19 +372,66 @@ export class PracticeWriter {
         note: text,
         noteEditedAt: now,
         invoiceId: null,
+        templateId: written ? written.templateId : null,
+        sections: written ? written.sections : null,
         createdAt: now,
         updatedAt: now,
       });
-      await tx.execute(
-        `INSERT INTO visits (id, owner_id, patient_id, visit_date, note, note_edited_at, invoice_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
-        [visit.id, visit.ownerId, visit.patientId, visit.visitDate, visit.note, now, now, now],
-      );
+      await this.insertVisit(tx, visit, now);
       for (const item of this.buildVisitItems(visit.id, items, now)) {
         await this.insertVisitItem(tx, item);
       }
       return visit;
     });
+  }
+
+  private async insertVisit(tx: WriteContext, visit: Visit, updatedAt: string): Promise<void> {
+    await tx.execute(
+      `INSERT INTO visits (id, owner_id, patient_id, visit_date, note, note_edited_at, invoice_id,
+         template_id, sections, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+      [
+        visit.id,
+        this.env.ownerId,
+        visit.patientId,
+        visit.visitDate,
+        visit.note,
+        visit.noteEditedAt,
+        visit.templateId,
+        visit.sections === null ? null : JSON.stringify(visit.sections),
+        visit.createdAt,
+        updatedAt,
+      ],
+    );
+  }
+
+  /**
+   * Checks a structured note: the template is the practitioner's own, the sections fit
+   * the shared schema and only use the template's section ids. Returns the plain text.
+   */
+  private async structuredNote(
+    tx: WriteContext,
+    structured: StructuredNote,
+  ): Promise<{ templateId: string; sections: NonNullable<VisitSections>; text: string }> {
+    const row = await tx.getOptional<NoteTemplateRow>(
+      "SELECT * FROM note_templates WHERE id = ? AND owner_id = ?",
+      [structured.templateId, this.env.ownerId],
+    );
+    if (!row) throw new WriteError("That note template no longer exists.");
+    const template = toNoteTemplate(row);
+    const parsed = visitSectionsSchema.safeParse(structured.sections);
+    if (!parsed.success || parsed.data === null) {
+      throw new NoteRuleError("Check the sections of this note.");
+    }
+    const ids = new Set(template.sections.map((section) => section.id));
+    if (Object.keys(parsed.data).some((key) => !ids.has(key))) {
+      throw new NoteRuleError("Those sections don't belong to this template.");
+    }
+    return {
+      templateId: template.id,
+      sections: parsed.data,
+      text: sectionsToNoteText(parsed.data, template),
+    };
   }
 
   /** Moves a visit to another day. Only while it isn't on an invoice, never after today. */
@@ -388,20 +500,7 @@ export class PracticeWriter {
         [visit.patientId, this.env.ownerId],
       );
       if (!patient) throw new WriteError("That patient no longer exists.");
-      await tx.execute(
-        `INSERT INTO visits (id, owner_id, patient_id, visit_date, note, note_edited_at, invoice_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
-        [
-          visit.id,
-          this.env.ownerId,
-          visit.patientId,
-          visit.visitDate,
-          visit.note,
-          visit.noteEditedAt,
-          visit.createdAt,
-          this.env.now(),
-        ],
-      );
+      await this.insertVisit(tx, visit, this.env.now());
       if ("items" in visit) {
         for (const item of visit.items) await this.insertVisitItem(tx, item);
       }
@@ -419,6 +518,42 @@ export class PracticeWriter {
     return this.editNote(visitId, (visit, status, now) => replaceNote(visit, text, status, now));
   }
 
+  /**
+   * Rewrites a visit's structured note: its template and what was written in each
+   * section, with the plain `note` refilled from them. Refused once the visit's
+   * invoice is paid, like every note edit.
+   */
+  saveVisitSections(visitId: string, templateId: string, sections: NonNullable<VisitSections>) {
+    return this.db.writeTransaction(async (tx) => {
+      const row = await tx.getOptional<VisitRow & { invoice_status: InvoiceStatus | null }>(
+        `SELECT visits.*, invoices.status AS invoice_status
+         FROM visits LEFT JOIN invoices ON invoices.id = visits.invoice_id
+         WHERE visits.id = ? AND visits.owner_id = ?`,
+        [visitId, this.env.ownerId],
+      );
+      if (!row) throw new WriteError("That visit no longer exists.");
+      const written = await this.structuredNote(tx, { templateId, sections });
+      const next: Visit = {
+        ...replaceNote(toVisit(row), written.text, row.invoice_status ?? null, this.env.now()),
+        templateId: written.templateId,
+        sections: written.sections,
+      };
+      await tx.execute(
+        `UPDATE visits SET note = ?, note_edited_at = ?, template_id = ?, sections = ?, updated_at = ?
+         WHERE id = ?`,
+        [
+          next.note,
+          next.noteEditedAt,
+          next.templateId,
+          JSON.stringify(written.sections),
+          next.updatedAt,
+          next.id,
+        ],
+      );
+      return next;
+    });
+  }
+
   private editNote(
     visitId: string,
     edit: (visit: Visit, invoiceStatus: InvoiceStatus | null, now: string) => Visit,
@@ -433,10 +568,11 @@ export class PracticeWriter {
       if (!row) throw new WriteError("That visit no longer exists.");
       const next = edit(toVisit(row), row.invoice_status ?? null, this.env.now());
       await tx.execute(
-        "UPDATE visits SET note = ?, note_edited_at = ?, updated_at = ? WHERE id = ?",
+        `UPDATE visits SET note = ?, note_edited_at = ?, template_id = NULL, sections = NULL, updated_at = ?
+         WHERE id = ?`,
         [next.note, next.noteEditedAt, next.updatedAt, next.id],
       );
-      return next;
+      return { ...next, templateId: null, sections: null };
     });
   }
 
@@ -483,62 +619,14 @@ export class PracticeWriter {
         return this.loadInvoice(tx, draft.id);
       }
 
-      const highest = await tx.getOptional<{ number: number | null }>(
-        "SELECT MAX(number) AS number FROM invoices WHERE owner_id = ?",
-        [this.env.ownerId],
-      );
-      const billTo = defaultBillTo({
-        patient,
-        fundings: await this.readFundings(tx, patientId),
-        types: await this.readFundingTypes(tx),
-        today: this.env.today(),
-      });
-      const patientDetails = invoicePatientDetails(patient);
+      const invoice = await this.insertDraftInvoice(tx, patient);
       const now = this.env.now();
-      const invoice = invoiceSchema.parse({
-        id: this.env.newId(),
-        ownerId: this.env.ownerId,
-        patientId,
-        number: nextInvoiceNumber(
-          highest?.number ? [{ number: highest.number }] : [],
-          (await this.readSettings(tx)).invoiceNumberStart,
-        ),
-        displayNumber: null,
-        status: "draft",
-        taxEnabled: false,
-        taxRateBasisPoints: await this.defaultTaxRate(tx),
-        sentAt: null,
-        paidAt: null,
-        cancelledAt: null,
-        cancelledVisitDates: null,
-        billTo,
-        patientDetails,
-        createdAt: now,
-        updatedAt: now,
-      });
-      // The uploader reads the bill-to and patient_details columns from this one INSERT (see create_invoice).
-      await tx.execute(
-        `INSERT INTO invoices (id, owner_id, patient_id, number, status, tax_enabled, tax_rate_basis_points, sent_at, paid_at,
-           bill_to_kind, bill_to_name, bill_to_address, bill_to_funding_name, patient_funding_id, bill_to_details,
-           patient_details, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'draft', 0, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          invoice.id,
-          invoice.ownerId,
-          patientId,
-          invoice.number,
-          invoice.taxRateBasisPoints,
-          ...billToColumns(billTo),
-          JSON.stringify(patientDetails),
-          now,
-          now,
-        ],
-      );
       for (const visitId of visitIds) {
         const visit = await this.loadVisit(tx, visitId);
         await this.writeVisitInvoice(tx, addVisitToInvoice(visit, invoice, now));
       }
-      await this.insertVisitLines(tx, invoice.id, visitIds, billTo.kind === "funding", 0);
+      const funded = (await this.billToOf(tx, invoice)).kind === "funding";
+      await this.insertVisitLines(tx, invoice.id, visitIds, funded, 0);
       return invoice;
     });
   }
@@ -601,48 +689,82 @@ export class PracticeWriter {
         [priceItemId, this.env.ownerId],
       );
       if (!itemRow) throw new WriteError("That price list item no longer exists.");
-      const count = await tx.getOptional<{ count: number }>(
-        "SELECT COUNT(*) AS count FROM invoice_lines WHERE invoice_id = ? AND owner_id = ?",
-        [invoiceId, this.env.ownerId],
-      );
-      const item = toPriceItem(itemRow);
-      const dates = serviceDatesForNewLine(
-        await this.billToOf(tx, invoice),
-        await this.visitDates(tx, invoiceId),
-      );
-      const first = count?.count ?? 0;
-      const added: LineItem[] = [];
-      for (const [index, serviceDate] of dates.entries()) {
-        const line = lineItemSchema.parse({
-          id: this.env.newId(),
-          ownerId: this.env.ownerId,
-          invoiceId,
-          position: first + index,
-          serviceDate,
-          ...lineFromPriceItem(item, dates.length > 1 ? 1 : quantity),
-        });
-        await tx.execute(
-          `INSERT INTO invoice_lines (id, owner_id, invoice_id, price_item_id, visit_id, name, unit_price_cents, quantity, position, service_date)
-           VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
-          [
-            line.id,
-            line.ownerId,
-            invoiceId,
-            line.priceItemId,
-            line.name,
-            line.unitPriceCents,
-            line.quantity,
-            line.position,
-            line.serviceDate ?? null,
-          ],
-        );
-        added.push(line);
-      }
-      await this.touchInvoice(tx, invoice.id, this.env.now());
-      const [firstLine] = added;
+      const copy = lineFromPriceItem(toPriceItem(itemRow), quantity);
+      const [firstLine] = await this.insertLines(tx, invoice, copy, true);
       if (!firstLine) throw new WriteError("That line couldn't be added.");
       return firstLine;
     });
+  }
+
+  /**
+   * Adds a line with its own name and price (not from the price list) to a draft
+   * invoice; it has no price list link. Dated lines on funded invoices work as in
+   * `addLine`. Returns the first line added.
+   */
+  addFreeLine(
+    invoiceId: string,
+    input: { name: string; unitPriceCents: number; quantity?: number },
+  ): Promise<LineItem> {
+    return this.db.writeTransaction(async (tx) => {
+      const invoice = await this.loadDraftInvoice(tx, invoiceId);
+      const [firstLine] = await this.insertLines(tx, invoice, freeLineCopy(input), true);
+      if (!firstLine) throw new WriteError("That line couldn't be added.");
+      return firstLine;
+    });
+  }
+
+  /**
+   * Inserts the copy as a line at the end of the invoice: one dated line per visit date
+   * on a funded invoice with visits (when `perDate`), else a single line.
+   */
+  private async insertLines(
+    tx: WriteContext,
+    invoice: Invoice,
+    copy: { priceItemId: string | null; name: string; unitPriceCents: number; quantity: number },
+    perDate: boolean,
+    serviceDate?: string,
+  ): Promise<LineItem[]> {
+    const count = await tx.getOptional<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM invoice_lines WHERE invoice_id = ? AND owner_id = ?",
+      [invoice.id, this.env.ownerId],
+    );
+    const dates = perDate
+      ? serviceDatesForNewLine(
+          await this.billToOf(tx, invoice),
+          await this.visitDates(tx, invoice.id),
+        )
+      : [serviceDate ?? null];
+    const first = count?.count ?? 0;
+    const added: LineItem[] = [];
+    for (const [index, lineDate] of dates.entries()) {
+      const line = lineItemSchema.parse({
+        id: this.env.newId(),
+        ownerId: this.env.ownerId,
+        invoiceId: invoice.id,
+        position: first + index,
+        serviceDate: lineDate,
+        ...copy,
+        quantity: dates.length > 1 ? 1 : copy.quantity,
+      });
+      await tx.execute(
+        `INSERT INTO invoice_lines (id, owner_id, invoice_id, price_item_id, visit_id, name, unit_price_cents, quantity, position, service_date)
+         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+        [
+          line.id,
+          line.ownerId,
+          invoice.id,
+          line.priceItemId,
+          line.name,
+          line.unitPriceCents,
+          line.quantity,
+          line.position,
+          line.serviceDate ?? null,
+        ],
+      );
+      added.push(line);
+    }
+    await this.touchInvoice(tx, invoice.id, this.env.now());
+    return added;
   }
 
   /** Changes a line's quantity on a draft invoice (a whole number of at least 1). */
@@ -913,6 +1035,396 @@ export class PracticeWriter {
               updated_at: now,
             },
       );
+    });
+  }
+
+  /** A new draft invoice for the patient: next number, Bill to snapshot, tax off. */
+  private async insertDraftInvoice(tx: WriteContext, patient: Patient): Promise<Invoice> {
+    const patientId = patient.id;
+    const highest = await tx.getOptional<{ number: number | null }>(
+      "SELECT MAX(number) AS number FROM invoices WHERE owner_id = ?",
+      [this.env.ownerId],
+    );
+    const billTo = defaultBillTo({
+      patient,
+      fundings: await this.readFundings(tx, patientId),
+      types: await this.readFundingTypes(tx),
+      today: this.env.today(),
+    });
+    const patientDetails = invoicePatientDetails(patient);
+    const now = this.env.now();
+    const invoice = invoiceSchema.parse({
+      id: this.env.newId(),
+      ownerId: this.env.ownerId,
+      patientId,
+      number: nextInvoiceNumber(
+        highest?.number ? [{ number: highest.number }] : [],
+        (await this.readSettings(tx)).invoiceNumberStart,
+      ),
+      displayNumber: null,
+      status: "draft",
+      taxEnabled: false,
+      taxRateBasisPoints: await this.defaultTaxRate(tx),
+      sentAt: null,
+      paidAt: null,
+      cancelledAt: null,
+      cancelledVisitDates: null,
+      billTo,
+      patientDetails,
+      createdAt: now,
+      updatedAt: now,
+    });
+    // The uploader reads the bill-to and patient_details columns from this one INSERT (see create_invoice).
+    await tx.execute(
+      `INSERT INTO invoices (id, owner_id, patient_id, number, status, tax_enabled, tax_rate_basis_points, sent_at, paid_at,
+           bill_to_kind, bill_to_name, bill_to_address, bill_to_funding_name, patient_funding_id, bill_to_details,
+           patient_details, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'draft', 0, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        invoice.id,
+        invoice.ownerId,
+        patientId,
+        invoice.number,
+        invoice.taxRateBasisPoints,
+        ...billToColumns(billTo),
+        JSON.stringify(patientDetails),
+        now,
+        now,
+      ],
+    );
+    return invoice;
+  }
+
+  /** The patient's newest draft invoice, if they have one. */
+  private async newestDraft(tx: WriteContext, patientId: string): Promise<Invoice | null> {
+    const row = await tx.getOptional<InvoiceRow>(
+      `SELECT * FROM invoices WHERE patient_id = ? AND owner_id = ? AND status = 'draft'
+       ORDER BY number DESC LIMIT 1`,
+      [patientId, this.env.ownerId],
+    );
+    return row ? toInvoice(row) : null;
+  }
+
+  // Practice profile, note templates and the monthly run ------------------------
+
+  /**
+   * Saves the practice profile choices (kind of practice, words, patient fields,
+   * payers, how often it invoices, the draft day). The tax and invoice number
+   * settings are left as they are.
+   */
+  async saveProfileSettings(input: ProfileSettingsInput): Promise<PracticeSettings> {
+    return this.db.writeTransaction((tx) => this.writeProfileSettings(tx, input, null));
+  }
+
+  /**
+   * Saves the profile choices like `saveProfileSettings`, marks the practice as set up
+   * and, if it has no note templates yet, adds its profile's built-in ones.
+   */
+  async completeOnboarding(input: ProfileSettingsInput): Promise<PracticeSettings> {
+    return this.db.writeTransaction(async (tx) => {
+      const now = this.env.now();
+      const settings = await this.writeProfileSettings(tx, input, now);
+      const existing = await tx.getOptional<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM note_templates WHERE owner_id = ?",
+        [this.env.ownerId],
+      );
+      if (!existing?.count) {
+        for (const template of BUILT_IN_TEMPLATES[settings.practiceType]) {
+          await this.insertNoteTemplate(
+            tx,
+            {
+              ...template,
+              sections: template.sections,
+              id: this.env.newId(),
+            },
+            template.position,
+          );
+        }
+      }
+      return settings;
+    });
+  }
+
+  private async writeProfileSettings(
+    tx: WriteContext,
+    input: ProfileSettingsInput,
+    onboardedAt: string | null,
+  ): Promise<PracticeSettings> {
+    const current = await this.readSettings(tx);
+    const now = this.env.now();
+    const parsed = practiceSettingsSchema.safeParse({
+      ...current,
+      ...input,
+      onboardedAt: onboardedAt ?? current.onboardedAt,
+      updatedAt: now,
+    });
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path[0];
+      throw new WriteError(
+        field === "draftDay"
+          ? "Choose a draft day from 1 to 28."
+          : field === "billingPayers"
+            ? "Choose between one and four different payers."
+            : field === "patientFieldGroups"
+              ? "Choose each patient field only once."
+              : "Choose one of the listed options.",
+      );
+    }
+    const settings = parsed.data;
+    await this.upsertOwnRow(tx, "practice_settings", {
+      practice_type: settings.practiceType,
+      person_term: settings.personTerm,
+      patient_field_groups:
+        settings.patientFieldGroups === null ? null : JSON.stringify(settings.patientFieldGroups),
+      billing_payers: JSON.stringify(settings.billingPayers),
+      invoice_frequency: settings.invoiceFrequency,
+      draft_day: settings.draftDay,
+      ...(onboardedAt === null ? {} : { onboarded_at: onboardedAt }),
+      updated_at: now,
+    });
+    return settings;
+  }
+
+  /**
+   * Adds a note template (no `id`) or changes one. Making it the default clears the
+   * default from the others, since there can be only one. Archived templates can't be
+   * the default; restore one first.
+   */
+  async saveNoteTemplate(input: NoteTemplateInput): Promise<NoteTemplate> {
+    return this.db.writeTransaction(async (tx) => {
+      const now = this.env.now();
+      let saved: NoteTemplate;
+      if (input.id === undefined) {
+        const last = await tx.getOptional<{ position: number | null }>(
+          "SELECT MAX(position) AS position FROM note_templates WHERE owner_id = ?",
+          [this.env.ownerId],
+        );
+        saved = await this.insertNoteTemplate(
+          tx,
+          { ...input, id: this.env.newId() },
+          last?.position == null ? 0 : last.position + 1,
+        );
+      } else {
+        const row = await tx.getOptional<NoteTemplateRow>(
+          "SELECT * FROM note_templates WHERE id = ? AND owner_id = ?",
+          [input.id, this.env.ownerId],
+        );
+        if (!row) throw new WriteError("That note template no longer exists.");
+        const current = toNoteTemplate(row);
+        const next = checkedNoteTemplate({
+          ...current,
+          name: input.name,
+          description: input.description,
+          sections: [...input.sections],
+          isDefault: input.isDefault,
+          updatedAt: now,
+        });
+        if (next.isDefault && next.archivedAt !== null) {
+          throw new WriteError("Restore this template before making it the default.");
+        }
+        if (next.isDefault) await this.clearDefaultTemplate(tx, next.id, now);
+        await tx.execute(
+          `UPDATE note_templates SET name = ?, description = ?, sections = ?, is_default = ?, updated_at = ?
+           WHERE id = ? AND owner_id = ?`,
+          [
+            next.name,
+            next.description,
+            JSON.stringify(next.sections),
+            next.isDefault ? 1 : 0,
+            now,
+            next.id,
+            this.env.ownerId,
+          ],
+        );
+        saved = next;
+      }
+      return saved;
+    });
+  }
+
+  /** Archives a template (it stays on the notes written from it). Never deleted. */
+  archiveNoteTemplate(id: string): Promise<NoteTemplate> {
+    return this.db.writeTransaction(async (tx) => {
+      const current = await this.loadNoteTemplate(tx, id);
+      const now = this.env.now();
+      // An archived template can't stay the default (the server allows one live default).
+      await tx.execute(
+        `UPDATE note_templates SET archived_at = ?, is_default = 0, updated_at = ?
+         WHERE id = ? AND owner_id = ?`,
+        [now, now, id, this.env.ownerId],
+      );
+      return { ...current, isDefault: false, archivedAt: now, updatedAt: now };
+    });
+  }
+
+  /** Undo for `archiveNoteTemplate`. It isn't the default again; make it so if wanted. */
+  restoreNoteTemplate(id: string): Promise<NoteTemplate> {
+    return this.db.writeTransaction(async (tx) => {
+      const current = await this.loadNoteTemplate(tx, id);
+      const now = this.env.now();
+      await tx.execute(
+        "UPDATE note_templates SET archived_at = NULL, updated_at = ? WHERE id = ? AND owner_id = ?",
+        [now, id, this.env.ownerId],
+      );
+      return { ...current, archivedAt: null, updatedAt: now };
+    });
+  }
+
+  /** Moves a template to a place in the list (0 is first; past the end means last). */
+  moveNoteTemplate(id: string, position: number): Promise<NoteTemplate[]> {
+    return this.db.writeTransaction(async (tx) => {
+      await this.loadNoteTemplate(tx, id);
+      if (!Number.isInteger(position) || position < 0) {
+        throw new WriteError("Choose a place in the list.");
+      }
+      const rows = await tx.getAll<NoteTemplateRow>(
+        "SELECT * FROM note_templates WHERE owner_id = ? ORDER BY position, created_at, id",
+        [this.env.ownerId],
+      );
+      const templates = rows.map(toNoteTemplate);
+      const moving = templates.find((template) => template.id === id);
+      if (!moving) throw new WriteError("That note template no longer exists.");
+      const others = templates.filter((template) => template.id !== id);
+      others.splice(Math.min(position, others.length), 0, moving);
+      const now = this.env.now();
+      const result: NoteTemplate[] = [];
+      for (const [index, template] of others.entries()) {
+        if (template.position === index) {
+          result.push(template);
+          continue;
+        }
+        await tx.execute(
+          "UPDATE note_templates SET position = ?, updated_at = ? WHERE id = ? AND owner_id = ?",
+          [index, now, template.id, this.env.ownerId],
+        );
+        result.push({ ...template, position: index, updatedAt: now });
+      }
+      return result;
+    });
+  }
+
+  private async loadNoteTemplate(tx: WriteContext, id: string): Promise<NoteTemplate> {
+    const row = await tx.getOptional<NoteTemplateRow>(
+      "SELECT * FROM note_templates WHERE id = ? AND owner_id = ?",
+      [id, this.env.ownerId],
+    );
+    if (!row) throw new WriteError("That note template no longer exists.");
+    return toNoteTemplate(row);
+  }
+
+  private async clearDefaultTemplate(tx: WriteContext, exceptId: string, now: string) {
+    await tx.execute(
+      `UPDATE note_templates SET is_default = 0, updated_at = ?
+       WHERE owner_id = ? AND id <> ? AND is_default = 1`,
+      [now, this.env.ownerId, exceptId],
+    );
+  }
+
+  private async insertNoteTemplate(
+    tx: WriteContext,
+    input: {
+      id: string;
+      name: string;
+      description: string;
+      sections: readonly NoteTemplateSection[];
+      isDefault: boolean;
+    },
+    position: number,
+  ): Promise<NoteTemplate> {
+    const now = this.env.now();
+    const template = checkedNoteTemplate({
+      id: input.id,
+      ownerId: this.env.ownerId,
+      name: input.name,
+      description: input.description,
+      sections: [...input.sections],
+      isDefault: input.isDefault,
+      position,
+      archivedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    if (template.isDefault) await this.clearDefaultTemplate(tx, template.id, now);
+    await tx.execute(
+      `INSERT INTO note_templates (id, owner_id, name, description, sections, is_default, position, archived_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+      [
+        template.id,
+        template.ownerId,
+        template.name,
+        template.description,
+        JSON.stringify(template.sections),
+        template.isDefault ? 1 : 0,
+        template.position,
+        now,
+        now,
+      ],
+    );
+    return template;
+  }
+
+  /**
+   * Care homes: adds last month's charge to a draft invoice for each person with a
+   * monthly rate, if the practice invoices monthly and today has reached its draft day.
+   * The line is the rate prorated for the days they stayed (none, no line). A person with
+   * an open draft gets the line on their newest draft; anyone whose invoice (not
+   * cancelled) already has that month's line is skipped, so running it again adds nothing.
+   * Nothing is sent. Returns the invoices it added a line to.
+   */
+  runMonthlyInvoices(): Promise<Invoice[]> {
+    return this.db.writeTransaction(async (tx) => {
+      const settings = await this.readSettings(tx);
+      if (settings.invoiceFrequency !== "monthly") return [];
+      const month = billingMonthFor(this.env.today(), settings.draftDay);
+      if (!month) return [];
+      const rows = await tx.getAll<PatientRow>(
+        "SELECT * FROM patients WHERE owner_id = ? ORDER BY full_name COLLATE NOCASE, id",
+        [this.env.ownerId],
+      );
+      const touched: Invoice[] = [];
+      for (const row of rows) {
+        const patient = readable([row], toPatient)[0];
+        const rateCents = patient?.profileDetails.monthlyRateCents;
+        if (!patient || rateCents === undefined || rateCents === 0) continue;
+        const stay = {
+          admittedOn: patient.profileDetails.admittedOn,
+          dischargedOn: patient.profileDetails.dischargedOn,
+        };
+        if (daysInResidence(stay, month) === 0) continue;
+        const line = monthlyLine({
+          rateCents,
+          label: patient.profileDetails.monthlyRateLabel,
+          details: stay,
+          month,
+        });
+        if (!line) continue;
+        const done = await tx.getOptional<{ id: string }>(
+          `SELECT invoice_lines.id AS id FROM invoice_lines
+           JOIN invoices ON invoices.id = invoice_lines.invoice_id
+           WHERE invoices.patient_id = ? AND invoices.owner_id = ?
+             AND invoices.status <> 'cancelled' AND invoice_lines.name = ?
+           LIMIT 1`,
+          [patient.id, this.env.ownerId, line.name],
+        );
+        if (done) continue;
+        const invoice =
+          (await this.newestDraft(tx, patient.id)) ?? (await this.insertDraftInvoice(tx, patient));
+        // A funded invoice needs a date on every line: the last day of the stay in the month.
+        const funded = (await this.billToOf(tx, invoice)).kind === "funding";
+        const lastDay =
+          stay.dischargedOn !== undefined && stay.dischargedOn < month.end
+            ? stay.dischargedOn
+            : month.end;
+        await this.insertLines(
+          tx,
+          invoice,
+          { ...line, priceItemId: null },
+          false,
+          funded ? lastDay : undefined,
+        );
+        touched.push(await this.loadInvoice(tx, invoice.id));
+      }
+      return touched;
     });
   }
 
@@ -1661,24 +2173,47 @@ export class PracticeWriter {
     table: OwnRowTable,
     values: Record<string, string | number | null>,
   ): Promise<void> {
-    const columns = Object.keys(values);
     const existing = await tx.getOptional<{ id: string }>(
       `SELECT id FROM ${table} WHERE owner_id = ? LIMIT 1`,
       [this.env.ownerId],
     );
     if (existing) {
+      // Only the given columns change, so one save never touches another's columns.
       await tx.execute(
-        `UPDATE ${table} SET ${columns.map((column) => `${column} = ?`).join(", ")} WHERE id = ?`,
+        `UPDATE ${table} SET ${Object.keys(values)
+          .map((column) => `${column} = ?`)
+          .join(", ")} WHERE id = ?`,
         [...Object.values(values), existing.id],
       );
     } else {
+      // A new row is uploaded as written, so the columns the server requires but this
+      // save doesn't set go in at their defaults rather than empty.
+      const row = { ...(table === "practice_settings" ? SETTINGS_DEFAULTS : {}), ...values };
+      const columns = Object.keys(row);
       await tx.execute(
         `INSERT INTO ${table} (id, owner_id, ${columns.join(", ")}) VALUES (?, ?, ${columns.map(() => "?").join(", ")})`,
-        [ownRowId(table, this.env.ownerId), this.env.ownerId, ...Object.values(values)],
+        [ownRowId(table, this.env.ownerId), this.env.ownerId, ...Object.values(row)],
       );
     }
   }
 }
+
+/** The server's defaults for the settings columns that can't be empty. */
+const SETTINGS_DEFAULTS: Readonly<Record<string, string | number>> = {
+  default_tax_rate_basis_points: 0,
+  invoice_number_prefix: DEFAULT_INVOICE_NUMBER_FORMAT.prefix,
+  invoice_number_order: DEFAULT_INVOICE_NUMBER_FORMAT.order.join(","),
+  invoice_number_show_prefix: DEFAULT_INVOICE_NUMBER_FORMAT.shown.prefix ? 1 : 0,
+  invoice_number_show_year: DEFAULT_INVOICE_NUMBER_FORMAT.shown.year ? 1 : 0,
+  invoice_number_show_month: DEFAULT_INVOICE_NUMBER_FORMAT.shown.month ? 1 : 0,
+  invoice_number_separator: DEFAULT_INVOICE_NUMBER_FORMAT.separator,
+  invoice_number_digits: DEFAULT_INVOICE_NUMBER_FORMAT.digits,
+  invoice_number_start: 1,
+  practice_type: "physio",
+  billing_payers: '["patient"]',
+  invoice_frequency: "per_visit",
+  draft_day: 1,
+};
 
 /**
  * The Bill to as the six invoice columns, in column order: kind, name, address, funding
@@ -1756,4 +2291,39 @@ function serializePatientCustomDetails(details: readonly PatientCustomDetailInpu
       show_on_invoice: detail.showOnInvoice,
     })),
   );
+}
+
+/** Profile details if they fit the shared schema; otherwise the first problem, safe to show. */
+function checkedProfileDetails(details: ProfileDetails | undefined): ProfileDetails {
+  const result = profileDetailsSchema.safeParse(details ?? {});
+  if (!result.success) {
+    throw new WriteError(result.error.issues[0]?.message ?? "Check the details for this person.");
+  }
+  return result.data;
+}
+
+/** A line with its own name and price, copied like a price list item but with no link to one. */
+function freeLineCopy(input: { name: string; unitPriceCents: number; quantity?: number }) {
+  const name = input.name.trim();
+  if (name === "") throw new WriteError("Give the line a name.");
+  if (!Number.isSafeInteger(input.unitPriceCents) || input.unitPriceCents < 0) {
+    throw new WriteError("Enter a price of $0.00 or more.");
+  }
+  if (!Number.isSafeInteger(input.quantity ?? 1) || (input.quantity ?? 1) < 1) {
+    throw new WriteError("Quantity must be a whole number of at least 1.");
+  }
+  const copy = lineFromPriceItem(
+    { id: "free", name, unitPriceCents: input.unitPriceCents },
+    input.quantity ?? 1,
+  );
+  return { ...copy, priceItemId: null };
+}
+
+/** The template if it fits the shared schema; otherwise the first problem, safe to show. */
+function checkedNoteTemplate(candidate: NoteTemplate): NoteTemplate {
+  const result = noteTemplateSchema.safeParse(candidate);
+  if (!result.success) {
+    throw new WriteError(result.error.issues[0]?.message ?? "Check this template.");
+  }
+  return result.data;
 }

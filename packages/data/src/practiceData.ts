@@ -3,6 +3,7 @@ import type {
   Invoice,
   InvoiceStyle,
   LineItem,
+  NoteTemplate,
   Patient,
   PatientFunding,
   PracticeSettings,
@@ -18,6 +19,7 @@ import {
   toInvoice,
   toInvoiceStyle,
   toLineItem,
+  toNoteTemplate,
   toPatient,
   toPatientFunding,
   toPriceItem,
@@ -31,6 +33,7 @@ import type {
   InvoiceLineRow,
   InvoiceRow,
   InvoiceStyleRow,
+  NoteTemplateRow,
   PatientFundingRow,
   PatientRow,
   PracticeSettingsRow,
@@ -53,6 +56,8 @@ export interface PracticeData {
   invoiceStyle: InvoiceStyle;
   fundingTypes: FundingType[];
   patientFundings: PatientFunding[];
+  /** Every template, archived ones too (they have `archivedAt`), in position order. */
+  noteTemplates: NoteTemplate[];
 }
 
 export interface PracticeDataHandlers {
@@ -74,6 +79,7 @@ interface Rows {
   invoice_styles: InvoiceStyleRow[];
   funding_types: FundingTypeRow[];
   patient_fundings: PatientFundingRow[];
+  note_templates: NoteTemplateRow[];
 }
 
 /** One query per table, only the practitioner's own rows, in a stable order. */
@@ -90,6 +96,8 @@ export const PRACTICE_QUERIES: Readonly<Record<keyof Rows, string>> = {
   funding_types: "SELECT * FROM funding_types WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id",
   patient_fundings:
     "SELECT * FROM patient_fundings WHERE owner_id = ? ORDER BY created_at DESC, id",
+  note_templates:
+    "SELECT * FROM note_templates WHERE owner_id = ? ORDER BY position, created_at, id",
 };
 
 const TABLES = [
@@ -104,9 +112,10 @@ const TABLES = [
   "invoice_styles",
   "funding_types",
   "patient_fundings",
+  "note_templates",
 ] as const satisfies readonly (keyof Rows)[];
 
-/** All eleven tables' rows, once every query has answered; otherwise null. */
+/** All twelve tables' rows, once every query has answered; otherwise null. */
 function complete(latest: Map<keyof Rows, unknown[]>): Rows | null {
   if (TABLES.some((table) => !latest.has(table))) return null;
   const rows = Object.fromEntries(latest);
@@ -163,6 +172,7 @@ export function buildPracticeData(
     invoiceStyle: single(rows.invoice_styles[0], (r) => toInvoiceStyle(r, ownerId, now), onError),
     fundingTypes: mapRows(rows.funding_types, toFundingType, onError),
     patientFundings: mapRows(rows.patient_fundings, toPatientFunding, onError),
+    noteTemplates: mapRows(rows.note_templates, toNoteTemplate, onError),
   };
 }
 

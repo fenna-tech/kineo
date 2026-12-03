@@ -215,6 +215,16 @@ describe("Uploader", () => {
     expect(body(calls[0]!.init)).toEqual({ id: ID, visit_id: ID2, quantity: 2 });
   });
 
+  it("upserts note templates like any other table", async () => {
+    const { calls, uploader } = setUp(ok);
+    await uploader.upload("t", [
+      { op: "PUT", table: "note_templates", id: ID, opData: { name: "Daily care note" } },
+    ]);
+    expect(calls.map((call) => [call.url, call.init.method])).toEqual([
+      ["https://api.test/rest/v1/note_templates", "POST"],
+    ]);
+  });
+
   it("sends invoice lines after create_invoice as upserts", async () => {
     const { calls, uploader } = setUp(ok);
     await uploader.upload("t", [
