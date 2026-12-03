@@ -187,6 +187,8 @@ export const TABLE_DEFINITIONS = {
       position: "integer",
       // YYYY-MM-DD; set on a funded invoice's lines.
       service_date: "text",
+      // YYYY-MM; marks a monthly care-home line, so the monthly run never bills a month twice.
+      billing_month: "text",
     },
     indexes: { invoice: ["invoice_id"], visit: ["visit_id"] },
   },

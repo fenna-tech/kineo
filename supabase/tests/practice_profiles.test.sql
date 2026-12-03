@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(48);
+select plan(50);
 
 -- UUID groups: …1xx settings, …2xx patients, …3xx templates, …4xx visits,
 -- …5xx invoices, …6xx contact ids.
@@ -348,6 +348,21 @@ select throws_ok(
      where id = '00000000-0000-4000-8000-000000000201'$$,
   '22P02', 'This value isn''t valid JSON.',
   'a malformed JSON text upload is refused without echoing it'
+);
+
+insert into public.invoices (id, owner_id, patient_id, number) values
+  ('00000000-0000-4000-8000-000000000502', 'user_test_care', '00000000-0000-4000-8000-000000000201', 2);
+
+select lives_ok(
+  $$insert into public.invoice_lines (owner_id, invoice_id, name, unit_price_cents, quantity, billing_month)
+    values ('user_test_care', '00000000-0000-4000-8000-000000000502', 'November 2026 accommodation', 485000, 1, '2026-11')$$,
+  'a monthly line can carry the month it bills'
+);
+
+select throws_ok(
+  $$insert into public.invoice_lines (owner_id, invoice_id, name, unit_price_cents, quantity, billing_month)
+    values ('user_test_care', '00000000-0000-4000-8000-000000000502', 'Bad month', 100, 1, '2026-13')$$,
+  '23514', null, 'a billing month that isn''t YYYY-MM is refused'
 );
 
 select * from finish();

@@ -646,6 +646,25 @@ describe("runMonthlyInvoices", () => {
     expect(store.rows("invoices")).toHaveLength(1);
   });
 
+  it("adds nothing on a second run even if the line's name would now differ", async () => {
+    const avery = await resident("Avery Sample", { monthlyRateCents: 300_000 });
+    await writer.runMonthlyInvoices();
+    expect(store.rows<InvoiceLineRow>("invoice_lines")[0]).toMatchObject({
+      billing_month: "2026-11",
+    });
+    await writer.updatePatient(avery.id, {
+      fullName: "Avery Sample",
+      reasonForVisit: "",
+      profileDetails: {
+        monthlyRateCents: 300_000,
+        monthlyRateLabel: "Room and board",
+        dischargedOn: "2026-11-20",
+      },
+    });
+    expect(await writer.runMonthlyInvoices()).toEqual([]);
+    expect(lines()).toHaveLength(1);
+  });
+
   it("runs again after a cancelled invoice, but not after a sent one", async () => {
     await resident("Avery Sample", { monthlyRateCents: 300_000 });
     const [invoice] = await writer.runMonthlyInvoices();

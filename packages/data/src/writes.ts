@@ -723,6 +723,7 @@ export class PracticeWriter {
     copy: { priceItemId: string | null; name: string; unitPriceCents: number; quantity: number },
     perDate: boolean,
     serviceDate?: string,
+    billingMonth?: string,
   ): Promise<LineItem[]> {
     const count = await tx.getOptional<{ count: number }>(
       "SELECT COUNT(*) AS count FROM invoice_lines WHERE invoice_id = ? AND owner_id = ?",
@@ -747,8 +748,8 @@ export class PracticeWriter {
         quantity: dates.length > 1 ? 1 : copy.quantity,
       });
       await tx.execute(
-        `INSERT INTO invoice_lines (id, owner_id, invoice_id, price_item_id, visit_id, name, unit_price_cents, quantity, position, service_date)
-         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+        `INSERT INTO invoice_lines (id, owner_id, invoice_id, price_item_id, visit_id, name, unit_price_cents, quantity, position, service_date, billing_month)
+         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
         [
           line.id,
           line.ownerId,
@@ -759,6 +760,7 @@ export class PracticeWriter {
           line.quantity,
           line.position,
           line.serviceDate ?? null,
+          billingMonth ?? null,
         ],
       );
       added.push(line);
@@ -1367,8 +1369,11 @@ export class PracticeWriter {
    * Care homes: adds last month's charge to a draft invoice for each person with a
    * monthly rate, if the practice invoices monthly and today has reached its draft day.
    * The line is the rate prorated for the days they stayed (none, no line). A person with
-   * an open draft gets the line on their newest draft; anyone whose invoice (not
-   * cancelled) already has that month's line is skipped, so running it again adds nothing.
+   * an open draft gets the line on their newest draft. The line is marked with its
+   * month (`billing_month`), and anyone whose invoice (not cancelled) already has a line
+   * for that month is skipped, so running it again adds nothing, even if the line's name
+   * would now read differently. A cancelled invoice voids its charge, so that month is
+   * billed again on the next run.
    * Nothing is sent. Returns the invoices it added a line to.
    */
   runMonthlyInvoices(): Promise<Invoice[]> {
@@ -1398,13 +1403,14 @@ export class PracticeWriter {
           month,
         });
         if (!line) continue;
+        const billingMonth = `${month.year}-${String(month.month).padStart(2, "0")}`;
         const done = await tx.getOptional<{ id: string }>(
           `SELECT invoice_lines.id AS id FROM invoice_lines
            JOIN invoices ON invoices.id = invoice_lines.invoice_id
            WHERE invoices.patient_id = ? AND invoices.owner_id = ?
-             AND invoices.status <> 'cancelled' AND invoice_lines.name = ?
+             AND invoices.status <> 'cancelled' AND invoice_lines.billing_month = ?
            LIMIT 1`,
-          [patient.id, this.env.ownerId, line.name],
+          [patient.id, this.env.ownerId, billingMonth],
         );
         if (done) continue;
         const invoice =
@@ -1421,6 +1427,7 @@ export class PracticeWriter {
           { ...line, priceItemId: null },
           false,
           funded ? lastDay : undefined,
+          billingMonth,
         );
         touched.push(await this.loadInvoice(tx, invoice.id));
       }
