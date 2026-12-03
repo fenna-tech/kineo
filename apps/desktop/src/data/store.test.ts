@@ -1381,6 +1381,154 @@ describe("DemoStore onboarding", () => {
   });
 });
 
+describe("DemoStore practice profile", () => {
+  const choices = {
+    practiceType: "support_worker" as const,
+    personTerm: "client" as const,
+    patientFieldGroups: ["reason" as const, "contact" as const],
+    billingPayers: ["patient" as const, "funder" as const],
+    invoiceFrequency: "fortnightly" as const,
+    draftDay: 3,
+  };
+
+  it("saves the choices without touching tax, numbers, set-up date or templates", () => {
+    const state = createDemoState();
+    const store = testStore(state);
+    const saved = store.saveProfileSettings(choices);
+    expect(saved).toMatchObject({ ...choices, updatedAt: NOW });
+    expect(saved.defaultTaxRateBasisPoints).toBe(state.settings.defaultTaxRateBasisPoints);
+    expect(saved.invoiceNumberFormat).toEqual(state.settings.invoiceNumberFormat);
+    expect(saved.invoiceNumberStart).toBe(state.settings.invoiceNumberStart);
+    expect(saved.onboardedAt).toBe(state.settings.onboardedAt);
+    expect(store.getState().noteTemplates).toEqual(state.noteTemplates);
+    expect(store.getState().settings).toEqual(saved);
+  });
+
+  it("refuses what the writer refuses, with its messages, changing nothing", () => {
+    const store = testStore();
+    const before = store.getState().settings;
+    expect(() => store.saveProfileSettings({ ...choices, draftDay: 29 })).toThrow(
+      "Choose a draft day from 1 to 28.",
+    );
+    expect(() => store.saveProfileSettings({ ...choices, billingPayers: [] })).toThrow(
+      "Choose between one and four different payers.",
+    );
+    expect(() =>
+      store.saveProfileSettings({ ...choices, patientFieldGroups: ["reason", "reason"] }),
+    ).toThrow("Choose each patient field only once.");
+    expect(store.getState().settings).toBe(before);
+  });
+});
+
+const text = (id: string, label: string) => ({ id, label, kind: "text" as const });
+
+describe("DemoStore note templates", () => {
+  const [soap, treatment] = createDemoState().noteTemplates;
+
+  it("adds a template last, and making it the default takes the default from the others", () => {
+    const store = testStore();
+    const added = store.saveNoteTemplate({
+      name: " Discharge summary ",
+      description: "",
+      sections: [text("summary", "Summary")],
+      isDefault: true,
+    });
+    expect(added).toMatchObject({
+      name: "Discharge summary",
+      position: 2,
+      isDefault: true,
+      archivedAt: null,
+      createdAt: NOW,
+    });
+    const templates = store.getState().noteTemplates;
+    expect(templates.map((t) => t.name)).toEqual([
+      "SOAP note",
+      "Treatment note",
+      "Discharge summary",
+    ]);
+    expect(templates.filter((t) => t.isDefault).map((t) => t.id)).toEqual([added.id]);
+  });
+
+  it("changes a template's name, sections and default", () => {
+    const store = testStore();
+    const saved = store.saveNoteTemplate({
+      id: treatment!.id,
+      name: "Treatment",
+      description: "Short",
+      sections: [text("treatment", "Treatment"), text("home", "Home exercises")],
+      isDefault: true,
+    });
+    expect(saved).toMatchObject({ name: "Treatment", isDefault: true, updatedAt: NOW });
+    expect(saved.sections.map((section) => section.label)).toEqual(["Treatment", "Home exercises"]);
+    const soapNow = store.getState().noteTemplates.find((t) => t.id === soap!.id);
+    expect(soapNow?.isDefault).toBe(false);
+  });
+
+  it("refuses a template that breaks the shared rules, changing nothing", () => {
+    const store = testStore();
+    const before = store.getState().noteTemplates;
+    expect(() =>
+      store.saveNoteTemplate({ name: "  ", description: "", sections: [], isDefault: false }),
+    ).toThrow("Give the template a name.");
+    expect(() =>
+      store.saveNoteTemplate({
+        id: soap!.id,
+        name: "SOAP",
+        description: "",
+        sections: [text("a", "A"), text("a", "Again")],
+        isDefault: false,
+      }),
+    ).toThrow("Each section needs its own id.");
+    expect(() =>
+      store.saveNoteTemplate({
+        id: "missing",
+        name: "X",
+        description: "",
+        sections: [],
+        isDefault: false,
+      }),
+    ).toThrow("That note template no longer exists.");
+    expect(store.getState().noteTemplates).toBe(before);
+  });
+
+  it("archives a template, which stops it being the default, and restores it without the default", () => {
+    const store = testStore();
+    const archived = store.archiveNoteTemplate(soap!.id);
+    expect(archived).toMatchObject({ archivedAt: NOW, isDefault: false });
+    expect(() => store.saveNoteTemplate({ ...soap!, id: soap!.id, isDefault: true })).toThrow(
+      "Restore this template before making it the default.",
+    );
+    const restored = store.restoreNoteTemplate(soap!.id);
+    expect(restored).toMatchObject({ archivedAt: null, isDefault: false });
+  });
+
+  it("moves a template to a place in the list, and past the end means last", () => {
+    const store = testStore();
+    store.saveNoteTemplate({
+      name: "Discharge summary",
+      description: "",
+      sections: [text("summary", "Summary")],
+      isDefault: false,
+    });
+    const moved = store.moveNoteTemplate(soap!.id, 1);
+    expect(moved.map((t) => [t.name, t.position])).toEqual([
+      ["Treatment note", 0],
+      ["SOAP note", 1],
+      ["Discharge summary", 2],
+    ]);
+    store.moveNoteTemplate(treatment!.id, 99);
+    expect(store.getState().noteTemplates.map((t) => t.name)).toEqual([
+      "SOAP note",
+      "Discharge summary",
+      "Treatment note",
+    ]);
+    expect(() => store.moveNoteTemplate(soap!.id, -1)).toThrow("Choose a place in the list.");
+    expect(() => store.moveNoteTemplate("missing", 0)).toThrow(
+      "That note template no longer exists.",
+    );
+  });
+});
+
 describe("DemoStore.runMonthlyInvoices", () => {
   const casey = "5eed0000-0000-4000-8000-000000000202";
 

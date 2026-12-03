@@ -25,7 +25,7 @@ import { renderInvoiceHtml } from "@kineo/invoice-template";
 import { invoiceAccents, invoiceFonts } from "@kineo/tokens";
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { PendingButton } from "../components/PendingButton";
-import { Screen } from "../components/Screen";
+import { SETTINGS_CARD, SettingsScreen } from "../components/SettingsScreen";
 import { notify, notifyError } from "../components/Toasts";
 import { userMessage } from "../components/userMessage";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
@@ -115,16 +115,17 @@ export function InvoiceStyle() {
   }
 
   return (
-    <Screen
-      back
+    <SettingsScreen
       wide
       title="Invoice style"
+      subtitle="How your invoices look on paper and as PDFs."
+      isDirty={isDirty}
       action={
         <PendingButton
           type="submit"
           form="invoice-style-form"
           variant="primary"
-          className="h-11 px-5"
+          className="h-11 px-4"
           isDisabled={footerTooLong}
           pending={saving}
           pendingLabel="Saving…"
@@ -133,108 +134,115 @@ export function InvoiceStyle() {
         </PendingButton>
       }
     >
-      <p className="text-muted">
-        Choose how your invoices look. Applies to every invoice in Kineō, including ones already
-        sent. PDFs you've already shared don't change.
-      </p>
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <form
           id="invoice-style-form"
-          className="flex flex-col gap-8"
+          aria-label="Invoice style"
+          className="flex flex-col gap-4"
           onSubmit={(event) => void save(event)}
           noValidate
         >
-          <BrandingField
-            paths={{ header: draft.logoPath, footer: draft.footerLogoPath }}
-            srcs={{ header: logoSrc, footer: footerLogoSrc }}
-            onChange={(slot, path) =>
-              update(slot === "header" ? { logoPath: path } : { footerLogoPath: path })
-            }
-          />
-
-          <Choice
-            label="Header layout"
-            value={draft.headerLayout}
-            options={LAYOUTS}
-            onChange={(headerLayout) => update({ headerLayout })}
-          >
-            {LAYOUTS.map((key) => (
-              <Option key={key} value={key} label={LAYOUT_LABELS[key]}>
-                <LayoutPicture layout={key} />
-              </Option>
-            ))}
-          </Choice>
-
-          <Choice
-            label="Accent colour"
-            value={draft.accentColor}
-            options={ACCENTS}
-            onChange={(accentColor) => update({ accentColor })}
-          >
-            {ACCENTS.map((key) => (
-              <Option key={key} value={key} label={invoiceAccents[key].label}>
-                <span
-                  aria-hidden
-                  className="size-8 rounded-full border border-border"
-                  style={{ background: invoiceAccents[key].hex }}
-                />
-              </Option>
-            ))}
-          </Choice>
-
-          <Choice
-            label="Font"
-            value={draft.font}
-            options={FONTS}
-            onChange={(font) => update({ font })}
-          >
-            {FONTS.map((key) => (
-              <Option key={key} value={key} label={invoiceFonts[key].label}>
-                <span
-                  aria-hidden
-                  className="text-2xl leading-8"
-                  style={{ fontFamily: invoiceFonts[key].stack }}
-                >
-                  Aa
-                </span>
-              </Option>
-            ))}
-          </Choice>
-
-          <TextField
-            value={draft.footerNote}
-            onChange={(footerNote) => update({ footerNote })}
-            isInvalid={footerTooLong}
-          >
-            <Label>Footer note (optional)</Label>
-            <TextArea
-              rows={3}
-              placeholder="e.g. Thank you. Please keep this receipt for your insurance claim."
+          <div className={SETTINGS_CARD}>
+            <BrandingField
+              paths={{ header: draft.logoPath, footer: draft.footerLogoPath }}
+              srcs={{ header: logoSrc, footer: footerLogoSrc }}
+              onChange={(slot, path) =>
+                update(slot === "header" ? { logoPath: path } : { footerLogoPath: path })
+              }
             />
-            <p
-              className={`text-sm ${footerTooLong ? "text-danger" : "text-muted"}`}
-              aria-live="polite"
-            >
-              {footerLength} of {FOOTER_LIMIT} characters
-            </p>
-            <FieldError>Keep the footer note to {FOOTER_LIMIT} characters or fewer.</FieldError>
-          </TextField>
+          </div>
 
-          <Switch
-            isSelected={draft.showMadeWith}
-            onChange={(showMadeWith) => update({ showMadeWith })}
-          >
-            {/* Content is the clickable label, so the switch goes inside it. */}
-            <Switch.Content className="flex min-h-11 flex-row items-center justify-between gap-3">
-              <span className="flex flex-col">
-                <span>Show “Made with Kineō”</span>
-                <span className="text-sm text-muted">Free to turn off during the beta.</span>
-              </span>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-            </Switch.Content>
-          </Switch>
+          <div className={SETTINGS_CARD}>
+            <Choice
+              label="Header layout"
+              value={draft.headerLayout}
+              options={LAYOUTS}
+              onChange={(headerLayout) => update({ headerLayout })}
+            >
+              {LAYOUTS.map((key) => (
+                <Option key={key} value={key} label={LAYOUT_LABELS[key]}>
+                  <LayoutPicture layout={key} />
+                </Option>
+              ))}
+            </Choice>
+          </div>
+
+          <div className={SETTINGS_CARD}>
+            <Choice
+              label="Accent colour"
+              value={draft.accentColor}
+              options={ACCENTS}
+              onChange={(accentColor) => update({ accentColor })}
+            >
+              {ACCENTS.map((key) => (
+                <Option key={key} value={key} label={invoiceAccents[key].label}>
+                  <span
+                    aria-hidden
+                    className="size-8 rounded-full border border-border"
+                    style={{ background: invoiceAccents[key].hex }}
+                  />
+                </Option>
+              ))}
+            </Choice>
+          </div>
+
+          <div className={SETTINGS_CARD}>
+            <Choice
+              label="Font"
+              value={draft.font}
+              options={FONTS}
+              onChange={(font) => update({ font })}
+            >
+              {FONTS.map((key) => (
+                <Option key={key} value={key} label={invoiceFonts[key].label}>
+                  <span
+                    aria-hidden
+                    className="text-2xl leading-8"
+                    style={{ fontFamily: invoiceFonts[key].stack }}
+                  >
+                    Aa
+                  </span>
+                </Option>
+              ))}
+            </Choice>
+          </div>
+
+          <div className={SETTINGS_CARD}>
+            <TextField
+              value={draft.footerNote}
+              onChange={(footerNote) => update({ footerNote })}
+              isInvalid={footerTooLong}
+            >
+              <Label>Footer note (optional)</Label>
+              <TextArea
+                rows={3}
+                placeholder="e.g. Thank you. Please keep this receipt for your insurance claim."
+              />
+              <p
+                className={`text-sm ${footerTooLong ? "text-danger" : "text-muted"}`}
+                aria-live="polite"
+              >
+                {footerLength} of {FOOTER_LIMIT} characters
+              </p>
+              <FieldError>Keep the footer note to {FOOTER_LIMIT} characters or fewer.</FieldError>
+            </TextField>
+
+            <Switch
+              isSelected={draft.showMadeWith}
+              onChange={(showMadeWith) => update({ showMadeWith })}
+            >
+              {/* Content is the clickable label, so the switch goes inside it. */}
+              <Switch.Content className="flex min-h-11 flex-row items-center justify-between gap-3">
+                <span className="flex flex-col">
+                  <span>Show “Made with Kineō”</span>
+                  <span className="text-sm text-muted">Free to turn off during the beta.</span>
+                </span>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
+            </Switch>
+          </div>
         </form>
         <section aria-label="Preview" className="flex flex-col gap-2 lg:sticky lg:top-6">
           <h2 className="text-sm text-muted">
@@ -244,9 +252,13 @@ export function InvoiceStyle() {
             {isDirty ? " · not saved yet" : ""}
           </h2>
           <InvoiceFrame title="Invoice style preview" html={previewHtml} />
+          <p className="text-sm text-muted">
+            Applies to every invoice in Kineō, including ones already sent. PDFs you&apos;ve already
+            shared don&apos;t change.
+          </p>
         </section>
       </div>
-    </Screen>
+    </SettingsScreen>
   );
 }
 
@@ -274,7 +286,7 @@ function Choice<T extends string>({
       orientation="horizontal"
       className="flex flex-col gap-3"
     >
-      <Label className="font-medium">{label}</Label>
+      <Label className="text-base font-semibold">{label}</Label>
       <div className="flex flex-wrap gap-3">{children}</div>
     </RadioGroup>
   );
@@ -288,7 +300,7 @@ function Option({ value, label, children }: { value: string; label: string; chil
   return (
     <Radio value={value}>
       {/* Content is the clickable label, so the whole card goes inside it. */}
-      <Radio.Content className="flex min-h-11 min-w-24 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-surface px-3 py-3 data-[selected=true]:border-accent data-[selected=true]:bg-accent-soft data-[focus-visible=true]:outline-2 data-[focus-visible=true]:outline-offset-2 data-[focus-visible=true]:outline-focus">
+      <Radio.Content className="flex min-h-11 min-w-24 flex-col items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 py-3 data-[selected=true]:border-accent data-[selected=true]:bg-accent-soft data-[focus-visible=true]:outline-2 data-[focus-visible=true]:outline-offset-2 data-[focus-visible=true]:outline-focus">
         {children}
         <span className="text-sm font-medium">{label}</span>
       </Radio.Content>

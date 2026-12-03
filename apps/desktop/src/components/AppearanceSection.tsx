@@ -6,6 +6,7 @@ import {
   type AppearanceSetting,
 } from "@kineo/shared";
 import { useAppearance } from "../theme/appearance";
+import { SETTINGS_CARD } from "./SettingsScreen";
 
 /**
  * Settings › Appearance: Match system, Light or Dark, for this computer only. It
@@ -16,14 +17,14 @@ export function AppearanceSection() {
   return (
     <section
       aria-labelledby="appearance-title"
-      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-surface px-4 py-3 shadow-surface"
+      className={`${SETTINGS_CARD} flex-row flex-wrap items-center justify-between`}
     >
-      <span className="flex flex-col">
-        <span id="appearance-title" className="font-medium">
+      <span className="flex flex-col gap-0.5">
+        <span id="appearance-title" className="text-base font-semibold">
           Appearance
         </span>
         <span className="text-sm text-muted">
-          Match system follows your computer&apos;s setting.
+          Match system follows your computer&apos;s light or dark setting.
         </span>
       </span>
       <ToggleButtonGroup

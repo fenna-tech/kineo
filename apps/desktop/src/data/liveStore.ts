@@ -187,6 +187,17 @@ export class LiveStore implements PracticeStore {
   saveSettings: PracticeStore["saveSettings"] = (input) => this.writer.saveSettings(input);
   completeOnboarding: PracticeStore["completeOnboarding"] = (input) =>
     this.writer.completeOnboarding(input);
+  saveProfileSettings: PracticeStore["saveProfileSettings"] = (input) =>
+    this.writer.saveProfileSettings(input);
+
+  saveNoteTemplate: PracticeStore["saveNoteTemplate"] = (input) =>
+    this.writer.saveNoteTemplate(input);
+  archiveNoteTemplate: PracticeStore["archiveNoteTemplate"] = (id) =>
+    this.writer.archiveNoteTemplate(id);
+  restoreNoteTemplate: PracticeStore["restoreNoteTemplate"] = (id) =>
+    this.writer.restoreNoteTemplate(id);
+  moveNoteTemplate: PracticeStore["moveNoteTemplate"] = (id, position) =>
+    this.writer.moveNoteTemplate(id, position);
 
   /**
    * Saves the style; a header or footer logo it no longer uses is deleted from Storage

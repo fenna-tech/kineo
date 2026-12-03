@@ -1,4 +1,5 @@
 import type {
+  NoteTemplateInput,
   PatientWriteInput,
   PracticeData,
   ProfileSettingsInput,
@@ -15,6 +16,7 @@ import type {
   InvoiceNumberFormat,
   InvoiceStyle,
   LineItem,
+  NoteTemplate,
   Patient,
   PatientFunding,
   PracticeSettings,
@@ -151,6 +153,24 @@ export interface PracticeStore {
    * shows) and adds the built-in note templates when it has none.
    */
   completeOnboarding(input: ProfileSettingsInput): Promise<PracticeSettings>;
+  /**
+   * Saves the practice profile (kind of practice, words, patient fields, payers, how
+   * often it invoices, draft day). Tax and invoice numbers are left as they are, and
+   * nothing is added or removed (note templates stay as they are).
+   */
+  saveProfileSettings(input: ProfileSettingsInput): Promise<PracticeSettings>;
+
+  /**
+   * Adds a note template (no `id`, placed last) or changes one. Making it the default
+   * takes the default from the others; an archived template can't be the default.
+   */
+  saveNoteTemplate(input: NoteTemplateInput): Promise<NoteTemplate>;
+  /** Archives a template (never deleted, and no longer the default). */
+  archiveNoteTemplate(id: string): Promise<NoteTemplate>;
+  /** Undo for `archiveNoteTemplate`; it doesn't become the default again. */
+  restoreNoteTemplate(id: string): Promise<NoteTemplate>;
+  /** Moves a template to a place in the list (0 is first; past the end means last). */
+  moveNoteTemplate(id: string, position: number): Promise<NoteTemplate[]>;
 
   /**
    * Whether a new invoice hasn't reached the server yet. Until it has, the server

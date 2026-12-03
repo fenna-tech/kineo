@@ -15,7 +15,9 @@ import { Patients } from "./screens/Patients";
 import { PriceList } from "./screens/PriceList";
 import { ReadyToInvoice } from "./screens/ReadyToInvoice";
 import { Profile } from "./screens/Profile";
-import { Settings } from "./screens/Settings";
+import { NoteTemplates } from "./screens/NoteTemplates";
+import { PracticeProfile } from "./screens/PracticeProfile";
+import { AccountSettings, Settings } from "./screens/Settings";
 import {
   FormSkeleton,
   HomeSkeleton,
@@ -74,10 +76,12 @@ export const routes: RouteObject[] = [
       <FormSkeleton title="Invoice" wide showBlocks={showBlocks} />
     )),
   },
+  // Settings opens on Practice profile; each page has the settings nav beside it.
+  { path: "/settings", element: <Settings /> },
   {
-    path: "/settings",
-    element: gated(<Settings />, (showBlocks) => (
-      <FormSkeleton title="Settings" showBlocks={showBlocks} />
+    path: "/settings/practice",
+    element: gated(<PracticeProfile />, (showBlocks) => (
+      <FormSkeleton title="Practice profile" showBlocks={showBlocks} />
     )),
   },
   {
@@ -90,6 +94,24 @@ export const routes: RouteObject[] = [
     path: "/settings/price-list",
     element: gated(<PriceList />, (showBlocks) => (
       <FormSkeleton title="Price list and tax" showBlocks={showBlocks} />
+    )),
+  },
+  {
+    path: "/settings/invoice-numbers",
+    element: gated(<PriceList section="numbers" />, (showBlocks) => (
+      <FormSkeleton title="Price list and tax" showBlocks={showBlocks} />
+    )),
+  },
+  {
+    path: "/settings/note-templates",
+    element: gated(<NoteTemplates />, (showBlocks) => (
+      <FormSkeleton title="Note templates" wide showBlocks={showBlocks} />
+    )),
+  },
+  {
+    path: "/settings/account",
+    element: gated(<AccountSettings />, (showBlocks) => (
+      <FormSkeleton title="Appearance and account" showBlocks={showBlocks} />
     )),
   },
   {
