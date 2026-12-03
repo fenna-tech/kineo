@@ -56,6 +56,8 @@ export class DemoPracticeStore implements PracticeStore {
     this.run(() => this.demo.createInvoice(patientId, visitIds));
   deleteDraftInvoice: PracticeStore["deleteDraftInvoice"] = (invoiceId) =>
     this.run(() => this.demo.deleteDraftInvoice(invoiceId));
+  runMonthlyInvoices: PracticeStore["runMonthlyInvoices"] = () =>
+    this.run(() => this.demo.runMonthlyInvoices());
   setVisitOnInvoice: PracticeStore["setVisitOnInvoice"] = (invoiceId, visitId, included) =>
     this.run(() => this.demo.setVisitOnInvoice(invoiceId, visitId, included));
   addLine: PracticeStore["addLine"] = (invoiceId, priceItemId, quantity) =>

@@ -205,6 +205,15 @@ export const lineItemSchema = z.object({
   serviceDate: z.iso.date().nullable().optional(),
   /** The visit this line was copied from, if it came from a note's items. */
   visitId: id.nullable().optional(),
+  /**
+   * The month (YYYY-MM) a monthly-run line bills, so running the month again never adds it
+   * twice; null or missing for every other line.
+   */
+  billingMonth: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .nullable()
+    .optional(),
 });
 
 export const fundingDetailKindSchema = z.enum(["text", "date"]);

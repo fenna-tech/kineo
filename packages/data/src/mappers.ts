@@ -191,6 +191,7 @@ export function toLineItem(row: InvoiceLineRow): LineItem {
     quantity: row.quantity,
     position: row.position ?? 0,
     serviceDate: row.service_date ?? null,
+    billingMonth: row.billing_month ?? null,
   });
 }
 

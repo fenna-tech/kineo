@@ -103,8 +103,8 @@ describe("sidebar", () => {
 
   it("goes back to the parent screen from the back link", async () => {
     const { user, router } = renderApp("/settings/funding-types");
-    await user.click(screen.getByRole("link", { name: "Invoices" }));
-    expect(router.state.location.pathname).toBe("/invoices");
+    await user.click(screen.getByRole("link", { name: "Settings" }));
+    expect(router.state.location.pathname).toBe("/settings");
     await user.click(screen.getByRole("button", { name: "Back to Home" }));
     expect(router.state.location.pathname).toBe("/settings/funding-types");
   });

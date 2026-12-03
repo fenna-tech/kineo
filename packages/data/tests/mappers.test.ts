@@ -235,6 +235,7 @@ describe("row mappers", () => {
       quantity: 2,
       position: 0,
       serviceDate: null,
+      billingMonth: null,
     });
   });
 

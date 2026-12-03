@@ -5,7 +5,7 @@ import { renderApp } from "../test/render";
 
 const tab = (name: RegExp) => screen.getByRole("button", { name });
 const rowLabels = (group: string) =>
-  within(screen.getByRole("list", { name: `Invoices: ${group}` }))
+  within(screen.getByRole("table", { name: `Invoices: ${group}` }))
     .getAllByRole("button")
     .map((row) => row.getAttribute("aria-label"));
 
@@ -55,6 +55,46 @@ describe("Invoices list", () => {
     expect(rowLabels("Cancelled")).toEqual(["INV-0002, Morgan Testcase, $215.25, Cancelled"]);
   });
 
+  it("filters the shown group by number or name, and the footer follows", async () => {
+    const { user } = renderApp("/invoices?group=paid");
+    expect(screen.getByText("1 invoice · $120.00")).toBeTruthy();
+    const search = screen.getByRole("searchbox", { name: "Search by number or patient" });
+    await user.type(search, "zzz");
+    expect(screen.getByText("No invoices match “zzz”")).toBeTruthy();
+    expect(screen.queryByText(/^\d+ invoices? · /)).toBeNull();
+    await user.clear(search);
+    await user.type(search, "morgan");
+    expect(rowLabels("Paid")).toEqual(["INV-0001, Morgan Testcase, $120.00, Paid"]);
+    await user.clear(search);
+    await user.type(search, "inv-0001");
+    expect(rowLabels("Paid")).toEqual(["INV-0001, Morgan Testcase, $120.00, Paid"]);
+  });
+
+  it("totals the shown rows in the footer and the summary line", () => {
+    renderApp("/invoices?group=waiting");
+    expect(screen.getByText("1 invoice · $215.25")).toBeTruthy();
+    expect(screen.getByText("Newest first")).toBeTruthy();
+    expect(screen.getByText(/^\$215\.25 waiting on payment · \$/)).toBeTruthy();
+  });
+
+  it("shows Monthly invoices only for monthly invoicing, and opens it", async () => {
+    renderApp("/invoices");
+    expect(screen.queryByRole("button", { name: "Monthly invoices" })).toBeNull();
+    const state = createDemoState();
+    const { user, router } = renderApp(
+      "/invoices",
+      new DemoStore({ ...state, settings: { ...state.settings, invoiceFrequency: "monthly" } }),
+    );
+    await user.click(screen.getByRole("button", { name: "Monthly invoices" }));
+    expect(router.state.location.pathname).toBe("/invoices/monthly");
+  });
+
+  it("starts an invoice from Create invoice", async () => {
+    const { user, router } = renderApp("/invoices");
+    await user.click(screen.getByRole("button", { name: "Create invoice" }));
+    expect(router.state.location.pathname).toBe("/ready-to-invoice");
+  });
+
   it("says so when no invoice is cancelled", () => {
     renderApp("/invoices?group=cancelled");
     expect(screen.getByText("No cancelled invoices")).toBeTruthy();
@@ -65,7 +105,7 @@ describe("Invoices list", () => {
     const { user, router } = renderApp("/invoices?group=waiting");
     await user.click(screen.getByRole("button", { name: /^INV-0002/ }));
     expect(router.state.location.pathname).toBe("/invoices/5eed0000-0000-4000-8000-000000000302");
-    expect(screen.getByRole("heading", { level: 1, name: "$215.25" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "INV-0002" })).toBeTruthy();
   });
 
   it("shows a newly created invoice first in Not sent yet", () => {

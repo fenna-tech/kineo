@@ -133,6 +133,7 @@ describe("LiveStore", () => {
     await store.replaceNote("v", "new");
     await store.createInvoice("p", ["v"]);
     await store.deleteDraftInvoice("i");
+    await store.runMonthlyInvoices();
     await store.setVisitOnInvoice("i", "v", true);
     await store.addLine("i", "item", 2);
     await store.setLineQuantity("l", 3);
@@ -169,6 +170,7 @@ describe("LiveStore", () => {
         "createInvoice",
         "deleteDraftInvoice",
         "recordPayment",
+        "runMonthlyInvoices",
         "removeLine",
         "removePriceItem",
         "restorePriceItem",

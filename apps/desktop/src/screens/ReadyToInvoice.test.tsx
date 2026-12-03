@@ -8,16 +8,20 @@ describe("Ready to invoice", () => {
   it("lists patients with visits waiting, the one waiting longest first, with their counts", () => {
     const state = createDemoState();
     renderApp("/ready-to-invoice");
-    const rows = within(
-      screen.getByRole("list", { name: "Patients ready to invoice" }),
-    ).getAllByRole("button");
-    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual(
+    const rows = within(screen.getByRole("table", { name: "Patients ready to invoice" }))
+      .getAllByRole("button")
+      .map((row) => row.getAttribute("aria-label"));
+    expect(rows).toEqual(
       readyPatients(state.patients, state.visits).map(
         ({ patient, visitCount }) =>
-          `${patient.fullName}, ${visitCount} ${visitCount === 1 ? "visit" : "visits"}`,
+          `Create invoice for ${patient.fullName}, ${visitCount} ${visitCount === 1 ? "visit" : "visits"}`,
       ),
     );
-    expect(screen.getByRole("button", { name: "Back to Home" })).toBeTruthy();
+    const total = readyPatients(state.patients, state.visits).reduce(
+      (sum, row) => sum + row.visitCount,
+      0,
+    );
+    expect(screen.getByText(new RegExp(`^${total} visits? not on an invoice yet`))).toBeTruthy();
   });
 
   it("opens a patient's page, where Create invoice starts the draft", async () => {
@@ -25,7 +29,9 @@ describe("Ready to invoice", () => {
     const [first] = readyPatients(state.patients, state.visits);
     const { user } = renderApp("/ready-to-invoice");
     await user.click(
-      screen.getByRole("button", { name: new RegExp(`^${first?.patient.fullName}`) }),
+      screen.getByRole("button", {
+        name: new RegExp(`^Create invoice for ${first?.patient.fullName}`),
+      }),
     );
     expect(
       screen.getByRole("heading", { level: 1, name: first?.patient.fullName ?? "" }),

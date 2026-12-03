@@ -9,7 +9,10 @@ import {
   assertVisitItemsEditable,
   assertVisitRedatable,
   billToFor,
+  billingMonthFor,
   buildInvoiceNumber,
+  daysInResidence,
+  monthlyLine,
   highestInvoiceNumber,
   invoicePatientDetails,
   normalisePatientDetails,
@@ -654,6 +657,114 @@ export class DemoStore {
       lineItems: [...this.state.lineItems, ...lines],
     });
     return invoice;
+  }
+
+  /**
+   * Care homes: adds last month's charge to a draft invoice for each person with a monthly
+   * rate, if the practice invoices monthly and today has reached its draft day. Same rules as
+   * the local database: the rate is prorated for the days they stayed (none, no line); the line
+   * goes on their newest draft (or a new one) marked with its month, anyone whose invoice (not
+   * cancelled) already has a line for that month is skipped, and a funded invoice dates the
+   * line with the last day of the stay in the month. Nothing is sent. Returns the invoices it
+   * added a line to.
+   */
+  runMonthlyInvoices(): Invoice[] {
+    const { settings } = this.state;
+    if (settings.invoiceFrequency !== "monthly") return [];
+    const month = billingMonthFor(this.env.today(), settings.draftDay);
+    if (!month) return [];
+    const billingMonth = `${month.year}-${pad(month.month)}`;
+    const touched: string[] = [];
+    // Same order as the writer's `ORDER BY full_name COLLATE NOCASE, id`: SQLite's NOCASE
+    // folds only ASCII letters, then compares by code unit.
+    const nocase = (text: string) => text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+    const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+    const people = this.state.patients.toSorted(
+      (a, b) => byCodeUnit(nocase(a.fullName), nocase(b.fullName)) || byCodeUnit(a.id, b.id),
+    );
+    for (const patient of people) {
+      const rateCents = patient.profileDetails.monthlyRateCents;
+      if (rateCents === undefined || rateCents === 0) continue;
+      const stay = {
+        admittedOn: patient.profileDetails.admittedOn,
+        dischargedOn: patient.profileDetails.dischargedOn,
+      };
+      if (daysInResidence(stay, month) === 0) continue;
+      const line = monthlyLine({
+        rateCents,
+        label: patient.profileDetails.monthlyRateLabel,
+        details: stay,
+        month,
+      });
+      if (!line) continue;
+      const billed = this.state.invoices
+        .filter((invoice) => invoice.patientId === patient.id && invoice.status !== "cancelled")
+        .some((invoice) =>
+          this.state.lineItems.some(
+            (item) => item.invoiceId === invoice.id && item.billingMonth === billingMonth,
+          ),
+        );
+      if (billed) continue;
+      const draft = this.state.invoices
+        .filter((invoice) => invoice.patientId === patient.id && invoice.status === "draft")
+        .reduce<Invoice | null>(
+          (newest, invoice) => (newest && newest.number > invoice.number ? newest : invoice),
+          null,
+        );
+      let invoice = draft;
+      if (!invoice) {
+        const now = this.env.now();
+        invoice = {
+          id: this.env.newId(),
+          ownerId: patient.ownerId,
+          patientId: patient.id,
+          number: nextInvoiceNumber(this.state.invoices, this.state.settings.invoiceNumberStart),
+          displayNumber: null,
+          status: "draft",
+          taxEnabled: false,
+          taxRateBasisPoints: settings.defaultTaxRateBasisPoints,
+          sentAt: null,
+          paidAt: null,
+          cancelledAt: null,
+          cancelledVisitDates: null,
+          billTo: defaultBillTo({
+            patient,
+            fundings: this.state.patientFundings,
+            types: this.state.fundingTypes,
+            today: this.env.today(),
+          }),
+          patientDetails: invoicePatientDetails(patient),
+          createdAt: now,
+          updatedAt: now,
+        };
+        this.commit({ ...this.state, invoices: [...this.state.invoices, invoice] });
+      }
+      const funded = this.billToOf(invoice).kind === "funding";
+      const lastDay =
+        stay.dischargedOn !== undefined && stay.dischargedOn < month.end
+          ? stay.dischargedOn
+          : month.end;
+      const added: LineItem = {
+        id: this.env.newId(),
+        ownerId: invoice.ownerId,
+        invoiceId: invoice.id,
+        priceItemId: null,
+        name: line.name,
+        unitPriceCents: line.unitPriceCents,
+        quantity: line.quantity,
+        position: this.invoiceLines(invoice.id).length,
+        serviceDate: funded ? lastDay : null,
+        visitId: null,
+        billingMonth,
+      };
+      this.commit({
+        ...this.state,
+        lineItems: [...this.state.lineItems, added],
+        invoices: replaceById(this.state.invoices, this.touch(invoice)),
+      });
+      touched.push(invoice.id);
+    }
+    return touched.map((id) => this.invoice(id));
   }
 
   /**

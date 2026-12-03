@@ -165,7 +165,7 @@ export function BillToCard({
       <h2 id="bill-to-heading" className="text-[15px] font-semibold text-muted">
         Bill to
       </h2>
-      <div className="flex flex-col gap-2.5 rounded-2xl bg-surface p-4 shadow-surface">
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-border bg-surface p-4">
         {billTo.kind === "funding" ? (
           <>
             <div className="flex items-center justify-between gap-2">

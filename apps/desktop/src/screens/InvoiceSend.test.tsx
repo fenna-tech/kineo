@@ -118,6 +118,8 @@ describe("Sending a draft", () => {
         "Download the PDF and send it to Casey Fictional. Once it's marked as sent, it can't be changed.",
       ),
     ).toBeTruthy();
+    expect(dialog.getByText("INV-0003.pdf")).toBeTruthy();
+    expect(dialog.getByText(/^\d+ visits? · \$[\d,.]+ · Casey Fictional$/)).toBeTruthy();
     expect(store.getState().invoices.find((i) => i.id === draftInvoice)?.status).toBe("draft");
 
     await user.click(dialog.getByRole("button", { name: "Mark as sent" }));

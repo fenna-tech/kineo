@@ -94,6 +94,12 @@ export interface PracticeStore {
   createInvoice(patientId: string, visitIds: readonly string[]): Promise<Invoice>;
   /** Deletes a draft invoice (anything else is refused); its visits go back to Ready to invoice. */
   deleteDraftInvoice(invoiceId: string): Promise<void>;
+  /**
+   * Care homes: adds last month's prorated charge to a draft for each person with a monthly
+   * rate (when the practice invoices monthly and today has reached its draft day). Running it
+   * again adds nothing. Resolves to the invoices it added a line to; nothing is sent.
+   */
+  runMonthlyInvoices(): Promise<Invoice[]>;
   setVisitOnInvoice(invoiceId: string, visitId: string, included: boolean): Promise<void>;
   addLine(invoiceId: string, priceItemId: string, quantity?: number): Promise<LineItem>;
   setLineQuantity(lineId: string, quantity: number): Promise<void>;
