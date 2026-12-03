@@ -9,11 +9,18 @@ import { InvoiceStyle } from "./screens/InvoiceStyle";
 import { Invoices } from "./screens/Invoices";
 import { NewPatient } from "./screens/NewPatient";
 import { Patient } from "./screens/Patient";
+import { Patients } from "./screens/Patients";
 import { PriceList } from "./screens/PriceList";
 import { ReadyToInvoice } from "./screens/ReadyToInvoice";
 import { Profile } from "./screens/Profile";
 import { Settings } from "./screens/Settings";
-import { FormSkeleton, HomeSkeleton, InvoicesSkeleton, PatientSkeleton } from "./screens/Skeletons";
+import {
+  FormSkeleton,
+  HomeSkeleton,
+  InvoicesSkeleton,
+  PatientSkeleton,
+  PatientsSkeleton,
+} from "./screens/Skeletons";
 
 /** A screen that reads the practice: it waits behind a skeleton in its own shape. */
 function gated(screen: ReactNode, skeleton: (showBlocks: boolean) => ReactNode): ReactNode {
@@ -23,6 +30,10 @@ function gated(screen: ReactNode, skeleton: (showBlocks: boolean) => ReactNode):
 /** Every desktop screen. Each one is reached from Home and left with the back arrow. */
 export const routes: RouteObject[] = [
   { path: "/", element: gated(<Home />, (showBlocks) => <HomeSkeleton showBlocks={showBlocks} />) },
+  {
+    path: "/patients",
+    element: gated(<Patients />, (showBlocks) => <PatientsSkeleton showBlocks={showBlocks} />),
+  },
   {
     path: "/patients/new",
     element: gated(<NewPatient />, (showBlocks) => (

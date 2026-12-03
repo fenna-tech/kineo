@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDemoState, DemoStore } from "../data/store";
 import { renderApp } from "../test/render";
@@ -19,6 +19,7 @@ afterEach(() => {
 /** Opens the dialog from a patient's Billing card. */
 async function openAdd(patientId = jordan, store = new DemoStore()) {
   const ctx = renderApp(`/patients/${patientId}`, store);
+  fireEvent.click(screen.getByRole("tab", { name: "Funding" }));
   const opener = screen.getByRole("button", { name: "Add funding" });
   await ctx.user.click(opener);
   const dialog = await screen.findByRole("dialog");
@@ -105,6 +106,7 @@ describe("Funding dialog", () => {
 
   it("pre-fills an edit as typed, and fixes the type", async () => {
     const { user } = renderApp(`/patients/${casey}`);
+    fireEvent.click(screen.getByRole("tab", { name: "Funding" }));
     await user.click(screen.getByRole("button", { name: "Edit Autism Funding" }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(screen.getByRole("dialog", { name: "Edit funding for Casey Fictional" })).toBeTruthy();
@@ -122,6 +124,7 @@ describe("Funding dialog", () => {
 
   it("saves changes to the same funding and says so", async () => {
     const { user, store } = renderApp(`/patients/${casey}`);
+    fireEvent.click(screen.getByRole("tab", { name: "Funding" }));
     await user.click(screen.getByRole("button", { name: "Edit Autism Funding" }));
     const dialog = within(await screen.findByRole("dialog"));
     await user.clear(dialog.getByRole("textbox", { name: "Billing number" }));

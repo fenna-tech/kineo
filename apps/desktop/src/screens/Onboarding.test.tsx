@@ -151,7 +151,9 @@ describe("Onboarding steps", () => {
       invoiceFrequency: "monthly",
       draftDay: 5,
     });
-    expect(await screen.findByText("Who are you seeing?")).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)/ }),
+    ).toBeTruthy();
     expect(screen.queryByText(/Step \d of 3/)).toBeNull();
     expect(within(document.body).getByText("You're all set")).toBeTruthy();
   });

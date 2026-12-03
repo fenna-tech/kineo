@@ -1,6 +1,22 @@
-import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { DemoPracticeStore } from "../data/demoPracticeStore";
+import { DemoStore, createDemoState } from "../data/store";
 import { renderApp } from "../test/render";
+
+/** A care home: its own field groups, and a store whose addPatient we can watch. */
+function careHome() {
+  const state = createDemoState();
+  const demo = new DemoStore({
+    ...state,
+    settings: { ...state.settings, practiceType: "care_home", personTerm: null },
+  });
+  const practice = new DemoPracticeStore(demo);
+  const addPatient = vi
+    .spyOn(practice, "addPatient")
+    .mockResolvedValue(demo.getState().patients[0]!);
+  return { ...renderApp("/patients/new", demo, null, practice), addPatient };
+}
 
 /** Fills in the email and phone every new patient needs (made-up values). */
 async function fillContact(user: ReturnType<typeof renderApp>["user"], prefix = "") {
@@ -174,5 +190,95 @@ describe("New patient", () => {
     renderApp("/patients/new");
     expect(screen.getByRole("button", { name: "Back to Patients" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Add patient" })).toHaveLength(1);
+  });
+
+  describe("in a care home", () => {
+    it("is titled for residents and shows room, wing, stay dates and contacts", () => {
+      careHome();
+      expect(screen.getByRole("heading", { level: 1, name: "New resident" })).toBeTruthy();
+      for (const name of ["Room", "Wing", "Funding source"]) {
+        expect(screen.getByRole("textbox", { name: new RegExp(`^${name}`) })).toBeTruthy();
+      }
+      expect(screen.getByLabelText("Admission date")).toBeTruthy();
+      expect(screen.getByLabelText("Discharge date")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Add contact" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Add resident" })).toBeTruthy();
+      // Email, phone and reason belong to other practices.
+      expect(screen.queryByRole("textbox", { name: /^Email/ })).toBeNull();
+      expect(screen.queryByRole("textbox", { name: /^Reason for visit/ })).toBeNull();
+    });
+
+    it("saves the room, stay and a contact row into profile details", async () => {
+      const { user, addPatient } = careHome();
+      await user.type(screen.getByRole("textbox", { name: /Full name/ }), "Dorothy Clarke");
+      await user.type(screen.getByRole("textbox", { name: "Room" }), "18");
+      await user.type(screen.getByRole("textbox", { name: "Wing" }), "West");
+      fireEvent.change(screen.getByLabelText("Admission date"), {
+        target: { value: "2026-12-01" },
+      });
+      await user.selectOptions(screen.getByLabelText("Stay"), "respite");
+      await user.click(screen.getByRole("button", { name: "Add contact" }));
+      const contact = screen.getByRole("group", { name: "Contact 1" });
+      await user.type(within(contact).getByRole("textbox", { name: "Name" }), "Claire Clarke");
+      await user.type(within(contact).getByRole("textbox", { name: "Phone" }), "604-555-0100");
+      await user.click(within(contact).getByRole("checkbox", { name: "Has power of attorney" }));
+      await user.click(screen.getByRole("button", { name: "Add resident" }));
+
+      await waitFor(() => expect(addPatient).toHaveBeenCalledTimes(1));
+      const input = addPatient.mock.calls[0]![0];
+      expect(input.fullName).toBe("Dorothy Clarke");
+      expect(input.profileDetails).toMatchObject({
+        room: "18",
+        wing: "West",
+        admittedOn: "2026-12-01",
+        stay: "respite",
+        contacts: [{ name: "Claire Clarke", phone: "604-555-0100", poa: true }],
+      });
+    });
+
+    it("removes a contact row", async () => {
+      const { user } = careHome();
+      await user.click(screen.getByRole("button", { name: "Add contact" }));
+      await user.click(screen.getByRole("button", { name: "Remove contact 1" }));
+      expect(screen.queryByRole("group", { name: "Contact 1" })).toBeNull();
+    });
+
+    it("says what to fix: a nameless contact, a discharge before the admission", async () => {
+      const { user, addPatient } = careHome();
+      await user.type(screen.getByRole("textbox", { name: /Full name/ }), "Dorothy Clarke");
+      fireEvent.change(screen.getByLabelText("Admission date"), {
+        target: { value: "2026-12-05" },
+      });
+      fireEvent.change(screen.getByLabelText("Discharge date"), {
+        target: { value: "2026-12-01" },
+      });
+      await user.click(screen.getByRole("button", { name: "Add contact" }));
+      await user.click(screen.getByRole("button", { name: "Add resident" }));
+
+      expect(screen.getByText("Enter a name for the contact.")).toBeTruthy();
+      expect(screen.getByText("Discharge date can't be before the admission date.")).toBeTruthy();
+      expect(addPatient).not.toHaveBeenCalled();
+    });
+
+    it("shows a failure inline and stays", async () => {
+      const { user, addPatient } = careHome();
+      addPatient.mockRejectedValue(
+        new (await import("../data/store")).StoreError("That couldn't be saved. Try again."),
+      );
+      await user.type(screen.getByRole("textbox", { name: /Full name/ }), "Dorothy Clarke");
+      await user.click(screen.getByRole("button", { name: "Add resident" }));
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "That couldn't be saved. Try again.",
+      );
+    });
+  });
+
+  it("does not show the care home fields for a physio", () => {
+    renderApp("/patients/new");
+    for (const name of [/^Room/, /^Wing/, /^Funding source/]) {
+      expect(screen.queryByRole("textbox", { name })).toBeNull();
+    }
+    expect(screen.queryByLabelText("Admission date")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add contact" })).toBeNull();
   });
 });

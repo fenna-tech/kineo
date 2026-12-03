@@ -1,5 +1,5 @@
 import { formatDayMonth, formatEdited } from "@kineo/shared";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDemoState, DemoStore } from "../data/store";
 import { renderApp } from "../test/render";
@@ -65,7 +65,8 @@ describe("Patient: the note box", () => {
     renderApp(`/patients/${jordan}`, store);
     expect(screen.getByText("No visits yet. Today's note will be the first.")).toBeTruthy();
     expect(screen.queryByText(/^Last visit/)).toBeNull();
-    expect(screen.getByText("Shoulder rehab")).toBeTruthy();
+    // The reason shows under the name and in the details card.
+    expect(screen.getAllByText("Shoulder rehab")).toHaveLength(2);
   });
 
   it("saves the note as today's visit, confirms it, and then shows when it was edited", async () => {
@@ -251,7 +252,7 @@ describe("Patient: visits", () => {
   it("locks the note on a paid visit", () => {
     renderApp(`/patients/${morgan}`);
     const paid = visitItem("1 Oct");
-    expect(paid.getByText(/locked/)).toBeTruthy();
+    expect(paid.getByText("Locked")).toBeTruthy();
     expect(paid.queryByRole("button", { name: "Add to note" })).toBeNull();
     expect(paid.queryByRole("button", { name: "Replace note" })).toBeNull();
   });
@@ -345,7 +346,7 @@ describe("Patient: visits", () => {
     ).toBe("false");
     expect(paidRow.queryByText(/cleared for full return/)).toBeNull();
     expect(paidRow.getByText(/Discharge summary: Lumbar spine/)).toBeTruthy();
-    expect(paidRow.getByText(/locked/)).toBeTruthy();
+    expect(paidRow.getByText("Locked")).toBeTruthy();
 
     // Clicking "Show full note" on a visit reveals full note text (preserving whitespace-pre-wrap),
     // changes button to "Show less" with aria-expanded="true", while keeping other visits collapsed
@@ -412,6 +413,11 @@ describe("Patient: Create invoice", () => {
   });
 });
 
+/** Funding lives on its own tab, so open it before looking for fundings. */
+function showFunding() {
+  fireEvent.click(screen.getByRole("tab", { name: "Funding" }));
+}
+
 const billing = () => within(screen.getByRole("region", { name: "Billing" }));
 
 describe("Patient: Billing", () => {
@@ -419,8 +425,9 @@ describe("Patient: Billing", () => {
   const icbcClaim = "5eed0000-0000-4000-8000-000000000704";
   const caseyFunding = "5eed0000-0000-4000-8000-000000000801";
 
-  it("shows the funding with its number, period and who invoices go to, above the visits", () => {
+  it("shows the funding with its number, period and who invoices go to", () => {
     renderApp(`/patients/${casey}`);
+    showFunding();
     const card = billing();
     expect(card.getByRole("heading", { name: "Billing" })).toBeTruthy();
     const funding = within(card.getByRole("group", { name: "Autism Funding" }));
@@ -433,8 +440,6 @@ describe("Patient: Billing", () => {
       ),
     ).toBeTruthy();
     expect(card.queryByText("Self-pay")).toBeNull();
-    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings.indexOf("Billing")).toBeLessThan(headings.indexOf("Visits"));
   });
 
   it("starts the line with a capital when there's no period", () => {
@@ -448,6 +453,7 @@ describe("Patient: Billing", () => {
       })),
     });
     renderApp(`/patients/${casey}`, store);
+    showFunding();
     expect(
       billing().getByText(
         "Invoices go to Autism Funding Branch, Ministry of Children and Family Development",
@@ -457,6 +463,7 @@ describe("Patient: Billing", () => {
 
   it("says a patient with no funding is self-pay, and who invoices go to", () => {
     renderApp(`/patients/${morgan}`);
+    showFunding();
     expect(billing().getByText("Self-pay")).toBeTruthy();
     expect(billing().getByText("Invoices go to Morgan Testcase.")).toBeTruthy();
     expect(billing().queryByRole("button", { name: /^Edit/ })).toBeNull();
@@ -465,6 +472,7 @@ describe("Patient: Billing", () => {
 
   it("explains what happens with one funding", () => {
     renderApp(`/patients/${casey}`);
+    showFunding();
     expect(
       billing().getByText("No other funding. Self-pay applies if this one ends."),
     ).toBeTruthy();
@@ -473,6 +481,7 @@ describe("Patient: Billing", () => {
 
   it("says nothing in the footer for a self-pay patient", () => {
     renderApp(`/patients/${morgan}`);
+    showFunding();
     expect(billing().queryByText(/^No other funding/)).toBeNull();
     expect(billing().queryByText(/^You pick who/)).toBeNull();
   });
@@ -494,12 +503,14 @@ describe("Patient: Billing", () => {
       ],
     });
     renderApp(`/patients/${casey}`, store);
+    showFunding();
     expect(billing().getByText("You pick who to bill on each invoice.")).toBeTruthy();
     expect(billing().getAllByRole("button", { name: /^Edit / })).toHaveLength(2);
   });
 
   it("ends a funding with a toast that offers Undo, and Undo brings it back", async () => {
     const { user, store } = renderApp(`/patients/${casey}`);
+    showFunding();
     await user.click(billing().getByRole("button", { name: "End Autism Funding" }));
     expect(await screen.findByText("Funding ended")).toBeTruthy();
     expect(store.getState().patientFundings[0]).toMatchObject({
@@ -517,6 +528,7 @@ describe("Patient: Billing", () => {
 
   it("opens the dialog to add a funding, or to edit one", async () => {
     const { user } = renderApp(`/patients/${casey}`);
+    showFunding();
     await user.click(billing().getByRole("button", { name: "Add funding" }));
     expect(
       await screen.findByRole("dialog", { name: "Add funding for Casey Fictional" }),
