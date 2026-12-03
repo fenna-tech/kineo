@@ -182,6 +182,8 @@ export class LiveStore implements PracticeStore {
   restorePriceItem: PracticeStore["restorePriceItem"] = (item) =>
     this.writer.restorePriceItem(item);
   saveSettings: PracticeStore["saveSettings"] = (input) => this.writer.saveSettings(input);
+  completeOnboarding: PracticeStore["completeOnboarding"] = (input) =>
+    this.writer.completeOnboarding(input);
 
   /**
    * Saves the style; a header or footer logo it no longer uses is deleted from Storage

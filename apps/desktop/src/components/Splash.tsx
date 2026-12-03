@@ -18,9 +18,9 @@ export function Splash({
   return (
     <main
       aria-busy="true"
-      className="flex min-h-screen flex-col items-center justify-center gap-5 bg-background px-8 text-center text-foreground"
+      className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-8 text-center text-foreground"
     >
-      <Wordmark size={32} />
+      <Wordmark size={20} />
       <Spinner aria-label={label} />
       {children ? (
         <div role="status" className="flex max-w-sm flex-col gap-1.5">

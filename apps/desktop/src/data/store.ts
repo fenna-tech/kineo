@@ -1,4 +1,5 @@
 import {
+  BUILT_IN_TEMPLATES,
   FundingRuleError,
   InvoiceRuleError,
   NoteRuleError,
@@ -69,7 +70,7 @@ import {
   type VisitItemDraft,
 } from "@kineo/shared";
 import { createDemoPractice } from "@kineo/data/demo";
-import type { RemovedVisit } from "@kineo/data";
+import type { ProfileSettingsInput, RemovedVisit } from "@kineo/data";
 import type { SettingsInput } from "./practiceStore";
 
 /**
@@ -1127,6 +1128,38 @@ export class DemoStore {
           );
     if (problem) throw new StoreError(problem);
     this.commit({ ...this.state, settings: parsed.data });
+    return parsed.data;
+  }
+
+  /**
+   * Saves the profile choices (practice type, payers, how often it invoices, the draft
+   * day), marks the practice as set up and, when it has no note templates yet, adds
+   * its profile's built-in ones.
+   */
+  completeOnboarding(input: ProfileSettingsInput): PracticeSettings {
+    const now = this.env.now();
+    const parsed = practiceSettingsSchema.safeParse({
+      ...this.state.settings,
+      ...input,
+      onboardedAt: this.state.settings.onboardedAt ?? now,
+      updatedAt: now,
+    });
+    if (!parsed.success) {
+      throw new StoreError("Choose at least one payer and a draft day from 1 to 28.");
+    }
+    const noteTemplates =
+      this.state.noteTemplates.length > 0
+        ? this.state.noteTemplates
+        : BUILT_IN_TEMPLATES[parsed.data.practiceType].map((template): NoteTemplate => ({
+            ...template,
+            sections: [...template.sections],
+            id: this.env.newId(),
+            ownerId: parsed.data.ownerId,
+            archivedAt: null,
+            createdAt: now,
+            updatedAt: now,
+          }));
+    this.commit({ ...this.state, settings: parsed.data, noteTemplates });
     return parsed.data;
   }
 

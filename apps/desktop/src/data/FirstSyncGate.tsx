@@ -34,8 +34,8 @@ export function FirstSyncGate({
   const copy = firstSyncCopy(phase, "computer");
   return (
     <Splash label="Getting your data">
-      <p className="text-lg font-semibold">{copy.heading}</p>
-      <p className="text-muted">{copy.body}</p>
+      <p className="text-base font-semibold">{copy.heading}</p>
+      <p className="text-sm text-muted">{copy.body}</p>
     </Splash>
   );
 }

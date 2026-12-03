@@ -1,4 +1,9 @@
-import type { PatientWriteInput, PracticeData, RemovedVisit } from "@kineo/data";
+import type {
+  PatientWriteInput,
+  PracticeData,
+  ProfileSettingsInput,
+  RemovedVisit,
+} from "@kineo/data";
 import type {
   AccentColor,
   FundingType,
@@ -126,6 +131,11 @@ export interface PracticeStore {
   restorePriceItem(item: PriceItem): Promise<PriceItem>;
   saveSettings(input: SettingsInput): Promise<PracticeSettings>;
   saveInvoiceStyle(input: InvoiceStyleInput): Promise<InvoiceStyle>;
+  /**
+   * Saves the practice's profile choices, marks it as set up (so onboarding no longer
+   * shows) and adds the built-in note templates when it has none.
+   */
+  completeOnboarding(input: ProfileSettingsInput): Promise<PracticeSettings>;
 
   /**
    * Whether a new invoice hasn't reached the server yet. Until it has, the server
