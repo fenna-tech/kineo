@@ -1,6 +1,7 @@
 import { ChevronRight, Person } from "@gravity-ui/icons";
 import { Button, SearchField } from "@heroui/react";
 import {
+  initials,
   countLabel,
   formatCad,
   formatDayMonth,
@@ -38,13 +39,6 @@ function greeting(hour: number): string {
 /** The first word of a full name, skipping a title such as "Dr."; "" when there is none. */
 function firstName(fullName: string): string {
   return fullName.split(/\s+/).find((word) => word !== "" && !word.endsWith(".")) ?? "";
-}
-
-function initials(name: string): string {
-  const words = name.split(/\s+/).filter((word) => word !== "");
-  const first = words[0]?.[0] ?? "";
-  const last = words.length > 1 ? (words.at(-1)?.[0] ?? "") : "";
-  return `${first}${last}`.toUpperCase();
 }
 
 /** "9:12": the time of day an instant falls on, in the device's time zone. */
