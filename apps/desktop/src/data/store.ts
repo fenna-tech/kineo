@@ -56,6 +56,7 @@ import {
   type HeaderLayout,
   type InvoiceFont,
   type LineItem,
+  type NoteTemplate,
   type Patient,
   type PatientDetailsInput,
   type PatientFunding,
@@ -90,6 +91,7 @@ export interface DemoState {
   invoiceStyle: InvoiceStyle;
   fundingTypes: FundingType[];
   patientFundings: PatientFunding[];
+  noteTemplates: NoteTemplate[];
 }
 
 /** Things the store needs from outside, so tests can fix them. */

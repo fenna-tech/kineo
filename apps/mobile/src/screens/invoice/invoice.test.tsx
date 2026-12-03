@@ -228,6 +228,8 @@ describe("Invoice editor", () => {
       1,
       2,
       // A self-pay invoice's lines have no service date.
+      // Only the monthly run marks a billing month.
+      null,
       null,
     ]);
   });

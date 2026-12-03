@@ -222,6 +222,7 @@ describe("row mappers", () => {
       quantity: 2,
       position: 0,
       service_date: null,
+      billing_month: null,
     });
     expect(line).toEqual({
       id: L,
@@ -249,6 +250,7 @@ describe("row mappers", () => {
       quantity: 1,
       position: 0,
       service_date: null,
+      billing_month: null,
     };
     expect(toLineItem(row).visitId).toBe(V);
     // A line added on the invoice itself, or a row from before the column, has no visit.
@@ -295,6 +297,7 @@ describe("row mappers", () => {
       quantity: 1,
       position: 0,
       service_date: "2026-11-04",
+      billing_month: null,
     };
     expect(toLineItem(row).serviceDate).toBe("2026-11-04");
     expect(() => toLineItem({ ...row, service_date: "4 Nov" })).toThrow(RowError);

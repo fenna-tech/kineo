@@ -4,6 +4,7 @@ import {
   invoiceSchema,
   invoiceStyleSchema,
   lineItemSchema,
+  noteTemplateSchema,
   patientFundingSchema,
   patientSchema,
   practiceSettingsSchema,
@@ -15,6 +16,7 @@ import {
   type Invoice,
   type InvoiceStyle,
   type LineItem,
+  type NoteTemplate,
   type Patient,
   type PatientFunding,
   type PracticeSettings,
@@ -28,6 +30,7 @@ import type {
   InvoiceLineRow,
   InvoiceRow,
   InvoiceStyleRow,
+  NoteTemplateRow,
   PatientFundingRow,
   PatientRow,
   PracticeSettingsRow,
@@ -111,6 +114,7 @@ export function toPatient(row: PatientRow): Patient {
         : item,
     ),
     detailsRequired: flag(row.details_required),
+    profileDetails: profileDetailsFromJson(row.profile_details),
     createdAt: toIsoTimestamp(row.created_at),
     updatedAt: toIsoTimestamp(row.updated_at),
   });
@@ -125,6 +129,26 @@ export function toVisit(row: VisitRow): Visit {
     note: row.note ?? "",
     noteEditedAt: toIsoTimestamp(row.note_edited_at),
     invoiceId: row.invoice_id ?? null,
+    templateId: row.template_id ?? null,
+    sections: parseJson("visits", row.sections, null),
+    createdAt: toIsoTimestamp(row.created_at),
+    updatedAt: toIsoTimestamp(row.updated_at),
+  });
+}
+
+/** A note template; its sections arrive as JSON text. */
+export function toNoteTemplate(row: NoteTemplateRow): NoteTemplate {
+  const sections = parseJson("note_templates", row.sections, []);
+  if (!Array.isArray(sections)) throw new RowError("note_templates");
+  return parse("note_templates", noteTemplateSchema, {
+    id: row.id,
+    ownerId: row.owner_id,
+    name: row.name,
+    description: row.description ?? "",
+    sections,
+    isDefault: flag(row.is_default),
+    position: row.position ?? 0,
+    archivedAt: toIsoTimestamp(row.archived_at),
     createdAt: toIsoTimestamp(row.created_at),
     updatedAt: toIsoTimestamp(row.updated_at),
   });
@@ -189,6 +213,57 @@ function parseJson(table: string, text: string | null | undefined, fallback: unk
   } catch {
     throw new RowError(table);
   }
+}
+
+const PROFILE_DETAIL_KEYS: readonly (readonly [camel: string, snake: string])[] = [
+  ["admittedOn", "admitted_on"],
+  ["dischargedOn", "discharged_on"],
+  ["careLevel", "care_level"],
+  ["dateOfBirth", "date_of_birth"],
+  ["fundingSource", "funding_source"],
+  ["monthlyRateCents", "monthly_rate_cents"],
+  ["monthlyRateLabel", "monthly_rate_label"],
+];
+
+/** Renames keys one way: `from` picks the source name of each pair. */
+function renameKeys(
+  value: Record<string, unknown>,
+  pairs: readonly (readonly [string, string])[],
+  toCamel: boolean,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...value };
+  for (const [camel, snake] of pairs) {
+    const [from, to] = toCamel ? [snake, camel] : [camel, snake];
+    if (from in out) {
+      out[to] = out[from];
+      delete out[from];
+    }
+  }
+  return out;
+}
+
+/** Patient profile details from their JSON text (snake_case keys inside); null or empty is {}. */
+export function profileDetailsFromJson(text: string | null | undefined): unknown {
+  const value = parseJson("patients", text, {});
+  if (!isRecord(value)) throw new RowError("patients");
+  const renamed = renameKeys(value, PROFILE_DETAIL_KEYS, true);
+  if (Array.isArray(renamed.contacts)) {
+    renamed.contacts = renamed.contacts.map((contact: unknown) =>
+      isRecord(contact) ? renameKeys(contact, [["billTo", "bill_to"]], true) : contact,
+    );
+  }
+  return renamed;
+}
+
+/** Profile details as the JSON text the server stores (snake_case keys inside). */
+export function profileDetailsToJson(details: Record<string, unknown>): string {
+  const renamed = renameKeys(details, PROFILE_DETAIL_KEYS, false);
+  if (Array.isArray(renamed.contacts)) {
+    renamed.contacts = renamed.contacts.map((contact: unknown) =>
+      isRecord(contact) ? renameKeys(contact, [["billTo", "bill_to"]], false) : contact,
+    );
+  }
+  return JSON.stringify(renamed);
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -317,6 +392,13 @@ export function toSettings(
       digits: row?.invoice_number_digits ?? defaults.digits,
     },
     invoiceNumberStart: row?.invoice_number_start ?? 1,
+    practiceType: row?.practice_type ?? "physio",
+    personTerm: row?.person_term ?? null,
+    patientFieldGroups: parseJson("practice_settings", row?.patient_field_groups, null),
+    billingPayers: parseJson("practice_settings", row?.billing_payers, ["patient"]),
+    invoiceFrequency: row?.invoice_frequency ?? "per_visit",
+    draftDay: row?.draft_day ?? 1,
+    onboardedAt: toIsoTimestamp(row?.onboarded_at),
     updatedAt: toIsoTimestamp(row?.updated_at) ?? now,
   });
 }

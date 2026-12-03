@@ -52,10 +52,10 @@ function watch(db: WatchableDatabase) {
 }
 
 describe("watchPracticeData", () => {
-  it("watches all eleven tables, only the practitioner's rows", () => {
+  it("watches all twelve tables, only the practitioner's rows", () => {
     const { db, watches } = fakeDb();
     watch(db);
-    expect(watches.size).toBe(11);
+    expect(watches.size).toBe(12);
     for (const [table, query] of Object.entries(PRACTICE_QUERIES)) {
       expect(watches.get(table)?.params).toEqual([OWNER]);
       expect(query).toContain("WHERE owner_id = ?");

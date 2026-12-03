@@ -8,8 +8,8 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
 
-/// The eleven server tables. Nothing else is ever uploaded.
-pub const TABLES: [&str; 11] = [
+/// The twelve server tables. Nothing else is ever uploaded.
+pub const TABLES: [&str; 12] = [
     "profiles",
     "practice_settings",
     "invoice_styles",
@@ -21,6 +21,7 @@ pub const TABLES: [&str; 11] = [
     "funding_types",
     "patient_fundings",
     "visit_items",
+    "note_templates",
 ];
 
 /// The invoice's Bill to columns and copied patient details, sent to `create_invoice`
@@ -581,6 +582,25 @@ mod tests {
             "visit_items",
             ID,
             json!({ "visit_id": ID2, "name": "Test item", "quantity": 2 }),
+        );
+        assert_eq!(uploader(&server).upload("t", &[change]).await, Ok(None));
+    }
+
+    #[tokio::test]
+    async fn note_templates_upsert_like_any_other_table() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/rest/v1/note_templates"))
+            .and(body_json(json!({ "id": ID, "name": "Daily care note" })))
+            .respond_with(ResponseTemplate::new(201))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let change = entry(
+            UpdateType::Put,
+            "note_templates",
+            ID,
+            json!({ "name": "Daily care note" }),
         );
         assert_eq!(uploader(&server).upload("t", &[change]).await, Ok(None));
     }
