@@ -21,6 +21,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { openInvoiceGroup, openNewInvoice, openReadyToInvoice } from "@/components/open-invoice";
 import { Chevron, InitialsAvatar, PatientRow } from "@/components/patient-row";
 import { Screen } from "@/components/screen";
+import { EmptyState } from "@/components/states";
 import { HomeSkeleton } from "@/components/skeletons";
 import { Text } from "@/components/text";
 import { PracticeGate, usePracticeData } from "@/data/practice-data";
@@ -198,31 +199,35 @@ function HomeScreen({ today = new Date() }: { today?: Date }) {
             ))}
           </View>
         ) : (
-          <View className="items-start gap-2">
-            <Text className="text-sm text-muted">
-              No {words.plural} match “{query.trim()}”.
-            </Text>
-            {/* A long name wraps inside the button, which grows with it. */}
+          <EmptyState
+            icon="search"
+            title={`No ${words.plural} match “${query.trim()}”`}
+            body={`Check the spelling, or add them as a new ${words.singular}.`}
+          >
+            {/* Starts the new person with the name already typed. */}
             <Button
-              variant="secondary"
               className="h-auto min-h-11 max-w-full py-2"
+              variant="secondary"
+              accessibilityLabel={`New ${words.singular} named “${query.trim()}”`}
               onPress={() => addPatient(query.trim())}
             >
-              <Button.Label className="shrink">
-                Add “{query.trim()}” as a new {words.singular}
-              </Button.Label>
+              <Button.Label className="shrink">{`New ${words.singular}`}</Button.Label>
             </Button>
-          </View>
+            <Button variant="ghost" className="min-h-11" onPress={() => setQuery("")}>
+              Clear search
+            </Button>
+          </EmptyState>
         )
       ) : (
         <>
           {caughtUp ? (
-            <View className="items-center gap-1 rounded-lg border border-border bg-surface px-6 py-8">
-              <Text className="font-medium text-foreground">You're all caught up</Text>
-              <Text className="text-center text-sm text-muted">
-                Nothing to invoice or chase right now.
-              </Text>
-            </View>
+            <EmptyState
+              card
+              done
+              icon="check"
+              title="You're all caught up"
+              body="Nothing to invoice and nothing waiting on payment. Notes you write today will show up here."
+            />
           ) : (
             <View accessibilityLabel="To do" className="flex-row gap-3">
               <TodoCard

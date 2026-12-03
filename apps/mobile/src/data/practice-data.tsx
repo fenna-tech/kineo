@@ -1,6 +1,7 @@
 import type { PracticeData, PracticeWriter } from "@kineo/data";
 import { FEEDBACK_EMAIL } from "@kineo/shared";
-import { Button, useToast } from "heroui-native";
+import { Button } from "heroui-native";
+import { useToast } from "@/components/toast";
 import {
   createContext,
   useContext,

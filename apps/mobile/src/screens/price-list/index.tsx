@@ -14,10 +14,12 @@ import {
   type PriceItemDraft,
   type PriceItemErrors,
 } from "@kineo/shared";
-import { Button, Card, FieldError, Input, Label, TextField, useToast } from "heroui-native";
+import { Button, FieldError, Input, Label, TextField } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useState } from "react";
 import { View } from "react-native";
 import { InvoiceNumberFields } from "@/components/invoice-number-fields";
+import { ListCard, rowBorder } from "@/components/list-card";
 import { PendingButton } from "@/components/pending-button";
 import { PriceItemSheet } from "@/components/price-item-sheet";
 import { Screen } from "@/components/screen";
@@ -57,8 +59,9 @@ function PriceListScreen() {
 
   return (
     <Screen
-      back
+      backText="Settings"
       title="Price list and tax"
+      subtitle="What you charge, your tax rate and how invoice numbers look."
       footer={
         <PendingButton
           className="min-h-12 w-full"
@@ -71,7 +74,7 @@ function PriceListScreen() {
     >
       <View className="gap-3">
         <View className="min-h-11 flex-row items-center justify-between gap-3">
-          <Text accessibilityRole="header" className="font-semibold text-lg text-foreground">
+          <Text accessibilityRole="header" className="font-semibold text-base text-foreground">
             Price list
           </Text>
           <Button variant="ghost" className="min-h-11" onPress={() => setAdding(true)}>
@@ -83,13 +86,13 @@ function PriceListScreen() {
             No items yet. Add what you charge for so you can put it on invoices.
           </Text>
         ) : (
-          <Card accessibilityLabel="Price list" className="px-4 py-1">
+          <ListCard label="Price list">
             {priceItems.map((item, index) => (
-              <View key={item.id} className={index > 0 ? "border-t border-separator" : ""}>
+              <View key={item.id} className={`px-4 ${rowBorder(index === 0)}`}>
                 <PriceItemRow item={item} writer={writer} />
               </View>
             ))}
-          </Card>
+          </ListCard>
         )}
         <Text className="text-sm text-muted">
           Changing a price doesn't change invoices you've already made.
@@ -342,7 +345,7 @@ function SettingsForm({ form }: { form: SettingsFormState }) {
   } = form;
   return (
     <View className="gap-4 pt-4">
-      <Text accessibilityRole="header" className="font-semibold text-lg text-foreground">
+      <Text accessibilityRole="header" className="font-semibold text-base text-foreground">
         Tax and invoice numbers
       </Text>
       <View className="gap-1">
@@ -387,7 +390,9 @@ function SettingsForm({ form }: { form: SettingsFormState }) {
 export function PriceList() {
   return (
     <PracticeGate
-      skeleton={(showBlocks) => <FormSkeleton title="Price list and tax" showBlocks={showBlocks} />}
+      skeleton={(showBlocks) => (
+        <FormSkeleton title="Price list and tax" backText="Settings" showBlocks={showBlocks} />
+      )}
     >
       <PriceListScreen />
     </PracticeGate>

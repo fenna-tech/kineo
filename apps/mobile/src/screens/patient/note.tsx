@@ -17,7 +17,8 @@ import {
   type VisitSections,
 } from "@kineo/shared";
 import { router } from "expo-router";
-import { BottomSheet, Button, FieldError, Input, Label, TextField, useToast } from "heroui-native";
+import { BottomSheet, Button, FieldError, Input, Label, TextField } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import Svg, { Path } from "react-native-svg";

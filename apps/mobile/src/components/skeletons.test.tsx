@@ -3,7 +3,13 @@ import { render, screen } from "@testing-library/react-native";
 import { HeroUINativeProvider } from "heroui-native";
 import type { ReactNode } from "react";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
-import { FormSkeleton, HomeSkeleton, ListSkeleton, PatientSkeleton } from "./skeletons";
+import {
+  FormSkeleton,
+  HomeSkeleton,
+  ListSkeleton,
+  PatientSkeleton,
+  SettingsSkeleton,
+} from "./skeletons";
 
 // Screens ask Expo Router whether they're in front; there's no navigator in these tests.
 jest.mock("expo-router", () => ({
@@ -58,5 +64,17 @@ describe("screen skeletons", () => {
     await renderSkeleton(<FormSkeleton title="Your profile" showBlocks />);
     expect(screen.getByRole("header", { name: "Your profile" })).toBeTruthy();
     expect(screen.getByLabelText("Back")).toBeTruthy();
+  });
+
+  it("Settings keeps its heading and says it's busy", async () => {
+    await renderSkeleton(<SettingsSkeleton showBlocks />);
+    expect(screen.getByRole("header", { name: "Settings" })).toBeTruthy();
+    expect(screen.getByLabelText("Loading settings")).toBeTruthy();
+  });
+
+  it("a settings page keeps its way back to Settings", async () => {
+    await renderSkeleton(<FormSkeleton title="Your profile" backText="Settings" showBlocks />);
+    expect(screen.getByRole("header", { name: "Your profile" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Settings" })).toBeTruthy();
   });
 });

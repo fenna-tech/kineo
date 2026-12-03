@@ -8,7 +8,8 @@ import {
   type Patient,
   type PatientFunding,
 } from "@kineo/shared";
-import { Button, Card, Input, Label, TextField, useToast, type InputRef } from "heroui-native";
+import { Button, Card, Input, Label, TextField, type InputRef } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useRef, useState, type ComponentRef, type MutableRefObject } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";

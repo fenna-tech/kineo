@@ -5,7 +5,8 @@ import {
 } from "@kineo/invoice-template";
 import { invoiceNumberLabel, resolvedBillTo, sendProblems } from "@kineo/shared";
 import { router } from "expo-router";
-import { Button, useToast } from "heroui-native";
+import { Button } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useMemo, useState } from "react";
 import { Alert, View } from "react-native";
 import { WebView } from "react-native-webview";

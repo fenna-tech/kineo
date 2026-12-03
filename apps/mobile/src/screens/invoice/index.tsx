@@ -13,7 +13,8 @@ import {
   type LineItem,
 } from "@kineo/shared";
 import { router } from "expo-router";
-import { BottomSheet, Button, Card, Checkbox, Switch, useToast } from "heroui-native";
+import { BottomSheet, Button, Card, Checkbox, Switch } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { AccessibilityInfo, findNodeHandle, Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -22,6 +23,7 @@ import { openInvoicePreview } from "@/components/open-invoice";
 import { PendingButton } from "@/components/pending-button";
 import { PriceItemSheet } from "@/components/price-item-sheet";
 import { Screen } from "@/components/screen";
+import { Notice } from "@/components/states";
 import { Text } from "@/components/text";
 import { FormSkeleton } from "@/components/skeletons";
 import {
@@ -236,9 +238,14 @@ function InvoiceScreen({ invoiceId, today = new Date() }: { invoiceId: string; t
         {waiting ? (
           <>
             {status?.connected === false ? (
-              <Text accessibilityRole="alert" className="text-sm text-foreground">
-                {offline.status}
-              </Text>
+              <View className="py-2">
+                <Notice
+                  tone="waiting"
+                  icon="cloudOff"
+                  title="You're offline"
+                  body="Saved on this phone. Syncs when you're back online."
+                />
+              </View>
             ) : null}
             <Text className="text-sm text-foreground">
               <Text className="text-muted">{offline.numberLabel}: </Text>

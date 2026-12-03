@@ -1,6 +1,7 @@
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { patientDetailsErrors, type Patient, type PatientDetailsErrors } from "@kineo/shared";
-import { BottomSheet, Button, FieldError, Label, TextField, useToast } from "heroui-native";
+import { BottomSheet, Button, FieldError, Label, TextField } from "heroui-native";
+import { useToast } from "./toast";
 import { useState } from "react";
 import { Keyboard, View } from "react-native";
 import { Text } from "@/components/text";

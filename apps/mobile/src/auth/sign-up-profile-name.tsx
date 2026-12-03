@@ -1,5 +1,5 @@
 import { profileWithSignUpName } from "@kineo/shared";
-import { useToast } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useEffect } from "react";
 import { usePracticeDataIfReady, usePracticeWriter } from "@/data/practice-data";
 import { userMessage } from "@/utils/user-message";

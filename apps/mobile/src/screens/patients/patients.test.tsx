@@ -56,12 +56,19 @@ describe("Patients", () => {
   it("offers to add the name when nobody matches", async () => {
     await renderScreen(<Patients />, ROWS);
     await fireEvent.changeText(screen.getByLabelText("Search patients"), " Jordan Test ");
-    expect(screen.getByText("No patients match “Jordan Test”.")).toBeTruthy();
-    await fireEvent.press(screen.getByText("Add “Jordan Test” as a new patient"));
+    expect(screen.getByRole("header", { name: "No patients match “Jordan Test”" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "New patient named “Jordan Test”" }));
     expect(mockRouter.navigate).toHaveBeenCalledWith({
       pathname: "/patient/new",
       params: { name: "Jordan Test" },
     });
+  });
+
+  it("clears the search from the no-match state", async () => {
+    await renderScreen(<Patients />, ROWS);
+    await fireEvent.changeText(screen.getByLabelText("Search patients"), "Nobody Example");
+    await fireEvent.press(screen.getByText("Clear search"));
+    expect(screen.queryByRole("header", { name: /No patients match/ })).toBeNull();
   });
 
   it("opens New patient from the + beside the title", async () => {
