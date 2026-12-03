@@ -44,10 +44,12 @@ import {
   removeVisitFromInvoice,
   replaceNote,
   resolvedBillTo,
+  sectionsToNoteText,
   serviceDatesForNewLine,
   undoPaid,
   visitItemSchema,
   visitDateProblem,
+  visitSectionsSchema,
   type FundingType,
   type FundingTypeDraft,
   type Invoice,
@@ -70,9 +72,10 @@ import {
   type Visit,
   type VisitItem,
   type VisitItemDraft,
+  type VisitSections,
 } from "@kineo/shared";
 import { createDemoPractice } from "@kineo/data/demo";
-import type { ProfileSettingsInput, RemovedVisit } from "@kineo/data";
+import type { ProfileSettingsInput, RemovedVisit, StructuredNote } from "@kineo/data";
 import type { SettingsInput } from "./practiceStore";
 
 /**
@@ -388,15 +391,20 @@ export class DemoStore {
     return patient;
   }
 
-  /** Saves a note as a new visit today, with its items. Empty notes are refused. */
+  /**
+   * Saves a note as a new visit today, with its items. Empty notes are refused. With
+   * `structured`, the sections are stored and the plain note is built from them.
+   */
   saveVisit(
     patientId: string,
     note: string,
     visitDate?: string,
     items: readonly VisitItemDraft[] = [],
+    structured?: StructuredNote,
   ): Visit {
     const patient = this.patient(patientId);
-    const text = note.trim();
+    const written = structured ? this.structuredNote(structured) : null;
+    const text = written ? written.text : note.trim();
     if (text === "") {
       throw new NoteRuleError("Write a note before saving the visit.");
     }
@@ -412,8 +420,8 @@ export class DemoStore {
       note: text,
       noteEditedAt: now,
       invoiceId: null,
-      templateId: null,
-      sections: null,
+      templateId: written ? written.templateId : null,
+      sections: written ? written.sections : null,
       createdAt: now,
       updatedAt: now,
     };
@@ -424,6 +432,31 @@ export class DemoStore {
       visitItems: [...this.state.visitItems, ...visitItems],
     });
     return visit;
+  }
+
+  /** Checks a structured note against the practitioner's template; returns the plain text too. */
+  private structuredNote(structured: StructuredNote): {
+    templateId: string;
+    sections: NonNullable<VisitSections>;
+    text: string;
+  } {
+    const template = this.state.noteTemplates.find(
+      (candidate) => candidate.id === structured.templateId,
+    );
+    if (!template) throw new StoreError("That note template no longer exists.");
+    const parsed = visitSectionsSchema.safeParse(structured.sections);
+    if (!parsed.success || parsed.data === null) {
+      throw new NoteRuleError("Check the sections of this note.");
+    }
+    const ids = new Set(template.sections.map((section) => section.id));
+    if (Object.keys(parsed.data).some((key) => !ids.has(key))) {
+      throw new NoteRuleError("Those sections don't belong to this template.");
+    }
+    return {
+      templateId: template.id,
+      sections: parsed.data,
+      text: sectionsToNoteText(parsed.data, template),
+    };
   }
 
   private buildVisitItems(
@@ -502,16 +535,44 @@ export class DemoStore {
     return restored;
   }
 
+  /**
+   * Rewrites a visit's structured note: template and sections, with the plain note
+   * rebuilt from them. Refused once the invoice is paid, like every note edit.
+   */
+  saveVisitSections(
+    visitId: string,
+    templateId: string,
+    sections: NonNullable<VisitSections>,
+  ): Visit {
+    const visit = this.visit(visitId);
+    const written = this.structuredNote({ templateId, sections });
+    const next: Visit = {
+      ...replaceNote(visit, written.text, this.invoiceStatusOf(visit), this.env.now()),
+      templateId: written.templateId,
+      sections: written.sections,
+    };
+    this.commit({ ...this.state, visits: replaceById(this.state.visits, next) });
+    return next;
+  }
+
   addToNote(visitId: string, text: string): Visit {
     const visit = this.visit(visitId);
-    const next = addToNote(visit, text, this.invoiceStatusOf(visit), this.env.now());
+    const next = {
+      ...addToNote(visit, text, this.invoiceStatusOf(visit), this.env.now()),
+      templateId: null,
+      sections: null,
+    };
     this.commit({ ...this.state, visits: replaceById(this.state.visits, next) });
     return next;
   }
 
   replaceNote(visitId: string, text: string): Visit {
     const visit = this.visit(visitId);
-    const next = replaceNote(visit, text, this.invoiceStatusOf(visit), this.env.now());
+    const next = {
+      ...replaceNote(visit, text, this.invoiceStatusOf(visit), this.env.now()),
+      templateId: null,
+      sections: null,
+    };
     this.commit({ ...this.state, visits: replaceById(this.state.visits, next) });
     return next;
   }

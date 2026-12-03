@@ -3,6 +3,7 @@ import type {
   PracticeData,
   ProfileSettingsInput,
   RemovedVisit,
+  StructuredNote,
 } from "@kineo/data";
 import type {
   AccentColor,
@@ -23,6 +24,7 @@ import type {
   Visit,
   VisitItem,
   VisitItemDraft,
+  VisitSections,
 } from "@kineo/shared";
 
 /** What Price list and tax saves besides the price list itself. */
@@ -67,6 +69,13 @@ export interface PracticeStore {
     note: string,
     visitDate?: string,
     items?: readonly VisitItemDraft[],
+    structured?: StructuredNote,
+  ): Promise<Visit>;
+  /** Rewrites a visit's structured note (template and sections). Refused once paid. */
+  saveVisitSections(
+    visitId: string,
+    templateId: string,
+    sections: NonNullable<VisitSections>,
   ): Promise<Visit>;
   /** Replaces a visit's items. Refused once the visit is on an invoice. */
   setVisitItems(visitId: string, items: readonly VisitItemDraft[]): Promise<VisitItem[]>;

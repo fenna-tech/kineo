@@ -272,8 +272,8 @@ export type {
   PracticeType,
   ProfileSettingsInput,
 } from "./practice/profiles";
-export { personCopy, personWords } from "./practice/terms";
-export type { PersonWords } from "./practice/terms";
+export { noteWords, personCopy, personWords } from "./practice/terms";
+export type { NoteWords, PersonWords } from "./practice/terms";
 export {
   MAX_CONTACTS,
   MAX_MONTHLY_RATE_CENTS,
