@@ -21,3 +21,4 @@ streams:
       - SELECT * FROM funding_types WHERE owner_id = auth.user_id()
       - SELECT * FROM patient_fundings WHERE owner_id = auth.user_id()
       - SELECT * FROM visit_items WHERE owner_id = auth.user_id()
+      - SELECT * FROM note_templates WHERE owner_id = auth.user_id()
