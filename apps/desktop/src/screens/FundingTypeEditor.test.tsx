@@ -9,13 +9,12 @@ const ICBC = "5eed0000-0000-4000-8000-000000000703";
 const NEW = "/settings/funding-types/new";
 
 const field = (name: string) => screen.getByRole("textbox", { name });
-const paper = () => within(screen.getByTestId("paper"));
 
 describe("Funding type editor, new", () => {
   it("starts from a common type with every field filled in", () => {
     renderApp(`${NEW}?preset=autism-funding`);
     expect(screen.getByRole("heading", { level: 1, name: "Autism Funding" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Back to Funding types" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Funding" })).toBeTruthy();
     expect(field("Type name")).toHaveProperty("value", "Autism Funding");
     expect(field("Recipient name")).toHaveProperty(
       "value",
@@ -51,44 +50,13 @@ describe("Funding type editor, new", () => {
     expect(screen.queryByText(hint)).toBeNull();
   });
 
-  it("previews how it prints, with each shown detail's label in brackets", () => {
-    renderApp(`${NEW}?preset=autism-funding`);
-    expect(screen.getByRole("heading", { name: "How it prints" })).toBeTruthy();
-    expect(paper().getByText("[Billing number]")).toBeTruthy();
-    expect(paper().getByText("Billing number")).toBeTruthy();
-    expect(paper().getByText("[Patient name]")).toBeTruthy();
-    expect(
-      paper().getByText("Autism Funding Branch, Ministry of Children and Family Development"),
-    ).toBeTruthy();
-    expect(paper().getByText("PO Box 9776 STN PROV GOVT")).toBeTruthy();
-    expect(paper().getByText("Services, dates and totals appear here.")).toBeTruthy();
-    expect(screen.getByText("Details that are off stay in Kineō and don't print.")).toBeTruthy();
-    // The practice's own details and the next invoice number, from the demo practice.
-    expect(paper().getByText("Example Physiotherapy")).toBeTruthy();
-    expect(paper().getByText("INV-0004")).toBeTruthy();
-  });
-
-  it("uses placeholders in the preview for what isn't filled in yet", () => {
-    renderApp(NEW);
-    expect(paper().getByText("[Recipient name]")).toBeTruthy();
-    expect(paper().getByText("[Recipient address]")).toBeTruthy();
-  });
-
-  it("keeps the paper white, whatever the mode", () => {
-    renderApp(NEW);
-    const sheet = screen.getByTestId("paper");
-    expect(sheet.style.backgroundColor).toBe("rgb(255, 255, 255)");
-  });
-
-  it("takes a detail off the preview when Show on invoice is switched off", async () => {
+  it("switches a detail on and off the invoice", async () => {
     const { user } = renderApp(`${NEW}?preset=autism-funding`);
     const toggle = screen.getByRole("switch", { name: "Show Billing number on invoice" });
     await user.click(toggle);
     expect(toggle).toHaveProperty("checked", false);
-    expect(paper().queryByText("[Billing number]")).toBeNull();
     await user.click(toggle);
     expect(toggle).toHaveProperty("checked", true);
-    expect(paper().getByText("[Billing number]")).toBeTruthy();
   });
 
   it("follows what's typed in the preview and the heading", async () => {
@@ -96,7 +64,12 @@ describe("Funding type editor, new", () => {
     await user.type(field("Type name"), "Example Funder");
     await user.type(field("Recipient name"), "Example Ministry");
     expect(screen.getByRole("heading", { level: 1, name: "Example Funder" })).toBeTruthy();
-    expect(paper().getByText("Example Ministry")).toBeTruthy();
+  });
+
+  it("has no people list or Used by line on a new type", () => {
+    renderApp(NEW);
+    expect(screen.queryByText(/^Used by/)).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Patients on/ })).toBeNull();
   });
 
   it("adds a detail that takes focus, and removes one", async () => {
@@ -106,7 +79,6 @@ describe("Funding type editor, new", () => {
     expect(document.activeElement).toBe(added);
     expect(added).toHaveProperty("value", "");
     await user.type(added, "Authorization number");
-    expect(paper().getByText("[Authorization number]")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Remove Authorization number" }));
     expect(screen.queryByRole("textbox", { name: "Name of detail 2" })).toBeNull();
   });
@@ -130,7 +102,7 @@ describe("Funding type editor, new", () => {
     const { user, store } = renderApp(NEW);
     const before = store.getState().fundingTypes.length;
     expect(screen.queryByText("Add a name for this funding type.")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Save funding type" }));
+    await user.click(screen.getByRole("button", { name: "Save type" }));
     expect(await screen.findByText("Add a name for this funding type.")).toBeTruthy();
     expect(document.activeElement).toBe(field("Type name"));
     expect(store.getState().fundingTypes).toHaveLength(before);
@@ -140,7 +112,7 @@ describe("Funding type editor, new", () => {
     const { user, store } = renderApp(`${NEW}?preset=autism-funding`);
     await user.click(screen.getByRole("button", { name: "Add detail" }));
     await user.type(field("Name of detail 2"), " billing number ");
-    await user.click(screen.getByRole("button", { name: "Save funding type" }));
+    await user.click(screen.getByRole("button", { name: "Save type" }));
     expect(await screen.findByText("Two details can't have the same name.")).toBeTruthy();
     expect(document.activeElement).toBe(field("Name of detail 2"));
     expect(store.getState().fundingTypes).toHaveLength(2);
@@ -149,14 +121,14 @@ describe("Funding type editor, new", () => {
   it("asks for a blank detail's name", async () => {
     const { user } = renderApp(`${NEW}?preset=autism-funding`);
     await user.click(screen.getByRole("button", { name: "Add detail" }));
-    await user.click(screen.getByRole("button", { name: "Save funding type" }));
+    await user.click(screen.getByRole("button", { name: "Save type" }));
     expect(await screen.findByText("Name this detail, or remove it.")).toBeTruthy();
   });
 
   it("saves a new type, goes to the list and says so", async () => {
     const { user, store, router } = renderApp(`${NEW}?preset=icbc`);
     await user.type(field("Recipient name"), "ICBC Claims");
-    await user.click(screen.getByRole("button", { name: "Save funding type" }));
+    await user.click(screen.getByRole("button", { name: "Save type" }));
     expect(await screen.findByText("Funding type saved")).toBeTruthy();
     expect(router.state.location.pathname).toBe("/settings/funding-types");
     const types = store.getState().fundingTypes;
@@ -170,7 +142,7 @@ describe("Funding type editor, new", () => {
 
   it("saves a type with no recipient yet", async () => {
     const { user, store } = renderApp(`${NEW}?preset=icbc`);
-    await user.click(screen.getByRole("button", { name: "Save funding type" }));
+    await user.click(screen.getByRole("button", { name: "Save type" }));
     expect(await screen.findByText("Funding type saved")).toBeTruthy();
     expect(store.getState().fundingTypes.at(-1)).toMatchObject({ recipientName: "" });
   });
@@ -183,7 +155,7 @@ describe("Funding type editor, existing", () => {
     expect(field("Name of detail 1")).toHaveProperty("value", "Billing number");
     await user.clear(field("Type name"));
     await user.type(field("Type name"), "Autism Funding (old)");
-    await user.click(screen.getByRole("button", { name: "Save funding type" }));
+    await user.click(screen.getByRole("button", { name: "Save type" }));
     expect(await screen.findByText("Funding type saved")).toBeTruthy();
     expect(store.getState().fundingTypes.find((t) => t.id === AUTISM)?.name).toBe(
       "Autism Funding (old)",
@@ -198,17 +170,18 @@ describe("Funding type editor, existing", () => {
 
   it("can't delete a type a patient is billed through, and says who is using it", () => {
     renderApp(`/settings/funding-types/${AUTISM}`);
-    const button = screen.getByRole("button", { name: "Delete funding type" });
+    const button = screen.getByRole("button", { name: "Delete type" });
     expect(button).toHaveProperty("disabled", true);
-    const hint = screen.getByText("Used by 1 patient. Move them to another type first.");
+    expect(screen.getByText("Used by 1 patient")).toBeTruthy();
+    const hint = screen.getByText("Move them to another type before deleting this type.");
     expect(button.getAttribute("aria-describedby")).toBe(hint.id);
   });
 
   it("deletes an unused type after asking, then says so", async () => {
     const { user, store, router } = renderApp(`/settings/funding-types/${ICBC}`);
-    const button = screen.getByRole("button", { name: "Delete funding type" });
+    const button = screen.getByRole("button", { name: "Delete type" });
     expect(button).toHaveProperty("disabled", false);
-    expect(screen.queryByText(/^Used by/)).toBeNull();
+    expect(screen.queryByText("Move them to another type before deleting this type.")).toBeNull();
     await user.click(button);
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.getByText("Delete ICBC?")).toBeTruthy();
@@ -225,7 +198,7 @@ describe("Funding type editor, existing", () => {
 
   it("keeps the type when the delete dialog is cancelled", async () => {
     const { user, store } = renderApp(`/settings/funding-types/${ICBC}`);
-    await user.click(screen.getByRole("button", { name: "Delete funding type" }));
+    await user.click(screen.getByRole("button", { name: "Delete type" }));
     const dialog = within(await screen.findByRole("dialog"));
     await user.click(dialog.getByRole("button", { name: "Cancel" }));
     expect(store.getState().fundingTypes).toHaveLength(2);
@@ -247,11 +220,47 @@ describe("Funding type editor, existing", () => {
       ],
     });
     renderApp(`/settings/funding-types/${AUTISM}`, store);
-    expect(screen.getByText("Used by 2 patients. Move them to another type first.")).toBeTruthy();
+    expect(screen.getByText("Used by 2 patients")).toBeTruthy();
+  });
+
+  it("lists the people on the type with their first on-invoice detail, or when it ended", () => {
+    const state = createDemoState();
+    const [first] = state.patientFundings;
+    const [one, two] = state.patients;
+    const detailId = state.fundingTypes.find((t) => t.id === AUTISM)?.details[0]?.id ?? "";
+    if (!first || !one || !two) throw new Error("The demo is missing data.");
+    const store = new DemoStore({
+      ...state,
+      patientFundings: [
+        { ...first, patientId: one.id, detailValues: { [detailId]: "4821" }, endedOn: null },
+        {
+          ...first,
+          id: "5eed0000-0000-4000-8000-000000000802",
+          patientId: two.id,
+          detailValues: { [detailId]: "9999" },
+          periodStart: "2025-01-01",
+          periodEnd: "2025-09-30",
+          endedOn: null,
+        },
+      ],
+    });
+    renderApp(`/settings/funding-types/${AUTISM}`, store);
+    expect(screen.getByRole("heading", { name: "Patients on Autism Funding" })).toBeTruthy();
+    const items = within(screen.getByRole("list", { name: "Patients on Autism Funding" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(items).toEqual([`${one.fullName} · 4821`, `${two.fullName} · ended 30 Sep 2025`]);
+    expect(screen.getByText("Used by 1 patient")).toBeTruthy();
+  });
+
+  it("says so when no one is on the type", () => {
+    renderApp(`/settings/funding-types/${ICBC}`);
+    expect(screen.getByText("No patients use this type yet.")).toBeTruthy();
+    expect(screen.getByText("Used by 0 patients")).toBeTruthy();
   });
 
   it("has no Delete on a new type", () => {
     renderApp(NEW);
-    expect(screen.queryByRole("button", { name: "Delete funding type" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete type" })).toBeNull();
   });
 });

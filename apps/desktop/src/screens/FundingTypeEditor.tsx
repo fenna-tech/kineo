@@ -11,12 +11,14 @@ import {
 } from "@heroui/react";
 import {
   FUNDING_PRESETS,
-  buildInvoiceNumber,
+  fundingEndedOn,
   fundingTypeErrors,
   fundingTypeUsage,
   localDateString,
-  nextInvoiceNumber,
+  formatDayMonth,
+  personWords,
   presetDraft,
+  resolvedPersonTerm,
   type FundingDetail,
   type FundingTypeDraft,
 } from "@kineo/shared";
@@ -65,15 +67,15 @@ function startingDraft(presetKey: string | null): FundingTypeDraft {
 
 /**
  * Funding type editor: a type's name, recipient and the details that print on the invoice,
- * with a live preview of how they print. A new type from a common type starts filled in;
- * nothing is saved until Save funding type.
+ * beside the people using it. A new type from a common type starts filled in;
+ * nothing is saved until Save type.
  */
 export function FundingTypeEditor() {
   const store = useStore();
   const navigate = useNavigate();
   const { typeId } = useParams();
   const [search] = useSearchParams();
-  const { fundingTypes, patientFundings, profile, invoices, settings } = usePracticeData();
+  const { fundingTypes, patientFundings, patients, settings } = usePracticeData();
 
   const existing = typeId === undefined ? null : fundingTypes.find((type) => type.id === typeId);
   const [draft, setDraft] = useState<FundingTypeDraft>(() =>
@@ -177,98 +179,141 @@ export function FundingTypeEditor() {
     }
   }
 
-  const shownDetails = draft.details.filter(
-    (detail) => detail.showOnInvoice && detail.label.trim() !== "",
-  );
-  const usedBy = `Used by ${usage} ${usage === 1 ? "patient" : "patients"}. Move them to another type first.`;
+  const today = localDateString(new Date());
+  const words = personWords(resolvedPersonTerm(settings));
+  const unit = (count: number) => (count === 1 ? words.singular : words.plural);
+  const usedBy = `Move them to another type before deleting this type.`;
+  const firstShown = existing?.details.find((detail) => detail.showOnInvoice);
+  const people = existing
+    ? patientFundings
+        .filter((funding) => funding.fundingTypeId === existing.id)
+        .flatMap((funding) => {
+          const patient = patients.find((candidate) => candidate.id === funding.patientId);
+          if (!patient) return [];
+          const endedOn = fundingEndedOn(funding, today);
+          const value = firstShown ? (funding.detailValues[firstShown.id] ?? "").trim() : "";
+          return [
+            {
+              id: funding.id,
+              name: patient.fullName,
+              note:
+                endedOn !== null
+                  ? `ended ${formatDayMonth(endedOn, today)}`
+                  : value === ""
+                    ? null
+                    : value,
+              ended: endedOn !== null,
+            },
+          ];
+        })
+        .toSorted((a, b) => Number(a.ended) - Number(b.ended) || a.name.localeCompare(b.name))
+    : [];
 
   return (
     <Screen
       back
       wide
       title={title}
+      subtitle={existing ? `Used by ${usage} ${unit(usage)}` : null}
       action={
-        <PendingButton
-          type="submit"
-          form="funding-type-form"
-          variant="primary"
-          className="h-11 px-5"
-          pending={saving}
-          pendingLabel="Saving…"
-        >
-          Save funding type
-        </PendingButton>
+        <>
+          {existing ? (
+            <Button
+              variant="ghost"
+              className="h-9"
+              isDisabled={usage > 0}
+              {...(usage > 0 ? { "aria-describedby": "delete-hint" } : {})}
+              onPress={() => setConfirmingDelete(true)}
+            >
+              Delete type
+            </Button>
+          ) : null}
+          <PendingButton
+            type="submit"
+            form="funding-type-form"
+            variant="primary"
+            className="h-9"
+            pending={saving}
+            pendingLabel="Saving…"
+          >
+            Save type
+          </PendingButton>
+        </>
       }
     >
       <form
         id="funding-type-form"
         noValidate
         onSubmit={(event) => void save(event)}
-        className="grid grid-cols-2 items-start gap-6"
+        className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)] items-start gap-6"
       >
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-surface">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] gap-4">
-              <TextField
-                value={draft.name}
-                onChange={(name) => setDraft((current) => ({ ...current, name }))}
-                isInvalid={showErrors && nameError !== null}
-                isRequired
-              >
-                <Label>Type name</Label>
-                <Input
-                  ref={nameInput}
-                  className="h-11 w-full text-[15px]"
-                  autoComplete="off"
-                  aria-label="Type name"
-                />
-                <Problem message={showErrors ? nameError : null} />
-              </TextField>
-              <TextField
-                value={draft.recipientName}
-                onChange={(recipientName) => setDraft((current) => ({ ...current, recipientName }))}
-              >
-                <LabelWithHint label="Recipient name" hint="Required" />
-                <Input
-                  className="h-11 w-full text-[15px]"
-                  autoComplete="off"
-                  aria-label="Recipient name"
-                />
-                {draft.recipientName.trim() === "" ? (
-                  <span className="text-[13px] text-muted">
-                    Required before you can send an invoice to this funder.
-                  </span>
-                ) : null}
-              </TextField>
-            </div>
-            <TextField
-              value={draft.recipientAddress}
-              onChange={(recipientAddress) =>
-                setDraft((current) => ({ ...current, recipientAddress }))
-              }
-            >
-              <LabelWithHint label="Recipient address" hint="Required" />
-              <TextArea rows={3} className="text-[15px]" aria-label="Recipient address" />
-            </TextField>
-          </div>
+        <div className="flex min-w-0 flex-col gap-5 rounded-xl border border-border bg-surface p-6">
+          <h2 className="text-[15px] font-semibold">Recipient</h2>
+          <TextField
+            value={draft.name}
+            onChange={(name) => setDraft((current) => ({ ...current, name }))}
+            isInvalid={showErrors && nameError !== null}
+            isRequired
+          >
+            <Label>Type name</Label>
+            <Input
+              ref={nameInput}
+              className="h-10 w-full text-sm"
+              autoComplete="off"
+              aria-label="Type name"
+            />
+            <Problem message={showErrors ? nameError : null} />
+          </TextField>
+          <TextField
+            value={draft.recipientName}
+            onChange={(recipientName) => setDraft((current) => ({ ...current, recipientName }))}
+          >
+            <LabelWithHint label="Recipient name" hint="Required" />
+            <Input className="h-10 w-full text-sm" autoComplete="off" aria-label="Recipient name" />
+            {draft.recipientName.trim() === "" ? (
+              <span className="text-[13px] text-muted">
+                Required before you can send an invoice to this funder.
+              </span>
+            ) : null}
+          </TextField>
+          <TextField
+            value={draft.recipientAddress}
+            onChange={(recipientAddress) =>
+              setDraft((current) => ({ ...current, recipientAddress }))
+            }
+          >
+            <LabelWithHint label="Recipient address" hint="Required" />
+            <TextArea rows={3} className="text-sm" aria-label="Recipient address" />
+            <span className="text-[13px] text-muted">
+              Shown under Bill to on every invoice for this type.
+            </span>
+          </TextField>
 
           <section
             aria-labelledby="details-heading"
-            className="flex flex-col gap-1 rounded-2xl bg-surface px-5 pt-5 pb-2 shadow-surface"
+            className="flex flex-col gap-3 border-t border-border pt-5"
           >
-            <h2 id="details-heading" className="text-[17px] font-semibold">
-              Details
-            </h2>
-            <p className="pb-2 text-sm text-muted">
-              Details you show on the invoice must be filled in before it can be sent.
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="details-heading" className="text-[15px] font-semibold">
+                Details for each {words.singular}
+              </h2>
+              {draft.details.length >= MAX_DETAILS ? null : (
+                <Button variant="ghost" className="h-9" onPress={addDetail}>
+                  <Plus width={16} height={16} aria-hidden />
+                  Add detail
+                </Button>
+              )}
+            </div>
+            <p className="text-sm text-muted">
+              Details shown on invoices must be filled in before an invoice can be sent.
             </p>
             {draft.details.map((detail, index) => {
               const label =
                 detail.label.trim() === "" ? `detail ${index + 1}` : detail.label.trim();
               const problem = detailError(detail.id);
               return (
-                <div key={detail.id} className="flex flex-col gap-1 border-t border-separator py-2">
-                  <div className="flex items-center gap-2">
+                <div key={detail.id} className="flex flex-col gap-1">
+                  <div className="flex items-center gap-2 rounded-lg bg-(--muted-fill) px-2 py-1.5">
                     <TextField
                       className="min-w-0 flex-1"
                       value={detail.label}
@@ -280,7 +325,7 @@ export function FundingTypeEditor() {
                         ref={(node: HTMLInputElement | null) => {
                           detailInputs.current.set(detail.id, node);
                         }}
-                        className="h-11 text-[15px]"
+                        className="h-9 text-sm"
                         autoComplete="off"
                         aria-label={`Name of detail ${index + 1}`}
                       />
@@ -293,7 +338,7 @@ export function FundingTypeEditor() {
                           kind: event.target.value === "date" ? "date" : "text",
                         })
                       }
-                      className="h-11 w-22 rounded-xl bg-field-background px-2 text-[15px] text-foreground"
+                      className="h-9 w-22 rounded-lg bg-field-background px-2 text-sm text-muted"
                     >
                       <option value="text">Text</option>
                       <option value="date">Date</option>
@@ -303,8 +348,8 @@ export function FundingTypeEditor() {
                       onChange={(showOnInvoice) => updateDetail(detail.id, { showOnInvoice })}
                       aria-label={`Show ${label} on invoice`}
                     >
-                      <Switch.Content className="flex flex-row items-center gap-3">
-                        <span className="text-sm text-muted">Show on invoice</span>
+                      <Switch.Content className="flex flex-row items-center gap-2">
+                        <span className="text-[13px] text-muted">On invoice</span>
                         <Switch.Control>
                           <Switch.Thumb />
                         </Switch.Control>
@@ -313,7 +358,7 @@ export function FundingTypeEditor() {
                     <Button
                       isIconOnly
                       variant="ghost"
-                      className="size-11 min-w-11"
+                      className="size-9 min-w-9"
                       aria-label={`Remove ${label}`}
                       onPress={() =>
                         setDraft((current) => ({
@@ -324,7 +369,7 @@ export function FundingTypeEditor() {
                         }))
                       }
                     >
-                      <TrashBin width={18} height={18} aria-hidden />
+                      <TrashBin width={16} height={16} aria-hidden />
                     </Button>
                   </div>
                   {showErrors && problem !== null ? (
@@ -336,107 +381,41 @@ export function FundingTypeEditor() {
                 </div>
               );
             })}
-            {draft.details.length >= MAX_DETAILS ? null : (
-              <div className="border-t border-separator py-1">
-                <Button variant="ghost" className="-ml-3 h-11" onPress={addDetail}>
-                  <Plus width={16} height={16} aria-hidden />
-                  Add detail
-                </Button>
-              </div>
-            )}
           </section>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3">
-          <h2 className="text-[15px] font-semibold text-muted">How it prints</h2>
-          {/* The paper stays white with dark text in both modes, like the invoice itself. */}
-          <div
-            data-testid="paper"
-            className="flex flex-col gap-4 rounded-2xl p-7 text-[13px] leading-snug"
-            style={{ backgroundColor: "#FFFFFF", color: "#11181C" }}
+        {existing ? (
+          <section
+            aria-labelledby="people-heading"
+            className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-6"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex flex-col">
-                <span className="text-[15px] font-bold">
-                  {profile.clinicName.value || "[Your clinic name]"}
-                </span>
-                <span style={{ color: "#52525B" }}>
-                  {(profile.fullName.value || "[Your name]") +
-                    (profile.title.value ? `, ${profile.title.value}` : "")}
-                </span>
-              </div>
-              <div className="flex flex-col items-end">
-                <span className="text-[15px] font-bold" style={{ color: "#0369A1" }}>
-                  Invoice
-                </span>
-                <span>
-                  {buildInvoiceNumber(
-                    settings.invoiceNumberFormat,
-                    nextInvoiceNumber(invoices, settings.invoiceNumberStart),
-                    localDateString(new Date()),
-                  )}
-                </span>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="flex min-w-0 flex-col">
-                <span style={{ color: "#52525B" }}>Bill to</span>
-                <span className="font-bold wrap:anywhere">
-                  {draft.recipientName.trim() || "[Recipient name]"}
-                </span>
-                {draft.recipientAddress.trim() === "" ? (
-                  <span>[Recipient address]</span>
-                ) : (
-                  draft.recipientAddress
-                    .split("\n")
-                    .filter((line) => line.trim() !== "")
-                    .map((line, index) => (
-                      <span key={`${index}-${line}`} className="wrap:anywhere">
-                        {line.trim()}
-                      </span>
-                    ))
-                )}
-              </div>
-              <div className="flex min-w-0 flex-col">
-                <span style={{ color: "#52525B" }}>Bill for</span>
-                <span className="font-bold">[Patient name]</span>
-                {shownDetails.map((detail) => (
-                  <div key={detail.id} className="mt-1 flex flex-col">
-                    <span style={{ color: "#52525B" }} className="wrap:anywhere">
-                      {detail.label.trim()}
-                    </span>
-                    <span className="font-bold wrap:anywhere">{`[${detail.label.trim()}]`}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="pt-3" style={{ borderTop: "2px solid #0369A1", color: "#52525B" }}>
-              Services, dates and totals appear here.
-            </div>
-          </div>
-          <p className="text-[13px] text-muted">
-            Details that are off stay in Kineō and don't print.
-          </p>
-
-          {existing ? (
-            <div className="flex flex-col items-start gap-1 pt-2">
-              <Button
-                variant="ghost"
-                className="-ml-3 h-11"
-                isDisabled={usage > 0}
-                {...(usage > 0 ? { "aria-describedby": "delete-hint" } : {})}
-                onPress={() => setConfirmingDelete(true)}
+            <h2 id="people-heading" className="text-[15px] font-semibold">
+              {`${words.Plural} on ${existing.name}`}
+            </h2>
+            {people.length === 0 ? (
+              <p className="text-sm text-muted">{`No ${words.plural} use this type yet.`}</p>
+            ) : (
+              <ul
+                aria-label={`${words.Plural} on ${existing.name}`}
+                className="flex flex-col gap-2"
               >
-                Delete funding type
-              </Button>
-              {usage > 0 ? (
-                <p id="delete-hint" className="text-[13px] text-muted">
-                  {usedBy}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+                {people.map((person) => (
+                  <li key={person.id} className="text-sm">
+                    {person.name}
+                    {person.note === null ? null : (
+                      <span className="text-muted">{` · ${person.note}`}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {usage > 0 ? (
+              <p id="delete-hint" className="text-[13px] text-muted">
+                {usedBy}
+              </p>
+            ) : null}
+          </section>
+        ) : null}
       </form>
 
       <Modal.Backdrop isOpen={confirmingDelete} onOpenChange={setConfirmingDelete}>

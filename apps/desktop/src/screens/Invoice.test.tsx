@@ -504,7 +504,7 @@ describe("A new invoice not yet on the server", () => {
 });
 
 const billCard = () =>
-  within(screen.getByRole("heading", { name: "Bill to" }).parentElement ?? document.body);
+  within(screen.getByRole("heading", { name: "Bill to" }).closest("section") ?? document.body);
 
 const billTo = (store: DemoStore, id: string) =>
   store.getState().invoices.find((i) => i.id === id)?.billTo;
@@ -638,6 +638,20 @@ describe("Invoice editor: Bill to", () => {
     });
     await waitFor(() => expect(screen.queryByRole("radiogroup", { name: "Bill to" })).toBeNull());
     expect(billCard().getByText("Self-pay")).toBeTruthy();
+  });
+
+  it("names each choice by who it bills, with a chip and one muted line", async () => {
+    const { store, invoice } = fundedDraft();
+    const { user } = renderApp(`/invoices/${invoice.id}`, store);
+    await user.click(billCard().getByRole("button", { name: "Change" }));
+    const group = within(await screen.findByRole("radiogroup", { name: "Bill to" }));
+    expect(
+      group.getByRole("radio", {
+        name: "Autism Funding Branch, Ministry of Children and Family Development",
+      }),
+    ).toHaveProperty("checked", true);
+    expect(group.getByRole("radio", { name: "Jordan Sample" })).toHaveProperty("checked", false);
+    expect(group.getAllByText(/Self-pay|Autism Funding$/).length).toBeGreaterThanOrEqual(2);
   });
 
   it("closes the choices on Escape and gives focus back to Change", async () => {

@@ -48,7 +48,7 @@ describe("Funding dialog", () => {
     await user.type(dialog.getByRole("textbox", { name: "Billing number" }), " 4821 ");
     await user.type(dialog.getByRole("textbox", { name: "Period starts" }), "1 Apr 2026");
     await user.type(dialog.getByRole("textbox", { name: "Period ends" }), "31 March 2027");
-    await user.click(dialog.getByRole("button", { name: "Save funding" }));
+    await user.click(dialog.getByRole("button", { name: "Add funding" }));
 
     expect(await screen.findByText("Funding added")).toBeTruthy();
     expect(store.getState().patientFundings.at(-1)).toMatchObject({
@@ -64,7 +64,7 @@ describe("Funding dialog", () => {
     const { user, store, dialog } = await openAdd();
     const before = store.getState().patientFundings.length;
     expect(dialog.queryByText("Add the billing number.")).toBeNull();
-    await user.click(dialog.getByRole("button", { name: "Save funding" }));
+    await user.click(dialog.getByRole("button", { name: "Add funding" }));
     expect(await dialog.findByText("Add the billing number.")).toBeTruthy();
     expect(document.activeElement).toBe(dialog.getByRole("textbox", { name: "Billing number" }));
     expect(store.getState().patientFundings).toHaveLength(before);
@@ -75,7 +75,7 @@ describe("Funding dialog", () => {
     const { user, dialog } = await openAdd();
     await user.type(dialog.getByRole("textbox", { name: "Billing number" }), "4821");
     await user.type(dialog.getByRole("textbox", { name: "Period starts" }), "April 1");
-    await user.click(dialog.getByRole("button", { name: "Save funding" }));
+    await user.click(dialog.getByRole("button", { name: "Add funding" }));
     expect(await dialog.findByText("Enter a date like 1 Apr 2026.")).toBeTruthy();
     expect(document.activeElement).toBe(dialog.getByRole("textbox", { name: "Period starts" }));
   });
@@ -96,12 +96,39 @@ describe("Funding dialog", () => {
     await user.selectOptions(dialog.getByRole("combobox", { name: "Funding type" }), icbc);
     const message = "ICBC has no recipient yet. Add it in Settings before you send.";
     expect(dialog.getByText(message, { exact: false })).toBeTruthy();
-    expect(dialog.getByRole("button", { name: "Save funding" })).toBeTruthy();
+    expect(dialog.getByRole("button", { name: "Add funding" })).toBeTruthy();
     const link = dialog.getByRole("link", { name: "Open Funding types" });
     expect(link.getAttribute("href")).toBe(`/settings/funding-types/${icbc}`);
     await user.click(link);
     expect(router.state.location.pathname).toBe(`/settings/funding-types/${icbc}`);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers to end the current funding as a new one is added, and does so only when ticked", async () => {
+    const { user, store, dialog } = await openAdd(casey);
+    expect(dialog.getByText("Bill new invoices to Autism Funding")).toBeTruthy();
+    expect(dialog.getByText("End Autism Funding on 12 Nov 2026")).toBeTruthy();
+    const before = store.getState().patientFundings.find((f) => f.endedOn === null);
+    await user.type(dialog.getByRole("textbox", { name: "Billing number" }), "7777");
+    await user.click(dialog.getByRole("checkbox"));
+    await user.click(dialog.getByRole("button", { name: "Add funding" }));
+    expect(await screen.findByText("Funding added")).toBeTruthy();
+    const after = store.getState().patientFundings;
+    expect(after.find((f) => f.id === before?.id)?.endedOn).toBe("2026-11-12");
+    expect(after.at(-1)).toMatchObject({ patientId: casey, endedOn: null });
+  });
+
+  it("leaves the current funding alone when the tick is off", async () => {
+    const { user, store, dialog } = await openAdd(casey);
+    await user.type(dialog.getByRole("textbox", { name: "Billing number" }), "7777");
+    await user.click(dialog.getByRole("button", { name: "Add funding" }));
+    expect(await screen.findByText("Funding added")).toBeTruthy();
+    expect(store.getState().patientFundings.filter((f) => f.endedOn === null)).toHaveLength(2);
+  });
+
+  it("has no such option for a patient without a current funding", async () => {
+    const { dialog } = await openAdd(jordan);
+    expect(dialog.queryByRole("checkbox")).toBeNull();
   });
 
   it("pre-fills an edit as typed, and fixes the type", async () => {
