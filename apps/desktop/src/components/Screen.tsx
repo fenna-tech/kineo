@@ -31,7 +31,7 @@ interface ScreenProps {
 export function parentLabel(pathname: string, patientsLabel: string): string {
   if (pathname.startsWith("/patients/")) return patientsLabel;
   if (pathname.startsWith("/invoices/")) return "Invoices";
-  if (pathname.startsWith("/settings/funding-types/")) return "Funding types";
+  if (pathname.startsWith("/settings/funding-types/")) return "Funding";
   if (pathname.startsWith("/settings/")) return "Settings";
   return "Home";
 }

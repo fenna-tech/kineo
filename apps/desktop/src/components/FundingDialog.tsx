@@ -1,7 +1,10 @@
 import { CircleExclamation } from "@gravity-ui/icons";
-import { Button, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
+import { Button, Checkbox, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
 import {
+  activeFundingsFor,
   dayInputValue,
+  formatDayMonthYear,
+  localDateString,
   fundingTypeProblem,
   parseDayInput,
   patientFundingErrors,
@@ -44,7 +47,8 @@ function Problem({ message }: { message: string | null }) {
 /**
  * The dialog that adds a funding for a patient, or edits one (`funding`): choose a funding
  * type (fixed when editing), fill in its details and an optional period, then Save funding.
- * Recipients and detail labels are set in Settings, under Funding types.
+ * Recipients and detail labels are set in Funding. When adding for someone who already has
+ * an active funding, a tick can end that one today as the new one is added.
  */
 export function FundingDialog({
   patient,
@@ -57,7 +61,7 @@ export function FundingDialog({
 }) {
   const store = useStore();
   const navigate = useNavigate();
-  const { fundingTypes } = usePracticeData();
+  const { fundingTypes, patientFundings } = usePracticeData();
   const types = useMemo(
     () => fundingTypes.toSorted((a, b) => a.name.localeCompare(b.name)),
     [fundingTypes],
@@ -70,9 +74,22 @@ export function FundingDialog({
   const [end, setEnd] = useState(() => dayInputValue(funding?.periodEnd ?? null));
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [endOld, setEndOld] = useState(false);
   const inputs = useRef(new Map<string, HTMLInputElement | null>());
 
   const type = types.find((candidate) => candidate.id === typeId) ?? null;
+  const today = localDateString(new Date());
+  const startDay = parseDayInput(start);
+  const startsLater = startDay.ok && startDay.value !== null && startDay.value > today;
+  const previous =
+    funding === null && !startsLater
+      ? (activeFundingsFor(patient.id, patientFundings, today)
+          .map((active) => ({
+            active,
+            type: fundingTypes.find((candidate) => candidate.id === active.fundingTypeId),
+          }))
+          .find((entry) => entry.type !== undefined) ?? null)
+      : null;
   const title = `${funding ? "Edit" : "Add"} funding for ${patient.fullName}`;
 
   /** A link inside the dialog: closes it, then goes there. */
@@ -118,6 +135,7 @@ export function FundingDialog({
           detailValues: values,
           ...period,
         });
+        if (endOld && previous) await store.endPatientFunding(previous.active.id);
       }
       notify(funding ? "Funding saved" : "Funding added");
       onClose();
@@ -138,8 +156,10 @@ export function FundingDialog({
           <form onSubmit={(event) => void save(event)} noValidate className="flex flex-col gap-4">
             <Modal.Header>
               <Modal.Heading className="text-xl font-bold">{title}</Modal.Heading>
+              <Modal.CloseTrigger />
             </Modal.Header>
             <Modal.Body className="flex flex-col gap-4">
+              <p className="text-sm text-muted">Recipients and detail labels are set in Funding.</p>
               {type === null ? (
                 <p className="text-muted">
                   You haven't made any funding types yet.{" "}
@@ -166,7 +186,7 @@ export function FundingDialog({
                         setValues({});
                         setShowErrors(false);
                       }}
-                      className="h-11 rounded-xl bg-field-background px-3 text-[15px] text-foreground disabled:opacity-60"
+                      className="h-11 rounded-xl border border-border bg-field-background px-3 text-[15px] text-foreground focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
                     >
                       {types.map((option) => (
                         <option key={option.id} value={option.id}>
@@ -241,6 +261,24 @@ export function FundingDialog({
                     </TextField>
                   </div>
 
+                  {previous?.type ? (
+                    <Checkbox
+                      isSelected={endOld}
+                      onChange={setEndOld}
+                      className="rounded-xl bg-field-background px-3.5 py-3"
+                    >
+                      <Checkbox.Control>
+                        <Checkbox.Indicator />
+                      </Checkbox.Control>
+                      <Checkbox.Content className="flex flex-col gap-0.5">
+                        <Label className="font-medium">{`Bill new invoices to ${type.name}`}</Label>
+                        <span className="text-sm text-muted">
+                          {`End ${previous.type.name} on ${formatDayMonthYear(today)}`}
+                        </span>
+                      </Checkbox.Content>
+                    </Checkbox>
+                  ) : null}
+
                   <div
                     aria-label="Bill to"
                     role="group"
@@ -295,7 +333,7 @@ export function FundingDialog({
                   pending={saving}
                   pendingLabel="Saving…"
                 >
-                  Save funding
+                  {funding ? "Save funding" : "Add funding"}
                 </PendingButton>
               )}
             </Modal.Footer>

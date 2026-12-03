@@ -130,30 +130,65 @@ export function BillToCard({
       <Popover.Content placement="bottom end" className="w-80">
         <Popover.Dialog aria-label="Change who to bill" className="p-2">
           <div role="radiogroup" aria-label="Bill to" className="flex flex-col gap-1">
-            {options.map((option) => (
-              <label
-                key={option.key}
-                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus ${
-                  option.selected ? "bg-accent-soft text-accent-soft-foreground" : ""
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="bill-to"
-                  className="size-[18px] flex-none accent-accent"
-                  checked={option.selected}
-                  onChange={() => choose(option)}
-                />
-                <span className="flex min-w-0 flex-col">
-                  <span className="font-bold">{option.title}</span>
-                  {option.detail === "" ? null : (
-                    <span className={`text-sm ${option.selected ? "" : "text-muted"}`}>
-                      {option.detail}
+            {options.map((option) => {
+              const optionType =
+                option.key === "patient"
+                  ? undefined
+                  : fundingTypes.find(
+                      (type) =>
+                        type.id ===
+                        patientFundings.find((candidate) => candidate.id === option.key)
+                          ?.fundingTypeId,
+                    );
+              const name =
+                optionType === undefined
+                  ? patient.fullName
+                  : optionType.recipientName.trim() === ""
+                    ? optionType.name
+                    : optionType.recipientName;
+              const line =
+                optionType === undefined
+                  ? (patient.billingAddress ?? "")
+                      .split("\n")
+                      .map((l) => l.trim())
+                      .filter((l) => l !== "")
+                      .join(", ")
+                  : option.detail;
+              const titleId = `bill-to-option-${option.key}`;
+              return (
+                <label
+                  key={option.key}
+                  className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus ${
+                    option.selected ? "bg-accent-soft text-accent-soft-foreground" : ""
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="bill-to"
+                    className="mt-0.5 size-[18px] flex-none accent-accent"
+                    aria-labelledby={titleId}
+                    checked={option.selected}
+                    onChange={() => choose(option)}
+                  />
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span id={titleId} className="font-semibold [overflow-wrap:anywhere]">
+                        {name}
+                      </span>
+                      <FundingChip
+                        variant={optionType === undefined ? "selfPay" : "funding"}
+                        label={optionType === undefined ? "Self-pay" : optionType.name}
+                      />
                     </span>
-                  )}
-                </span>
-              </label>
-            ))}
+                    {line === "" ? null : (
+                      <span className={`text-sm ${option.selected ? "" : "text-muted"}`}>
+                        {line}
+                      </span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
           </div>
         </Popover.Dialog>
       </Popover.Content>
@@ -161,20 +196,25 @@ export function BillToCard({
   ) : null;
 
   return (
-    <section aria-labelledby="bill-to-heading" className="flex flex-col gap-2">
-      <h2 id="bill-to-heading" className="text-[15px] font-semibold text-muted">
-        Bill to
-      </h2>
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-border bg-surface p-4">
+    <section
+      aria-labelledby="bill-to-heading"
+      className="flex flex-col gap-2.5 rounded-2xl border border-border bg-surface p-4"
+    >
+      <div className="flex min-h-11 items-center justify-between gap-2">
+        <h2 id="bill-to-heading" className="text-lg font-bold">
+          Bill to
+        </h2>
+        {change}
+      </div>
+      <div className="flex flex-col gap-2.5">
         {billTo.kind === "funding" ? (
           <>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <FundingChip variant="funding" label={billTo.fundingName} />
-              {change}
+              {billTo.name.trim() === "" ? null : (
+                <p className="font-semibold [overflow-wrap:anywhere]">{billTo.name}</p>
+              )}
             </div>
-            {billTo.name.trim() === "" ? null : (
-              <p className="font-semibold [overflow-wrap:anywhere]">{billTo.name}</p>
-            )}
             {recipientProblem ? (
               <div role="alert" className="flex flex-col items-start gap-0.5">
                 <Problem message={recipientProblem.message} />
@@ -232,11 +272,10 @@ export function BillToCard({
           </>
         ) : (
           <>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <FundingChip variant="selfPay" label="Self-pay" />
-              {change}
+              <p className="font-semibold">{billTo.name}</p>
             </div>
-            <p className="font-semibold">{billTo.name}</p>
             {editingAddress ? (
               <div className="flex flex-col gap-2">
                 <TextField value={address} onChange={setAddress} autoFocus>
