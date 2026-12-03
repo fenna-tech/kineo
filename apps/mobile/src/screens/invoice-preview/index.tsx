@@ -23,6 +23,7 @@ import {
 } from "@/data/practice-data";
 import { pdfFileName, previewHtml } from "@/utils/invoice-preview";
 import { sharePdf, ShareUnavailableError } from "@/utils/share-pdf";
+import { useThemeColors } from "@/theme/theme-colors";
 import { userMessage } from "@/utils/user-message";
 
 /** The invoice fonts, embedded so the PDF matches desktop's (see scripts/invoice-fonts.mts). */
@@ -44,6 +45,7 @@ function InvoicePreviewScreen({ invoiceId }: { invoiceId: string }) {
   const { invoices, patients, visits, lineItems, profile, settings, invoiceStyle } =
     usePracticeData();
   const { toast } = useToast();
+  const colors = useThemeColors();
   // Until it reaches the server, its number may still change (another device used it).
   const pending = useInvoicePending(invoiceId);
   // What is being done, so only that button shows it: sending or preparing the PDF.
@@ -234,18 +236,20 @@ function InvoicePreviewScreen({ invoiceId }: { invoiceId: string }) {
         </Text>
       ) : null}
 
-      {/* A letter page, scaled to the width of the screen. No scripts: it's only shown. */}
-      <View
-        accessibilityLabel={`Invoice ${number} as the patient sees it`}
-        className="aspect-[17/22] w-full overflow-hidden rounded-2xl bg-white shadow-surface"
-      >
-        <WebView
-          originWhitelist={["*"]}
-          source={{ html: previewHtml(html) }}
-          javaScriptEnabled={false}
-          scrollEnabled={false}
-          style={{ flex: 1, backgroundColor: "transparent" }}
-        />
+      {/* A letter page on a grey desk, scaled to the screen's width. No scripts: it's only shown. */}
+      <View className="-mx-4 px-3 py-3" style={{ backgroundColor: colors.muted }}>
+        <View
+          accessibilityLabel={`Invoice ${number} as the patient sees it`}
+          className="aspect-[17/22] w-full overflow-hidden rounded-sm bg-white"
+        >
+          <WebView
+            originWhitelist={["*"]}
+            source={{ html: previewHtml(html) }}
+            javaScriptEnabled={false}
+            scrollEnabled={false}
+            style={{ flex: 1, backgroundColor: "transparent" }}
+          />
+        </View>
       </View>
     </Screen>
   );

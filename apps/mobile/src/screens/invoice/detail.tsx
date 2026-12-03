@@ -1,5 +1,4 @@
 import {
-  billToSummary,
   formatCad,
   invoiceNumberLabel,
   invoiceDetailLine,
@@ -14,7 +13,6 @@ import { BottomSheet, Button, Card, useToast } from "heroui-native";
 import { useMemo, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
-import { FundingChip } from "@/components/funding-chip";
 import { openInvoicePreview } from "@/components/open-invoice";
 import { PendingButton } from "@/components/pending-button";
 import { Screen } from "@/components/screen";
@@ -132,46 +130,84 @@ export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Dat
     );
   }
 
+  // The number is the heading, so the line under the amount leaves it out.
+  const detailLine = invoiceDetailLine(number, patientName, invoice, todayDate).replace(
+    `${number} · `,
+    "",
+  );
+  const billToValue =
+    billTo.kind === "funding"
+      ? [billTo.fundingName, ...billTo.details.map((detail) => detail.value)]
+          .map((part) => part.trim())
+          .filter((part) => part !== "")
+          .join(" · ")
+      : `${billTo.name} · Self-pay`;
+
   const footer =
     invoice.status === "sent" ? (
-      <PendingButton
-        pending={recording}
-        pendingLabel="Saving…"
-        label="Record payment"
-        className="min-h-12 w-full"
-        onPress={() => void recordPayment()}
-      />
+      <View className="gap-1">
+        <PendingButton
+          pending={recording}
+          pendingLabel="Saving…"
+          label="Record payment"
+          className="min-h-12 w-full"
+          onPress={() => void recordPayment()}
+        />
+        <Button
+          variant="ghost"
+          className="min-h-11 w-full"
+          isDisabled={cancelling}
+          onPress={confirmCancel}
+        >
+          Cancel invoice
+        </Button>
+      </View>
+    ) : invoice.status === "paid" ? (
+      <Button variant="ghost" className="min-h-11 w-full" onPress={() => setConfirmingUnpaid(true)}>
+        Mark as unpaid
+      </Button>
     ) : null;
 
   return (
-    <Screen
-      back
-      large
-      eyebrow={<StatusTag status={invoice.status} size="md" />}
-      title={formatCad(totals.totalCents)}
-      subtitle={invoiceDetailLine(number, patientName, invoice, todayDate)}
-      footer={footer}
-    >
-      <Card accessibilityLabel="Bill to details" className="gap-2 p-4">
-        <View className="flex-row items-center justify-between gap-2">
-          <FundingChip
-            variant={billTo.kind === "funding" ? "funding" : "selfPay"}
-            label={billTo.kind === "funding" ? billTo.fundingName : "Self-pay"}
-          />
-        </View>
-        <Text className="text-[15px] font-semibold text-foreground">{billTo.name}</Text>
-        {billTo.kind === "funding" ? (
-          <Text className="text-sm text-muted">{billToSummary(billTo, patientName)}</Text>
-        ) : null}
-        <View className="flex-row items-start gap-2">
+    <Screen back title={number} footer={footer}>
+      <Card accessibilityLabel="Amount" className="-mt-2 gap-2 p-4">
+        <StatusTag status={invoice.status} />
+        <Text
+          accessibilityLabel={`Total ${formatCad(totals.totalCents)}`}
+          className="font-semibold text-[32px] leading-10 text-foreground tabular-nums"
+        >
+          {formatCad(totals.totalCents)}
+        </Text>
+        <Text className="text-sm text-muted">{detailLine}</Text>
+      </Card>
+      <View className="gap-2">
+        <Card accessibilityLabel="Bill to details" className="p-0">
+          <DetailRow first label="Bill to" value={billToValue} />
+          {patient ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={patientName}
+              onPress={() =>
+                router.navigate({ pathname: "/patient/[id]", params: { id: patient.id } })
+              }
+              className="min-h-12 flex-row items-center justify-between gap-4 border-t border-separator px-4 py-2.5 active:opacity-70"
+            >
+              <Text className="text-muted">Patient</Text>
+              <Text className="shrink text-right font-medium text-link">{patientName}</Text>
+            </Pressable>
+          ) : null}
+          <DetailRow label="Visits" value={invoiceVisitDates(visits, invoice, todayDate)} />
+          <DetailRow label="Tax" value={invoiceTaxLabel(invoice, totals.taxCents)} />
+        </Card>
+        <View className="flex-row items-start gap-2 px-1">
           <Svg
-            width={16}
-            height={16}
+            width={14}
+            height={14}
             viewBox="0 0 16 16"
             fill="none"
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
-            style={{ marginTop: 2 }}
+            style={{ marginTop: 1 }}
           >
             <Rect
               x={3}
@@ -184,60 +220,61 @@ export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Dat
             />
             <Path d="M5 7V5a3 3 0 0 1 6 0v2" stroke={colors.mutedText} strokeWidth={1.5} />
           </Svg>
-          <Text className="shrink text-sm text-muted">
+          <Text className="shrink text-xs text-muted">
             {billTo.kind === "funding"
               ? "Locked once sent. Later changes to the funding don't alter this invoice."
               : "Locked once sent."}
           </Text>
         </View>
-      </Card>
-      <Card className="px-4 py-0">
-        {patient ? (
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={patientName}
-            onPress={() =>
-              router.navigate({ pathname: "/patient/[id]", params: { id: patient.id } })
-            }
-            className="min-h-13 flex-row items-center justify-between gap-4 py-2 active:opacity-70"
-          >
-            <Text className="text-foreground">Patient</Text>
-            <Text className="shrink text-right font-medium text-link">{patientName}</Text>
-          </Pressable>
-        ) : null}
-        <DetailRow
-          first={!patient}
-          label="Visits"
-          value={invoiceVisitDates(visits, invoice, todayDate)}
-        />
-        <DetailRow label="Tax" value={invoiceTaxLabel(invoice, totals.taxCents)} />
+      </View>
+      <Card className="p-0">
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="View PDF"
           onPress={() => openInvoicePreview(invoice.id)}
-          className="min-h-13 flex-row items-center border-t border-separator active:opacity-70"
+          className="min-h-12 flex-row items-center gap-3 px-4 active:opacity-70"
         >
-          <Text className="font-medium text-link">View PDF</Text>
+          <Svg
+            width={18}
+            height={18}
+            viewBox="0 0 24 24"
+            fill="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Path
+              d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"
+              stroke={colors.text}
+              strokeWidth={1.6}
+              strokeLinejoin="round"
+            />
+            <Path
+              d="M14 3v5h5M9 13h6M9 17h6"
+              stroke={colors.text}
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+          <Text className="flex-1 text-foreground">View PDF</Text>
+          <Svg
+            width={16}
+            height={16}
+            viewBox="0 0 24 24"
+            fill="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Path
+              d="M9 6l6 6-6 6"
+              stroke={colors.mutedText}
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
         </Pressable>
       </Card>
-      {invoice.status === "sent" ? (
-        <Button
-          variant="ghost"
-          className="min-h-11 self-start"
-          isDisabled={cancelling}
-          onPress={confirmCancel}
-        >
-          Cancel invoice
-        </Button>
-      ) : null}
-      {invoice.status === "paid" ? (
-        <Button
-          variant="ghost"
-          className="min-h-11 self-start"
-          onPress={() => setConfirmingUnpaid(true)}
-        >
-          Mark as unpaid
-        </Button>
-      ) : null}
       {/* Mounted closed: HeroUI's sheet only slides up when isOpen changes to true. */}
       {invoice.status === "paid" ? (
         <BottomSheet
@@ -291,10 +328,11 @@ function DetailRow({
 }) {
   return (
     <View
+      accessible
       accessibilityLabel={`${label}: ${value}`}
-      className={`min-h-13 flex-row items-center justify-between gap-4 py-2 ${first ? "" : "border-t border-separator"}`}
+      className={`min-h-12 flex-row items-center justify-between gap-4 px-4 py-2.5 ${first ? "" : "border-t border-separator"}`}
     >
-      <Text className="text-foreground">{label}</Text>
+      <Text className="text-muted">{label}</Text>
       <Text className="shrink text-right text-foreground tabular-nums">{value}</Text>
     </View>
   );

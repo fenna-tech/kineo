@@ -10,7 +10,7 @@ import {
 } from "@kineo/shared";
 import { Button, Card, Input, Label, TextField, useToast, type InputRef } from "heroui-native";
 import { useRef, useState, type ComponentRef, type MutableRefObject } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { BillToSheet } from "@/components/bill-to-sheet";
 import { FundingChip } from "@/components/funding-chip";
@@ -67,9 +67,34 @@ function Problem({ message }: { message: string }) {
   );
 }
 
+/** A text link in the card's corner, such as Change or Edit details. */
+function CardLink({
+  label,
+  onPress,
+  expanded,
+}: {
+  label: string;
+  onPress: () => void;
+  expanded?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      {...(expanded === undefined ? {} : { accessibilityState: { expanded } })}
+      onPress={onPress}
+      // 20 tall as drawn; the hit area reaches 44.
+      hitSlop={12}
+      className="active:opacity-70"
+    >
+      <Text className="text-[13px] font-medium text-link">{label}</Text>
+    </Pressable>
+  );
+}
+
 /**
- * Who a draft invoice is billed to. A funded invoice shows the funding, the recipient and
- * each detail to fill in; a self-pay one shows the patient and their address. "Change"
+ * Who a draft invoice is billed to. A funded invoice shows the funding, then the recipient
+ * and the details on one line; Edit details opens a field for each (they open by themselves
+ * when one is missing). A self-pay one shows the patient and their address. "Change"
  * opens the choices. Problems that block sending show as soon as they exist, as on
  * desktop, so a missing detail is visible before Preview and send is tapped.
  */
@@ -97,6 +122,7 @@ export function BillToCard({
   const colors = useThemeColors();
   const [changing, setChanging] = useState(false);
   const [editingAddress, setEditingAddress] = useState(false);
+  const [editingDetails, setEditingDetails] = useState(false);
   const [address, setAddress] = useState("");
   const [savingAddress, setSavingAddress] = useState(false);
   // What's typed in each detail, until it's saved on leaving the field.
@@ -149,19 +175,31 @@ export function BillToCard({
   }
 
   const recipientProblem = problems.find((problem) => problem.target.kind === "recipient");
+  // A detail that blocks sending (or a date that can't be read) keeps the fields open.
+  const detailNeedsFixing =
+    problems.some((problem) => problem.target.kind === "detail") ||
+    Object.values(dateErrors).some(Boolean);
+  const showDetails = editingDetails || detailNeedsFixing;
+  const recipientLine =
+    billTo.kind === "funding"
+      ? [billTo.name, ...billTo.details.map((detail) => detail.value)]
+          .map((part) => part.trim())
+          .filter((part) => part !== "")
+          .join(" · ")
+      : "";
+  const canChange = billTo.kind === "funding" || hasFunding;
 
   return (
-    <Card accessibilityLabel="Bill to details" className="gap-2.5 p-4">
+    <Card accessibilityLabel="Bill to details" className="gap-2 p-4">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text className="text-[13px] font-medium text-muted">Bill to</Text>
+        {canChange ? <CardLink label="Change" onPress={() => setChanging(true)} /> : null}
+      </View>
       {billTo.kind === "funding" ? (
         <>
-          <View className="flex-row items-center justify-between gap-2">
-            <FundingChip variant="funding" label={billTo.fundingName} />
-            <Button variant="ghost" className="min-h-11" onPress={() => setChanging(true)}>
-              Change
-            </Button>
-          </View>
-          {billTo.name.trim() === "" ? null : (
-            <Text className="text-[15px] font-semibold text-foreground">{billTo.name}</Text>
+          <FundingChip variant="funding" label={billTo.fundingName} />
+          {recipientLine === "" ? null : (
+            <Text className="text-foreground tabular-nums">{recipientLine}</Text>
           )}
           {recipientProblem ? (
             <View
@@ -173,51 +211,59 @@ export function BillToCard({
               <Problem message={phoneProblemMessage(recipientProblem.message)} />
             </View>
           ) : null}
-          {billTo.details.map((detail) => {
-            const problem = problems.find(
-              (candidate) =>
-                candidate.target.kind === "detail" && candidate.target.detailId === detail.id,
-            );
-            const message = dateErrors[detail.id] ? DATE_MESSAGE : problem ? problem.message : null;
-            return (
-              <TextField key={detail.id} isInvalid={message !== null} isRequired>
-                <View className="flex-row items-baseline">
-                  <Label>{detail.label}</Label>
-                  <Text className="ml-1.5 text-[13px]" style={{ color: colors.placeholder }}>
-                    Required
-                  </Text>
-                </View>
-                <Input
-                  ref={(node: InputRef | null) => {
-                    focus.current.details[detail.id] = node;
-                  }}
-                  value={typed[detail.id] ?? detail.value}
-                  onChangeText={(value) =>
-                    setTyped((current) => ({ ...current, [detail.id]: value }))
-                  }
-                  onBlur={() => saveDetail(detail.id, detail.value)}
-                  autoComplete="off"
-                  autoCorrect={false}
-                  accessibilityLabel={detail.label}
-                  {...(message === null ? {} : { accessibilityHint: message })}
-                  style={{ fontVariant: ["tabular-nums"] }}
-                />
-                {message === null ? null : <Problem message={message} />}
-              </TextField>
-            );
-          })}
+          {billTo.details.length > 0 && !detailNeedsFixing ? (
+            <View className="self-start">
+              <CardLink
+                label={showDetails ? "Done" : "Edit details"}
+                expanded={showDetails}
+                onPress={() => setEditingDetails((open) => !open)}
+              />
+            </View>
+          ) : null}
+          {showDetails
+            ? billTo.details.map((detail) => {
+                const problem = problems.find(
+                  (candidate) =>
+                    candidate.target.kind === "detail" && candidate.target.detailId === detail.id,
+                );
+                const message = dateErrors[detail.id]
+                  ? DATE_MESSAGE
+                  : problem
+                    ? problem.message
+                    : null;
+                return (
+                  <TextField key={detail.id} isInvalid={message !== null} isRequired>
+                    <View className="flex-row items-baseline">
+                      <Label>{detail.label}</Label>
+                      <Text className="ml-1.5 text-[13px]" style={{ color: colors.placeholder }}>
+                        Required
+                      </Text>
+                    </View>
+                    <Input
+                      ref={(node: InputRef | null) => {
+                        focus.current.details[detail.id] = node;
+                      }}
+                      value={typed[detail.id] ?? detail.value}
+                      onChangeText={(value) =>
+                        setTyped((current) => ({ ...current, [detail.id]: value }))
+                      }
+                      onBlur={() => saveDetail(detail.id, detail.value)}
+                      autoComplete="off"
+                      autoCorrect={false}
+                      accessibilityLabel={detail.label}
+                      {...(message === null ? {} : { accessibilityHint: message })}
+                      style={{ fontVariant: ["tabular-nums"] }}
+                    />
+                    {message === null ? null : <Problem message={message} />}
+                  </TextField>
+                );
+              })
+            : null}
         </>
       ) : (
         <>
-          <View className="flex-row items-center justify-between gap-2">
-            <FundingChip variant="selfPay" label="Self-pay" />
-            {hasFunding ? (
-              <Button variant="ghost" className="min-h-11" onPress={() => setChanging(true)}>
-                Change
-              </Button>
-            ) : null}
-          </View>
-          <Text className="text-[15px] font-semibold text-foreground">{billTo.name}</Text>
+          <FundingChip variant="selfPay" label="Self-pay" />
+          <Text className="text-foreground">{billTo.name}</Text>
           {editingAddress ? (
             <View className="gap-2">
               <TextField>
