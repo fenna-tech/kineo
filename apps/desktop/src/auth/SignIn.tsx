@@ -9,6 +9,7 @@ import {
 import { Button, FieldError, Input, Label, TextField } from "@heroui/react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { PendingButton } from "../components/PendingButton";
+import { AuthBack, AuthCard, AuthHeading, OrDivider } from "./AuthCard";
 
 type Step = "email" | "code" | "password";
 
@@ -149,117 +150,122 @@ export function SignIn({
       autoFocus
     >
       <Label>Email</Label>
-      <Input className="h-11" autoComplete="email" />
+      <Input className="h-9" autoComplete="email" />
       <FieldError>{errorFor("email")}</FieldError>
     </TextField>
   );
 
   const formError = errorFor("form");
 
+  const newHere = (
+    <p className="flex items-center justify-center gap-1 text-sm text-muted">
+      New to Kineō?
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-8 px-1 font-medium text-accent"
+        onPress={onCreateAccount}
+      >
+        Create an account
+      </Button>
+    </p>
+  );
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-8 py-12 text-foreground">
-      <div className="flex w-full max-w-sm flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          <p className="text-sm text-muted">Kineō</p>
-          <h1 className="text-[28px] leading-tight font-semibold">
-            {step === "code" ? "Check your email" : "Sign in"}
-          </h1>
-          {step === "code" ? <p className="text-muted">We sent a code to {email.trim()}.</p> : null}
-        </div>
+    <AuthCard below={step === "email" ? newHere : undefined} legal={step === "email"}>
+      {step === "code" ? <AuthBack onPress={() => go("email")} /> : null}
+      <AuthHeading title={step === "code" ? "Check your email" : "Sign in"}>
+        {step === "code"
+          ? `We sent a code to ${email.trim()}.`
+          : "Notes and invoices for your practice, on this computer and your phone."}
+      </AuthHeading>
 
-        {step === "email" ? (
-          <form className="flex flex-col gap-5" onSubmit={sendCode} noValidate>
-            {emailField}
-            <Button type="submit" variant="primary" className="h-11 w-full" isPending={busy}>
-              Email me a code
-            </Button>
-            {google}
-            <Button variant="ghost" className="h-11 w-full" onPress={() => go("password")}>
-              Use a password instead
-            </Button>
-            <p className="flex items-center justify-center gap-1 text-sm text-muted">
-              New to Kineō?
-              <Button variant="ghost" className="h-11 px-1 text-accent" onPress={onCreateAccount}>
-                Create an account
-              </Button>
-            </p>
-          </form>
-        ) : null}
+      {step === "email" ? (
+        <form className="flex flex-col gap-4" onSubmit={sendCode} noValidate>
+          {emailField}
+          <Button type="submit" variant="primary" className="h-9 w-full" isPending={busy}>
+            Email me a code
+          </Button>
+          <OrDivider />
+          {google}
+          <Button variant="ghost" className="h-9 w-full" onPress={() => go("password")}>
+            Use a password instead
+          </Button>
+        </form>
+      ) : null}
 
-        {step === "code" ? (
-          <form className="flex flex-col gap-5" onSubmit={verifyCode} noValidate>
-            <TextField
-              isRequired
-              isInvalid={errorFor("code") !== null}
-              value={code}
-              onChange={(value) => {
-                setCode(value);
-                if (error?.field === "code") setError(null);
-              }}
-              autoFocus
-            >
-              <Label>Code</Label>
-              <Input className="h-11" inputMode="numeric" autoComplete="one-time-code" />
-              <FieldError>{errorFor("code")}</FieldError>
-            </TextField>
-            <PendingButton
-              type="submit"
-              variant="primary"
-              className="h-11 w-full"
-              pending={busy}
-              pendingLabel="Signing in…"
-            >
-              Sign in
-            </PendingButton>
-            <div className="flex justify-between">
-              <Button variant="ghost" className="h-11" onPress={() => go("email")}>
-                Use a different email
-              </Button>
-              <Button variant="ghost" className="h-11" isDisabled={busy} onPress={sendNewCode}>
-                Send a new code
-              </Button>
-            </div>
-          </form>
-        ) : null}
+      {step === "code" ? (
+        <form className="flex flex-col gap-4" onSubmit={verifyCode} noValidate>
+          <TextField
+            isRequired
+            isInvalid={errorFor("code") !== null}
+            value={code}
+            onChange={(value) => {
+              setCode(value);
+              if (error?.field === "code") setError(null);
+            }}
+            autoFocus
+          >
+            <Label>Code</Label>
+            <Input
+              className="h-9 text-center text-base font-semibold tracking-[0.4em] tabular-nums"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+            />
+            <FieldError>{errorFor("code")}</FieldError>
+          </TextField>
+          <PendingButton
+            type="submit"
+            variant="primary"
+            className="h-9 w-full"
+            pending={busy}
+            pendingLabel="Signing in…"
+          >
+            Sign in
+          </PendingButton>
+          <Button variant="ghost" className="h-9 w-full" isDisabled={busy} onPress={sendNewCode}>
+            Send a new code
+          </Button>
+        </form>
+      ) : null}
 
-        {step === "password" ? (
-          <form className="flex flex-col gap-5" onSubmit={signInWithPassword} noValidate>
-            {emailField}
-            <TextField
-              isRequired
-              type="password"
-              isInvalid={errorFor("password") !== null}
-              value={password}
-              onChange={(value) => {
-                setPassword(value);
-                if (error?.field === "password") setError(null);
-              }}
-            >
-              <Label>Password</Label>
-              <Input className="h-11" autoComplete="current-password" />
-              <FieldError>{errorFor("password")}</FieldError>
-            </TextField>
-            <PendingButton
-              type="submit"
-              variant="primary"
-              className="h-11 w-full"
-              pending={busy}
-              pendingLabel="Signing in…"
-            >
-              Sign in
-            </PendingButton>
-            <Button variant="ghost" className="h-11 w-full" onPress={() => go("email")}>
-              Email me a code instead
-            </Button>
-          </form>
-        ) : null}
+      {step === "password" ? (
+        <form className="flex flex-col gap-4" onSubmit={signInWithPassword} noValidate>
+          {emailField}
+          <TextField
+            isRequired
+            type="password"
+            isInvalid={errorFor("password") !== null}
+            value={password}
+            onChange={(value) => {
+              setPassword(value);
+              if (error?.field === "password") setError(null);
+            }}
+          >
+            <Label>Password</Label>
+            <Input className="h-9" autoComplete="current-password" />
+            <FieldError>{errorFor("password")}</FieldError>
+          </TextField>
+          <PendingButton
+            type="submit"
+            variant="primary"
+            className="h-9 w-full"
+            pending={busy}
+            pendingLabel="Signing in…"
+          >
+            Sign in
+          </PendingButton>
+          <Button variant="ghost" className="h-9 w-full" onPress={() => go("email")}>
+            Email me a code instead
+          </Button>
+        </form>
+      ) : null}
 
-        {formError ? (
-          <p role="alert" className="text-sm text-danger">
-            {formError}
-          </p>
-        ) : null}
-      </div>
-    </main>
+      {formError ? (
+        <p role="alert" className="text-sm text-danger">
+          {formError}
+        </p>
+      ) : null}
+    </AuthCard>
   );
 }

@@ -39,7 +39,7 @@ export function ContinueWithGoogle({
   return (
     <PendingButton
       variant="secondary"
-      className="h-11 w-full"
+      className="h-9 w-full"
       pending={opening}
       pendingLabel="Opening Google…"
       onPress={() => void continueWithGoogle()}

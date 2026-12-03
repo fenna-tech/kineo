@@ -281,7 +281,7 @@ describe("Sign in with an email code", () => {
     const user = renderGate();
     await user.type(screen.getByRole("textbox", { name: /Email/ }), "sky@example.com");
     await user.click(screen.getByRole("button", { name: "Email me a code" }));
-    await user.click(await screen.findByRole("button", { name: "Use a different email" }));
+    await user.click(await screen.findByRole("button", { name: "Back" }));
 
     expect(screen.getByRole("heading", { name: "Sign in" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: /Email/ })).toHaveProperty(

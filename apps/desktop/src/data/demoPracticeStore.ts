@@ -109,6 +109,8 @@ export class DemoPracticeStore implements PracticeStore {
     this.run(() => this.demo.saveSettings(input));
   saveInvoiceStyle: PracticeStore["saveInvoiceStyle"] = (input) =>
     this.run(() => this.demo.saveInvoiceStyle(input));
+  completeOnboarding: PracticeStore["completeOnboarding"] = (input) =>
+    this.run(() => this.demo.completeOnboarding(input));
 
   uploadLogo: PracticeStore["uploadLogo"] = async (file) => {
     const problem = logoFileError(file);

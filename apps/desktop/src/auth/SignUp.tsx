@@ -8,6 +8,7 @@ import {
   type SignUpErrorField,
 } from "@kineo/shared";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { AuthBack, AuthCard, AuthHeading, OrDivider } from "./AuthCard";
 import { rememberSignUpName } from "./signUpName";
 import { TermsAgreement } from "./TermsAgreement";
 
@@ -109,105 +110,100 @@ export function SignUp({
   const formError = errorFor("form");
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-8 py-12 text-foreground">
-      <div className="flex w-full max-w-sm flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          <p className="text-sm text-muted">Kineō</p>
-          <h1 className="text-[28px] leading-tight font-semibold">
-            {step === "code" ? "Check your email" : "Create your account"}
-          </h1>
-          {step === "code" ? <p className="text-muted">We sent a code to {email.trim()}.</p> : null}
-        </div>
+    <AuthCard legal={step === "details"}>
+      {step === "code" ? (
+        <AuthBack
+          onPress={() => {
+            setErrors([]);
+            setStep("details");
+          }}
+        />
+      ) : null}
+      <AuthHeading title={step === "code" ? "Check your email" : "Create your account"}>
+        {step === "code" ? `We sent a code to ${email.trim()}.` : undefined}
+      </AuthHeading>
 
-        {step === "details" ? (
-          <form className="flex flex-col gap-5" onSubmit={sendCode} noValidate>
-            <TextField
-              isRequired
-              isInvalid={errorFor("fullName") !== null}
-              value={fullName}
-              onChange={(value) => {
-                setFullName(value);
-                clear("fullName");
-              }}
-              autoFocus
-            >
-              <Label>Full name</Label>
-              <Input className="h-11" autoComplete="name" />
-              <FieldError>{errorFor("fullName")}</FieldError>
-            </TextField>
-            <TextField
-              isRequired
-              type="email"
-              isInvalid={errorFor("email") !== null}
-              value={email}
-              onChange={(value) => {
-                setEmail(value);
-                clear("email");
-              }}
-            >
-              <Label>Email</Label>
-              <Input className="h-11" autoComplete="email" />
-              <FieldError>{errorFor("email")}</FieldError>
-            </TextField>
-            <TermsAgreement
-              agreed={agreed}
-              onChange={(selected) => {
-                setAgreed(selected);
-                clear("consent");
-              }}
-              error={errorFor("consent")}
+      {step === "details" ? (
+        <form className="flex flex-col gap-4" onSubmit={sendCode} noValidate>
+          <TextField
+            isRequired
+            isInvalid={errorFor("fullName") !== null}
+            value={fullName}
+            onChange={(value) => {
+              setFullName(value);
+              clear("fullName");
+            }}
+            autoFocus
+          >
+            <Label>Full name</Label>
+            <Input className="h-9" autoComplete="name" />
+            <FieldError>{errorFor("fullName")}</FieldError>
+          </TextField>
+          <TextField
+            isRequired
+            type="email"
+            isInvalid={errorFor("email") !== null}
+            value={email}
+            onChange={(value) => {
+              setEmail(value);
+              clear("email");
+            }}
+          >
+            <Label>Email</Label>
+            <Input className="h-9" autoComplete="email" />
+            <FieldError>{errorFor("email")}</FieldError>
+          </TextField>
+          <TermsAgreement
+            agreed={agreed}
+            onChange={(selected) => {
+              setAgreed(selected);
+              clear("consent");
+            }}
+            error={errorFor("consent")}
+          />
+          <Button type="submit" variant="primary" className="h-9 w-full" isPending={busy}>
+            Email me a code
+          </Button>
+          <OrDivider />
+          {google}
+          <Button variant="ghost" className="h-9 w-full" onPress={onSignIn}>
+            I already have an account
+          </Button>
+        </form>
+      ) : (
+        <form className="flex flex-col gap-4" onSubmit={createAccount} noValidate>
+          <TextField
+            isRequired
+            isInvalid={errorFor("code") !== null}
+            value={code}
+            onChange={(value) => {
+              setCode(value);
+              clear("code");
+            }}
+            autoFocus
+          >
+            <Label>Code</Label>
+            <Input
+              className="h-9 text-center text-base font-semibold tracking-[0.4em] tabular-nums"
+              inputMode="numeric"
+              autoComplete="one-time-code"
             />
-            <Button type="submit" variant="primary" className="h-11 w-full" isPending={busy}>
-              Email me a code
-            </Button>
-            {google}
-            <Button variant="ghost" className="h-11 w-full" onPress={onSignIn}>
-              I already have an account
-            </Button>
-          </form>
-        ) : (
-          <form className="flex flex-col gap-5" onSubmit={createAccount} noValidate>
-            <TextField
-              isRequired
-              isInvalid={errorFor("code") !== null}
-              value={code}
-              onChange={(value) => {
-                setCode(value);
-                clear("code");
-              }}
-              autoFocus
-            >
-              <Label>Code</Label>
-              <Input className="h-11" inputMode="numeric" autoComplete="one-time-code" />
-              <FieldError>{errorFor("code")}</FieldError>
-            </TextField>
-            <Button type="submit" variant="primary" className="h-11 w-full" isPending={busy}>
-              Create account
-            </Button>
-            <div className="flex justify-between">
-              <Button
-                variant="ghost"
-                className="h-11"
-                onPress={() => {
-                  setErrors([]);
-                  setStep("details");
-                }}
-              >
-                Use a different email
-              </Button>
-              <Button variant="ghost" className="h-11" isDisabled={busy} onPress={sendNewCode}>
-                Send a new code
-              </Button>
-            </div>
-          </form>
-        )}
+            <FieldError>{errorFor("code")}</FieldError>
+          </TextField>
+          <Button type="submit" variant="primary" className="h-9 w-full" isPending={busy}>
+            Create account
+          </Button>
+          <Button variant="ghost" className="h-9 w-full" isDisabled={busy} onPress={sendNewCode}>
+            Send a new code
+          </Button>
+        </form>
+      )}
 
-        {formError ? (
-          <p role="alert" className="text-sm text-danger">
-            {formError}
-          </p>
-        ) : null}
-      </div>
-    </main>
+      {formError ? (
+        <p role="alert" className="text-sm text-danger">
+          {formError}
+        </p>
+      ) : null}
+    </AuthCard>
   );
 }

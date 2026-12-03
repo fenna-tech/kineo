@@ -1,4 +1,5 @@
 import { useAuth, useClerk } from "@clerk/react";
+import { CloudSlash } from "@gravity-ui/icons";
 import { Button } from "@heroui/react";
 import { clerkErrorDetails, SIGN_IN_TEXT_AFTER_MS, signInError, signUpError } from "@kineo/shared";
 import { isTauri } from "@tauri-apps/api/core";
@@ -6,6 +7,7 @@ import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Splash } from "../components/Splash";
 import { useElapsed } from "../components/useElapsed";
+import { AuthCard } from "./AuthCard";
 import { ContinueWithGoogle } from "./ContinueWithGoogle";
 import { finishGoogleSignIn, nonceFromCallback } from "./googleSignIn";
 import { GoogleTerms } from "./GoogleTerms";
@@ -125,22 +127,31 @@ export function AuthGate({ children }: { children: ReactNode }) {
 function CheckingSignIn() {
   const slow = useElapsed(SIGN_IN_TEXT_AFTER_MS);
   return (
-    <Splash label="Loading">{slow ? <p className="text-muted">Signing you in</p> : null}</Splash>
+    <Splash label="Loading">
+      {slow ? <p className="text-sm text-muted">Signing you in</p> : null}
+    </Splash>
   );
 }
 
 function SignInUnavailable() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-8 text-foreground">
-      <div className="flex max-w-sm flex-col items-start gap-4">
-        <h1 className="text-[28px] leading-tight font-semibold">Can't reach sign-in</h1>
-        <p className="text-muted">
-          Kineō needs an internet connection to sign in. Check your connection, then try again.
+    <AuthCard>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <span
+          aria-hidden
+          className="flex size-9 items-center justify-center rounded-full bg-danger/10 text-danger"
+        >
+          <CloudSlash width={18} height={18} />
+        </span>
+        <h1 className="text-xl leading-7 font-semibold">Can't reach sign-in</h1>
+        <p className="text-sm text-muted">
+          Check your internet connection, then try again. Your notes and invoices on this computer
+          are safe.
         </p>
-        <Button variant="primary" className="h-11 px-5" onPress={() => window.location.reload()}>
+        <Button variant="primary" className="h-9 px-4" onPress={() => window.location.reload()}>
           Try again
         </Button>
       </div>
-    </main>
+    </AuthCard>
   );
 }

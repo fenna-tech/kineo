@@ -18,7 +18,7 @@ export function TermsAgreement({
     <div className="flex flex-col gap-1">
       <Checkbox isSelected={agreed} isInvalid={error !== null} onChange={onChange}>
         {/* Content is the clickable label, so the box goes inside it. */}
-        <Checkbox.Content className="flex min-h-11 flex-row items-center gap-3">
+        <Checkbox.Content className="flex min-h-9 flex-row items-center gap-3">
           <Checkbox.Control className="border-muted in-data-[selected=true]:border-transparent">
             <Checkbox.Indicator />
           </Checkbox.Control>
@@ -32,7 +32,7 @@ export function TermsAgreement({
             {index > 0 ? "and" : null}
             <Button
               variant="ghost"
-              className="h-11 px-1 text-accent"
+              className="h-8 px-1 text-accent"
               onPress={() => openInBrowser(link.href)}
             >
               {link.label === "Privacy" ? "Privacy policy" : link.label}

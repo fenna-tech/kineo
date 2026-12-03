@@ -1,4 +1,5 @@
 import {
+  BUILT_IN_TEMPLATES,
   DEFAULT_INVOICE_NUMBER_FORMAT,
   FundingRuleError,
   InvoiceRuleError,
@@ -1217,5 +1218,62 @@ describe("DemoStore Bill to", () => {
       fundingName: "Renamed",
       name: "New Recipient",
     });
+  });
+});
+
+describe("DemoStore onboarding", () => {
+  const choices = {
+    practiceType: "care_home" as const,
+    personTerm: null,
+    patientFieldGroups: null,
+    billingPayers: ["family" as const, "funder" as const],
+    invoiceFrequency: "monthly" as const,
+    draftDay: 5,
+  };
+
+  function newAccount(): DemoState {
+    const state = createDemoState();
+    return {
+      ...state,
+      patients: [],
+      visits: [],
+      visitItems: [],
+      invoices: [],
+      lineItems: [],
+      noteTemplates: [],
+      settings: { ...state.settings, onboardedAt: null },
+    };
+  }
+
+  it("saves the choices, marks the practice as set up and adds its templates", () => {
+    const store = testStore(newAccount());
+    const saved = store.completeOnboarding(choices);
+    expect(saved).toMatchObject({ ...choices, onboardedAt: NOW });
+    const { noteTemplates } = store.getState();
+    expect(noteTemplates.map((template) => template.name)).toEqual(
+      BUILT_IN_TEMPLATES.care_home.map((template) => template.name),
+    );
+    expect(store.getState().settings.onboardedAt).toBe(NOW);
+  });
+
+  it("keeps templates the practice already has and the date it was set up", () => {
+    const state = newAccount();
+    const existing = createDemoState().noteTemplates;
+    const store = testStore({
+      ...state,
+      noteTemplates: existing,
+      settings: { ...state.settings, onboardedAt: "2026-10-01T16:00:00Z" },
+    });
+    store.completeOnboarding(choices);
+    expect(store.getState().noteTemplates).toEqual(existing);
+    expect(store.getState().settings.onboardedAt).toBe("2026-10-01T16:00:00Z");
+  });
+
+  it("refuses no payers or a draft day outside 1 to 28, changing nothing", () => {
+    const store = testStore(newAccount());
+    expect(() => store.completeOnboarding({ ...choices, billingPayers: [] })).toThrow(StoreError);
+    expect(() => store.completeOnboarding({ ...choices, draftDay: 29 })).toThrow(StoreError);
+    expect(store.getState().settings.onboardedAt).toBeNull();
+    expect(store.getState().noteTemplates).toEqual([]);
   });
 });
