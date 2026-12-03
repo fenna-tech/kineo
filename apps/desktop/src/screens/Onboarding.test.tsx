@@ -15,6 +15,7 @@ function newAccount() {
     visitItems: [],
     invoices: [],
     lineItems: [],
+    priceItems: [],
     noteTemplates: [],
     settings: { ...state.settings, onboardedAt: null },
   });
@@ -32,6 +33,22 @@ function renderGate(demo: DemoStore) {
 }
 
 describe("Onboarding gate", () => {
+  it("skips an account that already has a price list, even before onboarded_at has synced", () => {
+    const state = createDemoState();
+    renderGate(
+      new DemoStore({
+        ...state,
+        patients: [],
+        visits: [],
+        visitItems: [],
+        invoices: [],
+        lineItems: [],
+        settings: { ...state.settings, onboardedAt: null },
+      }),
+    );
+    expect(screen.queryByText("Step 1 of 3")).toBeNull();
+  });
+
   it("shows for a new account", () => {
     renderGate(newAccount());
     expect(screen.getByRole("heading", { name: "What kind of practice is this?" })).toBeTruthy();

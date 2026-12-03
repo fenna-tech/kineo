@@ -546,9 +546,8 @@ export function Onboarding() {
             <Heading title="How do you bill?">
               We set these as defaults. Each {words.singular} can have their own payer and funding.
             </Heading>
-            <fieldset className={CARD}>
-              <legend className="sr-only">Who usually pays?</legend>
-              <h2 className="text-base font-semibold" aria-hidden>
+            <fieldset className={CARD} aria-labelledby="onboarding-payers">
+              <h2 id="onboarding-payers" className="text-base font-semibold">
                 Who usually pays?
               </h2>
               <div className="grid grid-cols-2 gap-3 max-[900px]:grid-cols-1">
