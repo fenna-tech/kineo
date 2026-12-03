@@ -1,44 +1,55 @@
 /**
  * Kineō design tokens, shared by the desktop (HeroUI) and phone (HeroUI Native)
- * themes. Values come from docs/design-brief.md. `heroui.css` applies them to
- * HeroUI v3 and `heroui-native.css` to HeroUI Native; tests keep them in sync.
+ * themes. Values come from the root DESIGN.md (the Figma "Tokens & DESIGN.md" page):
+ * warm OKLCH neutrals (hue 75) and one teal accent (hue 182). `heroui.css` applies them
+ * to HeroUI v3 and `heroui-native.css` to HeroUI Native; tests keep them in sync.
  */
 
 export const colors = {
-  /** Brand colour: focus borders, active tab, icons, chips. Not for text (3.9:1 on the page). */
-  primary: "#0284C7",
-  /**
-   * Primary buttons and text links. Darker than `primary` so white button text and
-   * link text reach 4.5:1.
-   */
-  primaryStrong: "#0369A1",
-  /** Hover on primary buttons and links. */
-  primaryStrongHover: "#075985",
-  /** Text on top of `primaryStrong` (buttons). */
+  /** Accent: focus rings, the active nav item, selected controls, icons (accent/fill). */
+  primary: "#007A6B",
+  /** Primary buttons and text links (accent/fill): white text on it is 5.17:1. */
+  primaryStrong: "#007A6B",
+  /** Hover on primary buttons and links (accent/hover). */
+  primaryStrongHover: "#006255",
+  /** Text on top of `primaryStrong` (accent/ink). */
   onPrimary: "#FFFFFF",
-  /** Text on the light tint (chips, status tags). */
-  textOnTint: "#075985",
-  tint: "#E0F2FE",
-  pageBackground: "#F7FBFF",
-  /** Cards and other raised surfaces. */
+  /** Accent text on the light tint (accent/text): 6.74:1. */
+  textOnTint: "#006255",
+  /** Selected rows, chosen options, info callouts (accent/tint). */
+  tint: "#E7FAF6",
+  /** Page background (bg/page). */
+  pageBackground: "#FBFAF8",
+  /** Cards, tables, dialogs (bg/surface). */
   surface: "#FFFFFF",
-  text: "#11181C",
-  mutedText: "#71717A",
-  border: "#E4E4E7",
-  /** Grey fill of inputs at rest; they turn `surface` with a `primary` border on focus. */
-  inputFill: "#F4F4F5",
-  /** Placeholder text inside inputs; darker than `mutedText` to reach 4.5:1 on `inputFill`. */
-  placeholder: "#67676F",
-  error: "#B42318",
+  /** Quiet panels, table headers, segmented controls (bg/subtle). */
+  subtle: "#F4F2EF",
+  /** Hover fill, skeletons, progress tracks (bg/muted). */
+  muted: "#ECE9E5",
+  /** The desktop sidebar (bg/sidebar). */
+  sidebar: "#F4F2EF",
+  /** Body text (text/primary): 17.16:1 on the page. */
+  text: "#191713",
+  /** Secondary text (text/secondary): 6.87:1 on the page. */
+  mutedText: "#5B5752",
+  /** Dividers, card and table borders (border/subtle). */
+  border: "#E3DFDA",
+  /** Hovered borders, secondary button outlines (border/strong). */
+  borderStrong: "#CECAC4",
+  /** Input fill at rest (bg/subtle); inputs turn `surface` with an accent border on focus. */
+  inputFill: "#F4F2EF",
+  /** Placeholder text (text/placeholder): 5.03:1 on `inputFill`. */
+  placeholder: "#6B6761",
+  error: "#B02B27",
   onError: "#FFFFFF",
-  /** Light background behind `error` text (inline errors, the error tag). */
-  errorTint: "#FEE4E2",
-  /** Input border, switch off track and funding chip outline: 3.24:1 on inputFill, 3.56:1 on surface. */
-  inputEdge: "#878791",
-  /** Track of a switch that's off: 3:1 on surface, so it doesn't vanish on a card. Same as `inputEdge`. */
-  controlTrack: "#878791",
-  /** Funding chip text: 10:1 on page and surface. */
-  chipText: "#3F3F46",
+  /** Light background behind `error` text (status/error-bg). */
+  errorTint: "#FFEDEB",
+  /** Input border at rest (border/input). */
+  inputEdge: "#A29E98",
+  /** Track of a switch that's off: 3:1 on a card, so it doesn't vanish (text/placeholder). */
+  controlTrack: "#6B6761",
+  /** Funding chip text (text/secondary). */
+  chipText: "#5B5752",
 } as const;
 
 /**
@@ -47,12 +58,12 @@ export const colors = {
  * never depends on colour alone.
  */
 export const statusTags = {
-  notInvoiced: { label: "Not invoiced", text: "#3F3F46", background: "#F4F4F5" },
-  draft: { label: "Draft", text: colors.textOnTint, background: colors.tint },
-  sent: { label: "Waiting on payment", text: "#92400E", background: "#FEF3C7" },
-  paid: { label: "Paid", text: "#166534", background: "#DCFCE7" },
-  cancelled: { label: "Cancelled", text: "#52525B", background: "#E4E4E7" },
-  error: { label: "Error", text: colors.error, background: colors.errorTint },
+  notInvoiced: { label: "Not invoiced", text: "#5B5752", background: "#F4F2EF" },
+  draft: { label: "Draft", text: "#246099", background: "#E9F5FF" },
+  sent: { label: "Waiting on payment", text: "#8A5600", background: "#FFF4D7" },
+  paid: { label: "Paid", text: "#196632", background: "#E6FAE9" },
+  cancelled: { label: "Cancelled", text: "#5B5752", background: "#ECE9E5" },
+  error: { label: "Error", text: "#B02B27", background: "#FFEDEB" },
 } as const;
 
 export type StatusTagToken = keyof typeof statusTags;
@@ -66,49 +77,46 @@ export function statusTagFor(status: TaggedStatus): Exclude<StatusTagToken, "err
 }
 
 /**
- * Dark palette, with the same roles as `colors`. A blue-tinted near-black page;
- * cards are lighter surfaces with a 1px ring rather than shadows. The sky accent
- * is lighter, so buttons use dark text on it. Invoices and invoice previews stay
- * on white paper with their light colours in both modes.
+ * Dark palette, with the same roles as `colors`: warm near-black pages, surfaces
+ * with a 1px ring rather than shadows, and a lighter teal with dark ink on buttons.
+ * Invoices and invoice previews stay on white paper with their light colours.
  */
 export const darkColors = {
-  /** Focus borders, active tab, icons. 8:1 on surface. */
-  primary: "#38BDF8",
-  /** Primary buttons and text links. */
-  primaryStrong: "#38BDF8",
-  primaryStrongHover: "#7DD3FC",
-  /** Text on top of `primaryStrong` (buttons): dark, since white fails on the light accent. */
-  onPrimary: "#082F49",
-  textOnTint: "#BAE6FD",
-  tint: "#0C4A6E",
-  pageBackground: "#0B1117",
-  /** Cards and other raised surfaces. */
-  surface: "#151C24",
-  text: "#E6EDF3",
-  mutedText: "#9AA4AF",
-  /** Dividers and card rings. */
-  border: "#2B3540",
-  inputFill: "#232D38",
-  placeholder: "#8B95A0",
-  error: "#FCA5A5",
-  onError: "#450A0A",
-  errorTint: "#450A0A",
-  /** Input border, switch off track and funding chip outline: 3.03:1 on inputFill, 3.72:1 on surface. */
-  inputEdge: "#6B7684",
-  /** Track of a switch that's off: 3:1 on surface, so it doesn't vanish on a card. */
-  controlTrack: "#6B7684",
-  /** Funding chip text. */
-  chipText: "#D4D4D8",
+  primary: "#2BB39F",
+  primaryStrong: "#2BB39F",
+  primaryStrongHover: "#4CC7B4",
+  /** Dark ink on the light teal: 5.90:1. */
+  onPrimary: "#062A24",
+  textOnTint: "#7DDBCB",
+  tint: "#12302B",
+  pageBackground: "#141311",
+  surface: "#1C1B18",
+  subtle: "#25231F",
+  muted: "#2E2B27",
+  sidebar: "#181714",
+  text: "#F2F0EC",
+  mutedText: "#A9A49C",
+  border: "#33302B",
+  borderStrong: "#4A4640",
+  inputFill: "#25231F",
+  placeholder: "#96918A",
+  error: "#F59A93",
+  onError: "#3A1715",
+  errorTint: "#3A1715",
+  inputEdge: "#6E6962",
+  /** Switch off track: the input edge, 3.17:1 on a card and 4.78:1 under the knob. */
+  controlTrack: "#6E6962",
+  chipText: "#A9A49C",
 } as const satisfies Record<ColorToken, string>;
 
 /** Status tags for the dark palette: dark fills with light text, same hues as `statusTags`. */
 export const darkStatusTags = {
-  notInvoiced: { label: "Not invoiced", text: "#D4D4D8", background: "#232D38" },
-  draft: { label: "Draft", text: darkColors.textOnTint, background: darkColors.tint },
-  sent: { label: "Waiting on payment", text: "#FCD34D", background: "#422006" },
-  paid: { label: "Paid", text: "#86EFAC", background: "#052E16" },
-  cancelled: { label: "Cancelled", text: "#E4E4E7", background: "#3F3F46" },
-  error: { label: "Error", text: darkColors.error, background: darkColors.errorTint },
+  notInvoiced: { label: "Not invoiced", text: "#A9A49C", background: "#25231F" },
+  draft: { label: "Draft", text: "#8CC4F5", background: "#15263A" },
+  sent: { label: "Waiting on payment", text: "#F2C46B", background: "#33270E" },
+  paid: { label: "Paid", text: "#7FD69A", background: "#12301B" },
+  cancelled: { label: "Cancelled", text: "#A9A49C", background: "#2E2B27" },
+  error: { label: "Error", text: "#F59A93", background: "#3A1715" },
 } as const satisfies Record<StatusTagToken, { label: string; text: string; background: string }>;
 
 export type ColorScheme = "light" | "dark";
@@ -142,37 +150,67 @@ export const statusTagIcons = {
   { circle: "dashed" | "solid" | null; path: string | null }
 >;
 
-/** Corner radius in px. Cards and inputs use 12–16px; chips and tags are pills. */
+/**
+ * Corner radius in px (DESIGN.md §4): 6 for controls (inputs, buttons), 8 for cards
+ * and tables, 12 for dialogs and sheets, and pills for tags and chips.
+ */
 export const radius = {
-  /** Inputs, buttons, small cards. */
-  md: 12,
-  /** Cards and sheets. */
-  lg: 16,
+  sm: 4,
+  /** Inputs, buttons, segmented controls. */
+  md: 6,
+  /** Cards and tables. */
+  lg: 8,
+  /** Dialogs, sheets, popovers. */
+  xl: 12,
   /** Chips and status tags. */
   pill: 9999,
 } as const;
 
+/** 4-pt spacing scale (DESIGN.md §4). */
+export const space = [4, 8, 12, 16, 20, 24, 32, 40, 48] as const;
+
+/**
+ * IBM Plex Sans (400, 500, 600). Amounts, dates, quantities and invoice numbers use
+ * tabular figures (`font-variant-numeric: tabular-nums`, `fontVariant: ["tabular-nums"]`).
+ */
 export const font = {
-  family: "Inter",
+  family: "IBM Plex Sans",
   /** Full CSS stack, with system fallbacks. */
-  stack: '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+  stack:
+    '"IBM Plex Sans Variable", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
+} as const;
+
+/** The type scale (DESIGN.md §3): size / line height in px and weight. */
+export const typeScale = {
+  display: { size: 28, lineHeight: 36, weight: 600, letterSpacing: -0.3 },
+  title: { size: 20, lineHeight: 28, weight: 600, letterSpacing: 0 },
+  heading: { size: 16, lineHeight: 24, weight: 600, letterSpacing: 0 },
+  body: { size: 14, lineHeight: 20, weight: 400, letterSpacing: 0 },
+  bodyStrong: { size: 14, lineHeight: 20, weight: 500, letterSpacing: 0 },
+  label: { size: 13, lineHeight: 18, weight: 500, letterSpacing: 0 },
+  caption: { size: 12, lineHeight: 16, weight: 400, letterSpacing: 0 },
+  numeric: { size: 14, lineHeight: 20, weight: 500, letterSpacing: 0 },
+  numericLarge: { size: 32, lineHeight: 40, weight: 600, letterSpacing: 0 },
 } as const;
 
 /**
- * Names the phone app loads Inter's static weights under (with expo-font), and that
- * `heroui-native.css` refers to. React Native picks a font by name, not weight.
+ * Names the phone app loads IBM Plex Sans's static weights under (with expo-font), and
+ * that `heroui-native.css` refers to. React Native picks a font by name, not weight.
  */
 export const nativeFontFaces = {
-  normal: "Inter-Regular",
-  medium: "Inter-Medium",
-  semibold: "Inter-SemiBold",
-  bold: "Inter-Bold",
+  normal: "IBMPlexSans-Regular",
+  medium: "IBMPlexSans-Medium",
+  semibold: "IBMPlexSans-SemiBold",
+  bold: "IBMPlexSans-Bold",
 } as const;
 
-/** Soft shadows for cards and overlays. */
+/**
+ * Cards and tables use a 1px `border` ring, not a shadow (DESIGN.md §4). Shadows are
+ * only for menus, dialogs and toasts.
+ */
 export const shadows = {
-  card: "0 1px 2px 0 rgba(17, 24, 28, 0.04), 0 2px 8px 0 rgba(17, 24, 28, 0.06)",
-  overlay: "0 4px 12px 0 rgba(17, 24, 28, 0.08), 0 16px 32px 0 rgba(17, 24, 28, 0.10)",
+  card: "0 0 0 1px #E3DFDA",
+  overlay: "0 4px 12px 0 rgba(25, 23, 19, 0.08), 0 16px 32px 0 rgba(25, 23, 19, 0.12)",
 } as const;
 
 /** Smallest touch target in px (design rule). */
@@ -194,10 +232,14 @@ export const invoiceAccents = {
 
 /**
  * Invoice style fonts. "Clean" is Inter and "Nunito" is Nunito, both bundled with
- * the desktop app as variable fonts; "Serif" uses system serif fonts.
+ * the desktop app as variable fonts; "Serif" uses system serif fonts. Invoices keep
+ * Inter for "Clean" so sent invoices look the same after the app moved to IBM Plex Sans.
  */
 export const invoiceFonts = {
-  clean: { label: "Clean", stack: font.stack },
+  clean: {
+    label: "Clean",
+    stack: '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+  },
   serif: { label: "Serif", stack: 'Georgia, Cambria, "Times New Roman", serif' },
   nunito: {
     label: "Nunito",

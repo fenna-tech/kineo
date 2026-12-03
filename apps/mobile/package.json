@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@clerk/expo": "4.15.1",
-    "@expo-google-fonts/inter": "^0.4.2",
+    "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
     "@gorhom/bottom-sheet": "^5.2.14",
     "@kineo/data": "workspace:*",
     "@kineo/invoice-template": "workspace:*",
