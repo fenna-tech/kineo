@@ -1,3 +1,4 @@
+import type { VisitItemDraft, VisitSections } from "@kineo/shared";
 import {
   PracticeWriter,
   RowError,
@@ -5,6 +6,7 @@ import {
   watchPracticeData,
   type PracticeData,
   type ProfileSettingsInput,
+  type StructuredNote,
   type WatchableDatabase,
   type WritableDatabase,
   type WriteEnvironment,
@@ -112,6 +114,26 @@ export class PracticeStore {
    */
   completeOnboarding(input: ProfileSettingsInput) {
     return this.writer.completeOnboarding(input);
+  }
+
+  /**
+   * Saves a note as a new visit on `visitDate` (YYYY-MM-DD; today when left out), with
+   * its items. With `structured`, the note was written in a template's sections: they
+   * are kept as written and the plain note is filled from them (`note` is ignored).
+   */
+  saveVisit(
+    patientId: string,
+    note: string,
+    visitDate?: string,
+    items?: readonly VisitItemDraft[],
+    structured?: StructuredNote,
+  ) {
+    return this.writer.saveVisit(patientId, note, visitDate, items, structured);
+  }
+
+  /** Rewrites a visit's structured note (template and sections). Refused once paid. */
+  saveVisitSections(visitId: string, templateId: string, sections: NonNullable<VisitSections>) {
+    return this.writer.saveVisitSections(visitId, templateId, sections);
   }
 
   getState = (): PracticeState => this.state;

@@ -1,4 +1,9 @@
-import { patientDetailsErrors, type PatientDetailsErrors } from "@kineo/shared";
+import {
+  patientDetailsErrors,
+  personWords,
+  resolvedPersonTerm,
+  type PatientDetailsErrors,
+} from "@kineo/shared";
 import { router } from "expo-router";
 import { FieldError, Input, type InputRef, Label, TextField, useToast } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
@@ -15,7 +20,7 @@ import { FormSkeleton } from "@/components/skeletons";
 import { PracticeGate, usePracticeData, usePracticeWriter } from "@/data/practice-data";
 import { userMessage } from "@/utils/user-message";
 
-const SAVE_FAILED = "The patient couldn't be saved. Try again.";
+const SAVE_FAILED = "This person couldn't be saved. Try again.";
 
 /**
  * New patient: name, an optional reason for visit and their information (email and
@@ -24,7 +29,8 @@ const SAVE_FAILED = "The patient couldn't be saved. Try again.";
  */
 function NewPatientScreen({ name = "" }: { name?: string }) {
   const writer = usePracticeWriter();
-  const { patients } = usePracticeData();
+  const { patients, settings } = usePracticeData();
+  const words = personWords(resolvedPersonTerm(settings));
   const { toast } = useToast();
   const [fullName, setFullName] = useState(() => name.trim());
   const [reason, setReason] = useState("");
@@ -41,9 +47,9 @@ function NewPatientScreen({ name = "" }: { name?: string }) {
   useEffect(() => {
     if (!added || addedId === null || opened.current) return;
     opened.current = true;
-    toast.show("Patient added");
+    toast.show(`${words.Singular} added`);
     router.replace({ pathname: "/patient/[id]", params: { id: addedId } });
-  }, [added, addedId, toast]);
+  }, [added, addedId, toast, words.Singular]);
 
   async function save() {
     if (saving) return;
@@ -65,12 +71,12 @@ function NewPatientScreen({ name = "" }: { name?: string }) {
   return (
     <Screen
       back
-      title="New patient"
+      title={`New ${words.singular}`}
       footer={
         <PendingButton
           pending={saving}
           pendingLabel="Saving…"
-          label="Add patient"
+          label={`Add ${words.singular}`}
           className="min-h-12 w-full"
           onPress={() => void save()}
         />

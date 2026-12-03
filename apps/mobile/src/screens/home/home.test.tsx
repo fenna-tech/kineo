@@ -38,10 +38,22 @@ function renderHome(data: PracticeData = createDemoPractice()) {
 }
 
 describe("Home", () => {
-  it("asks who you're seeing, with today's date", async () => {
+  it("asks who you're seeing, with search and no add button beside it", async () => {
     await renderHome();
     expect(screen.getByRole("header", { name: "Who are you seeing?" })).toBeTruthy();
-    expect(screen.getByText("Thursday, November 12")).toBeTruthy();
+    expect(screen.getByLabelText("Search patients")).toBeTruthy();
+    // People are added from the Patients tab, or from a search that finds nobody.
+    expect(screen.queryByRole("button", { name: "Add patient" })).toBeNull();
+  });
+
+  it("uses the practice's word for the people it sees", async () => {
+    const practice = createDemoPractice();
+    await renderHome({
+      ...practice,
+      settings: { ...practice.settings, practiceType: "care_home", personTerm: "resident" },
+    });
+    expect(screen.getByLabelText("Search residents")).toBeTruthy();
+    expect(screen.getByLabelText("Recent residents")).toBeTruthy();
   });
 
   it("lists recent patients as rows with when they were last seen", async () => {
@@ -49,14 +61,16 @@ describe("Home", () => {
     expect(screen.getByRole("header", { name: "Recent" })).toBeTruthy();
     const recent = within(screen.getByLabelText("Recent patients"));
     expect(recent.getByText("Jordan Sample")).toBeTruthy();
-    expect(recent.getByText("Last visit 4 Nov")).toBeTruthy();
+    expect(recent.getByText("JS", { includeHiddenElements: true })).toBeTruthy();
+    expect(recent.getByText(/^4 Nov/)).toBeTruthy();
+    expect(recent.getByRole("button", { name: "Jordan Sample, Last visit 4 Nov" })).toBeTruthy();
   });
 
   it("counts what's ready to invoice and what's waiting on payment", async () => {
     await renderHome();
-    expect(screen.getByRole("header", { name: "To do" })).toBeTruthy();
-    expect(screen.getByLabelText("Ready to invoice, 3 visits")).toBeTruthy();
-    expect(screen.getByLabelText("Waiting on payment, 1 invoice")).toBeTruthy();
+    expect(screen.getByLabelText("To do")).toBeTruthy();
+    expect(screen.getByLabelText(/^Ready to invoice, 3 visits, \d+ patients?$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Waiting, \$[\d,.]+, 1 invoice$/)).toBeTruthy();
     // Drafts and the old per-invoice groups are no longer on Home.
     expect(screen.queryByText("Not sent yet")).toBeNull();
     expect(screen.queryByText("See all")).toBeNull();
@@ -68,7 +82,7 @@ describe("Home", () => {
     await fireEvent.changeText(search, "rile");
     expect(screen.getByLabelText("Matching patients")).toBeTruthy();
     expect(screen.queryByRole("header", { name: "Recent" })).toBeNull();
-    expect(screen.queryByRole("header", { name: "To do" })).toBeNull();
+    expect(screen.queryByLabelText("To do")).toBeNull();
 
     await fireEvent.changeText(search, "Nobody Example");
     expect(screen.getByText("No patients match “Nobody Example”.")).toBeTruthy();
@@ -85,15 +99,7 @@ describe("Home", () => {
       lineItems: [],
     });
     expect(screen.getByText("You're all caught up")).toBeTruthy();
-    expect(screen.queryByRole("header", { name: "To do" })).toBeNull();
-  });
-
-  it("adds a patient from the plus button beside the search", async () => {
-    await renderHome();
-    const buttons = screen.getAllByRole("button", { name: "Add patient" });
-    expect(buttons).toHaveLength(1);
-    await fireEvent.press(buttons[0]!);
-    expect(mockRouter.navigate).toHaveBeenLastCalledWith("/patient/new");
+    expect(screen.queryByLabelText("To do")).toBeNull();
   });
 
   it("offers to add the searched name as a new patient when nobody matches", async () => {
@@ -149,7 +155,7 @@ describe("Home", () => {
       lineItems: [],
     });
     expect(
-      within(screen.getByLabelText("Recent patients")).getByText("No visits yet"),
+      within(screen.getByLabelText("Recent patients")).getByText(/^No visits yet/),
     ).toBeTruthy();
   });
 
@@ -176,7 +182,7 @@ describe("Home", () => {
     const practice = createDemoPractice();
     expect(readyPatients(practice.patients, practice.visits).length).toBeGreaterThan(1);
     await renderHome(practice);
-    await fireEvent.press(screen.getByRole("button", { name: "Ready to invoice, 3 visits" }));
+    await fireEvent.press(screen.getByRole("button", { name: /^Ready to invoice, 3 visits/ }));
     expect(mockRouter.navigate).toHaveBeenLastCalledWith("/ready-to-invoice");
   });
 
@@ -195,23 +201,23 @@ describe("Home", () => {
     });
   });
 
-  it("opens the Waiting on payment group of Invoices from its card", async () => {
+  it("opens the Waiting on payment group of Invoices from the Waiting card", async () => {
     await renderHome();
-    await fireEvent.press(screen.getByRole("button", { name: "Waiting on payment, 1 invoice" }));
+    await fireEvent.press(screen.getByRole("button", { name: /^Waiting, / }));
     expect(mockRouter.navigate).toHaveBeenCalledWith({
       pathname: "/(invoices)",
       params: { group: "waiting" },
     });
   });
 
-  it("keeps Ready to invoice as a count only when it's zero; Waiting on payment still opens", async () => {
+  it("keeps Ready to invoice as a count only when it's zero; Waiting still opens", async () => {
     const practice = createDemoPractice();
     await renderHome({
       ...practice,
       visits: practice.visits.filter((visit) => visit.invoiceId !== null),
     });
-    expect(screen.getByLabelText("Ready to invoice, 0 visits")).toBeTruthy();
+    expect(screen.getByLabelText(/^Ready to invoice, 0 visits/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Ready to invoice/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /^Waiting on payment/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Waiting, / })).toBeTruthy();
   });
 });

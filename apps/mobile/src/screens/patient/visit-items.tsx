@@ -4,18 +4,15 @@ import {
   removeDraftItem,
   setDraftQuantity,
   type PriceItem,
-  type Visit,
   type VisitItem,
   type VisitItemDraft,
 } from "@kineo/shared";
 import { router } from "expo-router";
-import { BottomSheet, Button, useToast } from "heroui-native";
+import { BottomSheet, Button } from "heroui-native";
 import { useState } from "react";
 import { Keyboard, Pressable, View } from "react-native";
-import { PendingButton } from "@/components/pending-button";
 import { Text } from "@/components/text";
-import { usePracticeData, usePracticeWriter } from "@/data/practice-data";
-import { userMessage } from "@/utils/user-message";
+import { usePracticeData } from "@/data/practice-data";
 
 /** A saved visit's items as drafts, in position order. */
 export function draftsFromItems(items: readonly VisitItem[]): VisitItemDraft[] {
@@ -232,101 +229,5 @@ export function VisitItemsPicker({
         </BottomSheet.Portal>
       </BottomSheet>
     </>
-  );
-}
-
-/**
- * Edit items on a visit that isn't on an invoice: the picker, pre-filled, and a
- * Save items button. "+ Add item" swaps the sheet to the price list so only one
- * sheet is ever open. Mount it only while it's open.
- */
-export function VisitItemsSheet({ visit, onClose }: { visit: Visit; onClose: () => void }) {
-  const writer = usePracticeWriter();
-  const { priceItems, visitItems } = usePracticeData();
-  const { toast } = useToast();
-  const [items, setItems] = useState<VisitItemDraft[]>(() =>
-    draftsFromItems(visitItems.filter((item) => item.visitId === visit.id)),
-  );
-  const [picking, setPicking] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save() {
-    if (saving) return;
-    setSaving(true);
-    try {
-      await writer.setVisitItems(visit.id, items);
-      toast.show("Items saved");
-      onClose();
-    } catch (caught) {
-      // A rule's own message is safe to show; anything else may hold patient details.
-      setError(userMessage(caught) ?? "The items couldn't be saved. Try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <BottomSheet
-      isOpen
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <BottomSheet.Portal>
-        <BottomSheet.Overlay />
-        <BottomSheet.Content>
-          <View className="gap-4 pb-6">
-            <View className="flex-row items-center justify-between gap-3">
-              <Button
-                variant="ghost"
-                className="-ml-3 min-h-11"
-                onPress={picking ? () => setPicking(false) : onClose}
-              >
-                {picking ? "Back" : "Cancel"}
-              </Button>
-              <BottomSheet.Title>{picking ? "Add item" : "Edit items"}</BottomSheet.Title>
-              {/* Keeps the title in the middle. */}
-              <View className="w-16" />
-            </View>
-            {picking ? (
-              <PriceItemList
-                priceItems={priceItems}
-                onPick={(item) => {
-                  setItems(addItemToDraft(items, item));
-                  setError(null);
-                  setPicking(false);
-                }}
-              />
-            ) : (
-              <>
-                <ItemRows
-                  items={items}
-                  onChange={(next) => {
-                    setItems(next);
-                    setError(null);
-                  }}
-                  onAdd={() => setPicking(true)}
-                  priceListEmpty={priceItems.length === 0}
-                  disabled={saving}
-                />
-                {error ? (
-                  <Text accessibilityRole="alert" className="text-sm text-danger">
-                    {error}
-                  </Text>
-                ) : null}
-                <PendingButton
-                  pending={saving}
-                  pendingLabel="Saving…"
-                  label="Save items"
-                  className="min-h-12 w-full"
-                  onPress={() => void save()}
-                />
-              </>
-            )}
-          </View>
-        </BottomSheet.Content>
-      </BottomSheet.Portal>
-    </BottomSheet>
   );
 }

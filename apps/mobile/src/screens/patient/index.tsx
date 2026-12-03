@@ -1,178 +1,174 @@
 import {
-  activeFundingsFor,
-  dayInputValue,
-  endedFundingsFor,
+  formatCad,
   formatDayMonth,
-  formatDayMonthYear,
-  formatFundingPeriod,
-  fundingEndedOn,
-  formatEdited,
-  formatLastVisit,
   formatNoteTitle,
-  formatTodayTitle,
-  isNoteLocked,
-  isNoteShortened,
-  lastVisit,
+  invoiceNumberLabel,
+  invoiceTotals,
   noteExcerpt,
-  readVisitDateInput,
+  noteWords,
+  personWords,
+  resolvedFieldGroups,
+  resolvedPersonTerm,
   uninvoicedVisits,
-  visitItemsSummary,
-  type PatientFunding,
   type Visit,
-  type VisitItemDraft,
 } from "@kineo/shared";
-import {
-  Button,
-  Card,
-  FieldError,
-  Input,
-  Label,
-  TextArea,
-  TextField,
-  useToast,
-} from "heroui-native";
-import { useMemo, useState } from "react";
+import { Button, useToast } from "heroui-native";
+import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { FundingChip } from "@/components/funding-chip";
-import { StatusTag } from "@/components/status-tag";
-import { openPatientFunding } from "@/components/open-funding";
-import { openInvoice, openNewInvoice } from "@/components/open-invoice";
+import { openInvoice, openNewInvoice, openReadyToInvoice } from "@/components/open-invoice";
 import { PatientDetailsSheet } from "@/components/patient-details-sheet";
-import { VisitDateSheet } from "@/components/visit-date-sheet";
-import { PendingButton } from "@/components/pending-button";
+import { Chevron } from "@/components/patient-row";
 import { Screen } from "@/components/screen";
-import { Text } from "@/components/text";
 import { PatientSkeleton } from "@/components/skeletons";
+import { StatusTag } from "@/components/status-tag";
+import { Text } from "@/components/text";
+import { VisitDateSheet } from "@/components/visit-date-sheet";
 import { PracticeGate, usePracticeData, usePracticeWriter } from "@/data/practice-data";
-import { localDate } from "@/utils/local-date";
 import { useThemeColors } from "@/theme/theme-colors";
+import { localDate } from "@/utils/local-date";
 import { userMessage } from "@/utils/user-message";
 import { patientVisits, visitStatus } from "@/utils/visits";
-import { VisitItemsPicker, VisitItemsSheet } from "./visit-items";
+import { PatientDetails } from "./details";
+import { openNote } from "./note";
+import { activeFundingsWithType, patientSubtitle } from "./summary";
+import { VisitActionsSheet, type VisitAction } from "./visit-actions-sheet";
 
-const SAVE_FAILED = "The note couldn't be saved. Try again.";
+type Tab = "visits" | "details" | "invoices";
 
-/** What the screen is busy doing, so only that action's button shows it. */
-type Action = "save" | "edit";
+/** The day a monthly practice's next draft is made: this month's draft day, or next month's. */
+export function nextDraftDay(today: string, draftDay: number): string {
+  const [year = 0, month = 0, day = 0] = today.split("-").map(Number);
+  const wraps = day >= draftDay && month === 12;
+  const draftYear = wraps ? year + 1 : year;
+  const draftMonth = day < draftDay ? month : wraps ? 1 : month + 1;
+  return `${String(draftYear).padStart(4, "0")}-${String(draftMonth).padStart(2, "0")}-${String(draftDay).padStart(2, "0")}`;
+}
+
+/** The loop icon on "Recurring" and the next invoice row. */
+function RepeatIcon({ size = 14 }: { size?: number }) {
+  const colors = useThemeColors();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
+      <Path
+        d="M17 2l3 3-3 3M4 11V9a4 4 0 014-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 01-4 4H4"
+        stroke={colors.primaryStrong}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** The person icon on a contact row. */
+function PersonIcon() {
+  const colors = useThemeColors();
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
+      <Path
+        d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6"
+        stroke={colors.mutedText}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+/** A row in the card above a resident's notes: an icon, a title, a quiet line and a ›. */
+function InfoRow({
+  icon,
+  title,
+  detail,
+  first,
+  onPress,
+}: {
+  icon: ReactNode;
+  title: string;
+  detail: string;
+  first: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${detail}`}
+      onPress={onPress}
+      className={`min-h-15 flex-row items-center gap-3 px-4 py-3 active:opacity-70 ${
+        first ? "" : "border-t border-separator"
+      }`}
+    >
+      {icon}
+      <View className="flex-1 gap-0.5">
+        <Text className="font-medium text-[15px] text-foreground">{title}</Text>
+        <Text className="text-[13px] text-muted">{detail}</Text>
+      </View>
+      <Chevron />
+    </Pressable>
+  );
+}
 
 /**
- * Patient: who they are, a note box titled with today's date, and every visit with
- * its invoice status. The one pinned button is Save note while there's a note to
- * save, and Create invoice (which opens New invoice) once there's nothing to save
- * and visits to invoice.
+ * A patient (or resident, client): who they are and how they're billed, then tabs
+ * for their visits (each opens a sheet to edit, re-date or delete it), details and
+ * invoices. "New note" is pinned at the bottom, with "Create invoice (N)" beside it
+ * while visits are waiting to be invoiced.
  */
 function PatientScreen({ patientId, today = new Date() }: { patientId: string; today?: Date }) {
   const writer = usePracticeWriter();
-  const { patients, visits, invoices, fundingTypes, patientFundings, visitItems } =
-    usePracticeData();
-  const colors = useThemeColors();
+  const {
+    patients,
+    visits,
+    invoices,
+    lineItems,
+    fundingTypes,
+    patientFundings,
+    settings,
+    noteTemplates,
+  } = usePracticeData();
   const { toast } = useToast();
-  const [note, setNote] = useState("");
+  const [tab, setTab] = useState<Tab>("visits");
   const [editing, setEditing] = useState(false);
-  // The note's visit date as typed; null while it's today (the usual case).
-  const [visitDateText, setVisitDateText] = useState<string | null>(null);
-  const [dateError, setDateError] = useState<string | null>(null);
-  // The visit whose date is being changed, if any.
+  // The visit whose sheet is open, and the one whose date is being changed.
+  const [chosen, setChosen] = useState<Visit | null>(null);
   const [redating, setRedating] = useState<Visit | null>(null);
-  // The visit whose items are being edited, if any.
-  const [editingItems, setEditingItems] = useState<Visit | null>(null);
-  // Items chosen for the note being written.
-  const [items, setItems] = useState<VisitItemDraft[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [action, setAction] = useState<Action | null>(null);
-  const [expandedNotes, setExpandedNotes] = useState<Set<string>>(() => new Set());
-  const busy = action !== null;
-
-  function toggleNote(visitId: string) {
-    setExpandedNotes((prev) => {
-      const next = new Set(prev);
-      if (next.has(visitId)) {
-        next.delete(visitId);
-      } else {
-        next.add(visitId);
-      }
-      return next;
-    });
-  }
 
   const patient = patients.find((candidate) => candidate.id === patientId);
   const visitList = useMemo(() => patientVisits(visits, patientId), [visits, patientId]);
+  const words = personWords(resolvedPersonTerm(settings));
+  const notes = noteWords(settings.practiceType);
 
   if (!patient) {
     return (
-      <Screen back title="Patient not found">
+      <Screen back title={`${words.Singular} not found`}>
         <Text className="text-muted">
-          This patient isn't on this phone any more. Go back and pick someone from Patients.
+          This {words.singular} isn't on this phone any more. Go back and pick someone from{" "}
+          {words.Plural}.
         </Text>
       </Screen>
     );
   }
 
   const todayDate = localDate(today);
-  const noteIsEmpty = note.trim() === "";
-  const last = lastVisit(visits, patient.id);
-  // Add to note and Replace note change the latest visit: today's once saved, otherwise the last one.
-  const latest = visitList[0] ?? null;
-  const latestLocked =
-    latest !== null && isNoteLocked(statusForLock(visitStatus(latest, invoices)));
-  const canChangeLatest = !noteIsEmpty && !busy && latest !== null && !latestLocked;
-  // The chips name the day when the latest visit isn't today's.
-  const latestDay =
-    latest !== null && latest.visitDate !== todayDate
-      ? formatDayMonth(latest.visitDate, todayDate)
-      : null;
   const toInvoice = uninvoicedVisits(visitList);
-  // Each funding with its type; one whose type can't be found isn't shown.
-  const withType = (fundings: PatientFunding[]) =>
-    fundings.flatMap((funding) => {
-      const type = fundingTypes.find((candidate) => candidate.id === funding.fundingTypeId);
-      return type ? [{ funding, type }] : [];
-    });
-  const active = withType(activeFundingsFor(patient.id, patientFundings, todayDate));
-  const ended = withType(endedFundingsFor(patient.id, patientFundings, todayDate));
-  const subtitle = [
-    last ? formatLastVisit(last.visitDate, todayDate) : null,
-    patient.reasonForVisit,
-  ]
-    .filter((part): part is string => part !== null && part !== "")
-    .join(" · ");
-
-  /** Runs a note change; on success the box empties and a toast confirms it. */
-  async function saveNote(change: () => Promise<unknown>, kind: Action) {
-    setAction(kind);
-    try {
-      await change();
-      setNote("");
-      setError(null);
-      toast.show("Note saved");
-    } catch (caught) {
-      // A rule's own message is safe to show; anything else may hold patient details.
-      setError(userMessage(caught) ?? SAVE_FAILED);
-    } finally {
-      setAction(null);
-    }
-  }
-
-  const typedDate = visitDateText === null ? null : readVisitDateInput(visitDateText, todayDate);
-  const noteTitle = formatNoteTitle(typedDate?.ok ? typedDate.value : todayDate, todayDate);
-
-  function saveNewVisit() {
-    if (!patient) return;
-    let visitDate: string | undefined;
-    if (typedDate) {
-      if (!typedDate.ok) {
-        setDateError(typedDate.message);
-        return;
-      }
-      visitDate = typedDate.value;
-    }
-    void saveNote(async () => {
-      await writer.saveVisit(patient.id, note, visitDate, items);
-      setVisitDateText(null);
-      setItems([]);
-    }, "save");
-  }
+  const active = activeFundingsWithType(patient.id, patientFundings, fundingTypes, todayDate);
+  const subtitle = patientSubtitle(patient, settings, visits, todayDate);
+  const monthly = settings.invoiceFrequency === "monthly";
+  const groups = resolvedFieldGroups(settings);
+  const contacts = groups.includes("contacts") ? (patient.profileDetails.contacts ?? []) : [];
+  const contact = contacts.find((candidate) => candidate.poa === true) ?? contacts[0];
+  const billContact = contacts.find((candidate) => candidate.billTo === true);
+  const patientInvoices = invoices
+    .filter((invoice) => invoice.patientId === patient.id)
+    .toSorted((a, b) => b.number - a.number);
+  const visitsLabel = notes.singular === "note" ? "Visits" : notes.Plural;
+  const tabs: { key: Tab; label: string }[] = [
+    { key: "visits", label: visitsLabel },
+    { key: "details", label: "Details" },
+    { key: "invoices", label: "Invoices" },
+  ];
 
   async function deleteVisit(visit: Visit) {
     try {
@@ -201,29 +197,35 @@ function PatientScreen({ patientId, today = new Date() }: { patientId: string; t
     }
   }
 
+  function act(visit: Visit, action: VisitAction) {
+    if (!patient) return;
+    if (action === "edit") openNote(patient.id, visit.id);
+    else if (action === "date") setRedating(visit);
+    else if (action === "delete") void deleteVisit(visit);
+    else if (visit.invoiceId !== null) openInvoice(visit.invoiceId);
+  }
+
+  const newNote = `New ${notes.singular}`;
   const footer =
-    noteIsEmpty && toInvoice.length > 0 ? (
-      <Button
-        className="min-h-12 w-full"
-        isDisabled={busy}
-        onPress={() => openNewInvoice(patient.id)}
-      >
-        Create invoice
-      </Button>
+    toInvoice.length > 0 && !monthly ? (
+      <View className="flex-row gap-3">
+        <Button variant="outline" className="min-h-12 flex-1" onPress={() => openNote(patient.id)}>
+          {newNote}
+        </Button>
+        <Button className="min-h-12 flex-1" onPress={() => openNewInvoice(patient.id)}>
+          {`Create invoice (${toInvoice.length})`}
+        </Button>
+      </View>
     ) : (
-      <PendingButton
-        pending={action === "save"}
-        isDisabled={busy}
-        pendingLabel="Saving…"
-        label="Save note"
-        className="min-h-12 w-full"
-        onPress={saveNewVisit}
-      />
+      <Button className="min-h-12 w-full" onPress={() => openNote(patient.id)}>
+        {newNote}
+      </Button>
     );
 
   return (
     <Screen
       back
+      backLabel={`Back to ${words.Plural}`}
       title={patient.fullName}
       subtitle={subtitle}
       footer={footer}
@@ -234,343 +236,211 @@ function PatientScreen({ patientId, today = new Date() }: { patientId: string; t
           accessibilityLabel="Edit details"
           onPress={() => setEditing(true)}
         >
-          Edit
+          <Button.Label className="text-link">Edit</Button.Label>
         </Button>
       }
     >
       {editing ? <PatientDetailsSheet patient={patient} onClose={() => setEditing(false)} /> : null}
-      {editingItems ? (
-        <VisitItemsSheet visit={editingItems} onClose={() => setEditingItems(null)} />
+      {chosen ? (
+        <VisitActionsSheet
+          visit={chosen}
+          status={visitStatus(chosen, invoices)}
+          today={todayDate}
+          noteWord={notes.singular}
+          onAction={(action) => act(chosen, action)}
+          onClose={() => setChosen(null)}
+        />
       ) : null}
       {redating ? (
         <VisitDateSheet visit={redating} today={todayDate} onClose={() => setRedating(null)} />
       ) : null}
-      <Card accessibilityLabel="Today's note" className="gap-3 p-4">
-        <TextField isInvalid={error !== null}>
-          <Label className="font-semibold text-[17px]">{noteTitle}</Label>
-          <TextArea
-            value={note}
-            onChangeText={(value) => {
-              setNote(value);
-              if (error) setError(null);
-            }}
-            placeholder="How did today go?"
-            accessibilityLabel={noteTitle}
-            className="min-h-36"
-          />
-        </TextField>
-        {error ? (
-          <Text accessibilityRole="alert" className="text-sm text-danger">
-            {error}
-          </Text>
-        ) : null}
-        {visitDateText === null ? (
-          <View className="flex-row items-center">
-            <Text className="text-sm text-muted">Visit date: today</Text>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              onPress={() => setVisitDateText(dayInputValue(todayDate))}
-            >
-              Change date
-            </Button>
-          </View>
-        ) : (
-          <View className="flex-row items-start gap-2">
-            <TextField isInvalid={dateError !== null} className="flex-1">
-              <Label>Visit date</Label>
-              <Input
-                value={visitDateText}
-                onChangeText={(value) => {
-                  setVisitDateText(value);
-                  setDateError(null);
-                }}
-                placeholder="e.g. 11 Nov 2026"
-                autoCorrect={false}
-                autoComplete="off"
-                accessibilityLabel="Visit date"
-              />
-              <FieldError>{dateError}</FieldError>
-            </TextField>
-            <Button
-              variant="ghost"
-              className="mt-6 min-h-11"
-              onPress={() => {
-                setVisitDateText(null);
-                setDateError(null);
-              }}
-            >
-              Use today
-            </Button>
-          </View>
-        )}
-        <View className="flex-row flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            className="min-h-11 rounded-full"
-            isDisabled={!canChangeLatest}
-            onPress={() =>
-              latest ? void saveNote(() => writer.addToNote(latest.id, note), "edit") : null
-            }
-          >
-            {latestDay ? `Add to ${latestDay} note` : "Add to note"}
-          </Button>
-          <Button
-            variant="secondary"
-            className="min-h-11 rounded-full"
-            isDisabled={!canChangeLatest}
-            onPress={() =>
-              latest ? void saveNote(() => writer.replaceNote(latest.id, note), "edit") : null
-            }
-          >
-            {latestDay ? `Replace ${latestDay} note` : "Replace note"}
-          </Button>
-        </View>
-        <VisitItemsPicker items={items} onChange={setItems} disabled={busy} />
-      </Card>
 
-      <Card accessibilityLabel="Billing" className="gap-2 p-4">
-        <Text accessibilityRole="header" className="font-semibold text-[15px] text-muted">
-          Billing
-        </Text>
+      <View className="-mt-3 flex-row flex-wrap items-center gap-2">
         {active.length === 0 ? (
-          <View className="gap-1">
-            <FundingChip variant="selfPay" label="Self-pay" />
-            <Text className="text-sm text-muted">Invoices go to {patient.fullName}.</Text>
-          </View>
+          <FundingChip variant="selfPay" label="Self-pay" />
         ) : (
-          active.map(({ funding, type }) => {
-            const shown = type.details
-              .filter((detail) => detail.showOnInvoice)
-              .map((detail) => ({
-                label: detail.label,
-                value: (funding.detailValues[detail.id] ?? "").trim(),
-              }))
-              .find((detail) => detail.value !== "");
-            const period = formatFundingPeriod(funding.periodStart, funding.periodEnd);
-            return (
-              <View key={funding.id} accessibilityLabel={type.name} className="gap-1">
-                <View className="flex-row items-center justify-between gap-2">
-                  <FundingChip variant="funding" label={type.name} />
-                  <Button
-                    variant="ghost"
-                    className="min-h-11"
-                    accessibilityLabel={`Edit ${type.name}`}
-                    onPress={() => openPatientFunding(patient.id, funding.id)}
-                  >
-                    Edit
-                  </Button>
-                </View>
-                {shown ? (
-                  <Text className="text-[15px] text-foreground">
-                    {shown.label}{" "}
-                    <Text className="font-semibold" style={{ fontVariant: ["tabular-nums"] }}>
-                      {shown.value}
-                    </Text>
-                  </Text>
-                ) : null}
-                {period ? <Text className="text-sm text-muted">{period}</Text> : null}
-              </View>
-            );
-          })
+          active.map(({ funding, type }) => (
+            <FundingChip key={funding.id} variant="funding" label={type.name} />
+          ))
         )}
-        {ended.map(({ funding, type }) => {
-          const endedOn = fundingEndedOn(funding, todayDate);
-          return (
-            <View
-              key={funding.id}
-              className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1"
-            >
-              <Text className="shrink text-sm text-muted">{type.name}</Text>
-              <FundingChip
-                variant="ended"
-                label={endedOn ? `Ended ${formatDayMonthYear(endedOn)}` : "Ended"}
-              />
-            </View>
-          );
-        })}
-        <View className="-mx-4 mt-1 border-t border-separator px-1">
-          <Button
-            variant="ghost"
-            className="min-h-11 self-start"
-            accessibilityLabel="Add funding"
-            onPress={() => openPatientFunding(patient.id)}
+        {monthly ? (
+          <View
+            accessible
+            accessibilityLabel="Recurring"
+            className="flex-row items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5"
           >
-            <Svg
-              width={16}
-              height={16}
-              viewBox="0 0 16 16"
-              fill="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            >
-              <Path
-                d="M8 3v10M3 8h10"
-                stroke={colors.primaryStrong}
-                strokeWidth={1.7}
-                strokeLinecap="round"
-              />
-            </Svg>
-            <Button.Label>Add funding</Button.Label>
-          </Button>
-        </View>
-      </Card>
+            <RepeatIcon size={12} />
+            <Text className="text-[13px] text-accent-soft-foreground">Recurring</Text>
+          </View>
+        ) : toInvoice.length > 0 ? (
+          <StatusTag status="uninvoiced" />
+        ) : null}
+      </View>
 
-      <View className="gap-2">
-        <Text accessibilityRole="header" className="font-semibold text-[15px] text-muted">
-          Visits
-        </Text>
-        {visitList.length === 0 ? (
-          <Text className="text-sm text-muted">No visits yet. Today's note will be the first.</Text>
+      <View accessibilityRole="tablist" className="flex-row rounded-md bg-default p-0.5">
+        {tabs.map(({ key, label }) => (
+          <Pressable
+            key={key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === key }}
+            onPress={() => setTab(key)}
+            className={`min-h-11 flex-1 items-center justify-center rounded ${
+              tab === key ? "border border-border bg-surface" : ""
+            }`}
+          >
+            <Text
+              className={`text-sm ${tab === key ? "font-medium text-foreground" : "text-muted"}`}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {tab === "visits" ? (
+        <View className="gap-4">
+          {contact || monthly ? (
+            <View className="overflow-hidden rounded-lg border border-border bg-surface">
+              {contact ? (
+                <InfoRow
+                  first
+                  icon={<PersonIcon />}
+                  title={contact.name}
+                  detail={[
+                    contact.relationship,
+                    contact.poa === true ? "POA" : undefined,
+                    contact.phone,
+                  ]
+                    .filter((part): part is string => part !== undefined && part.trim() !== "")
+                    .join(" · ")}
+                  onPress={() => setTab("details")}
+                />
+              ) : null}
+              {monthly ? (
+                <InfoRow
+                  first={!contact}
+                  icon={<RepeatIcon size={18} />}
+                  title={`Next invoice ${formatDayMonth(nextDraftDay(todayDate, settings.draftDay), todayDate)}`}
+                  detail={`Monthly · Bill to ${
+                    billContact?.name ?? active[0]?.type.recipientName.trim() ?? patient.fullName
+                  }`}
+                  onPress={openReadyToInvoice}
+                />
+              ) : null}
+            </View>
+          ) : null}
+
+          {notes.singular !== "note" ? (
+            <Text accessibilityRole="header" className="text-sm text-muted">
+              {notes.Plural}
+            </Text>
+          ) : null}
+
+          {visitList.length === 0 ? (
+            <Text className="text-sm text-muted">
+              No visits yet. Tap {newNote} to write the first.
+            </Text>
+          ) : (
+            <View
+              accessibilityLabel={visitsLabel}
+              className="overflow-hidden rounded-lg border border-border bg-surface"
+            >
+              {visitList.map((visit, index) => {
+                const status = visitStatus(visit, invoices);
+                const date =
+                  visit.visitDate === todayDate
+                    ? "Today"
+                    : formatDayMonth(visit.visitDate, todayDate);
+                const templateName = noteTemplates.find(
+                  (template) => template.id === visit.templateId,
+                )?.name;
+                const heading = monthly ? (templateName ?? notes.Singular) : date;
+                const excerpt = noteExcerpt(visit.note, 90);
+                return (
+                  <Pressable
+                    key={visit.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${formatNoteTitle(visit.visitDate, todayDate)}, ${excerpt}`}
+                    accessibilityHint="Opens what you can do with this visit"
+                    onPress={() => setChosen(visit)}
+                    className={`gap-1 px-4 py-3 active:opacity-70 ${
+                      index > 0 ? "border-t border-separator" : ""
+                    }`}
+                  >
+                    <View className="min-h-7 flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <Text className="shrink font-semibold text-[15px] text-foreground">
+                        {heading}
+                      </Text>
+                      {monthly ? (
+                        <Text className="text-[13px] text-muted tabular-nums">{date}</Text>
+                      ) : (
+                        <StatusTag status={status} />
+                      )}
+                    </View>
+                    <Text numberOfLines={1} className="text-sm text-muted">
+                      {excerpt === "" ? "No note." : excerpt}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      ) : null}
+
+      {tab === "details" ? (
+        <PatientDetails
+          patient={patient}
+          settings={settings}
+          activeFundings={active}
+          patientFundings={patientFundings}
+          fundingTypes={fundingTypes}
+          today={todayDate}
+          onEdit={() => setEditing(true)}
+        />
+      ) : null}
+
+      {tab === "invoices" ? (
+        patientInvoices.length === 0 ? (
+          <Text className="text-sm text-muted">No invoices yet. Create one from the visits.</Text>
         ) : (
-          <Card accessibilityLabel="Visits" className="px-4 py-0">
-            {visitList.map((visit, index) => {
-              const status = visitStatus(visit, invoices);
-              const locked = isNoteLocked(statusForLock(status));
-              const isToday = visit.visitDate === todayDate;
-              const date = isToday
-                ? formatTodayTitle(todayDate)
-                : formatDayMonth(visit.visitDate, todayDate);
-              const excerpt = noteExcerpt(visit.note, 90);
-              const shortened = isNoteShortened(visit.note, 90);
-              const expanded = shortened && expandedNotes.has(visit.id);
-              const itemsLine = visitItemsSummary(
-                visitItems.filter((item) => item.visitId === visit.id),
+          <View
+            accessibilityLabel="Invoices"
+            className="overflow-hidden rounded-lg border border-border bg-surface"
+          >
+            {patientInvoices.map((invoice, index) => {
+              const number = invoiceNumberLabel(invoice, settings.invoiceNumberFormat);
+              const total = formatCad(
+                invoiceTotals(
+                  lineItems.filter((line) => line.invoiceId === invoice.id),
+                  invoice,
+                ).totalCents,
               );
               return (
-                <View
-                  key={visit.id}
-                  accessibilityLabel={date}
-                  className={`gap-1.5 py-3 ${index > 0 ? "border-t border-separator" : ""}`}
+                <Pressable
+                  key={invoice.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${number}, ${total}`}
+                  onPress={() => openInvoice(invoice.id)}
+                  className={`min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-70 ${
+                    index > 0 ? "border-t border-separator" : ""
+                  }`}
                 >
-                  {/* Wraps so that at large text sizes the tag moves under the date instead of squeezing it. */}
-                  {(() => {
-                    const header = (
-                      <>
-                        <Text
-                          className={`shrink text-foreground ${isToday ? "font-semibold" : ""}`}
-                        >
-                          {date}
-                          {locked ? (
-                            <Text className="font-normal text-muted"> · locked</Text>
-                          ) : null}
-                        </Text>
-                        <StatusTag status={status} />
-                      </>
-                    );
-                    const headerClass =
-                      "min-h-8 flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1";
-                    const invoiceId = visit.invoiceId;
-                    return invoiceId === null ? (
-                      <View className={headerClass}>{header}</View>
-                    ) : (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Open invoice for ${formatDayMonth(visit.visitDate, todayDate)} visit`}
-                        className={`min-h-11 ${headerClass}`}
-                        onPress={() => openInvoice(invoiceId)}
-                      >
-                        {header}
-                      </Pressable>
-                    );
-                  })()}
-                  {excerpt === "" ? (
-                    <Text className="text-sm text-muted">No note.</Text>
-                  ) : expanded ? (
-                    <Text className="text-sm text-foreground">{visit.note}</Text>
-                  ) : (
-                    <Text numberOfLines={2} className="text-sm text-foreground">
-                      {excerpt}
+                  <View className="flex-1 gap-0.5">
+                    <Text className="font-medium text-[15px] text-foreground tabular-nums">
+                      {total}
                     </Text>
-                  )}
-                  {shortened ? (
-                    <Button
-                      variant="ghost"
-                      className="-ml-3 min-h-11 self-start"
-                      accessibilityState={{ expanded }}
-                      onPress={() => toggleNote(visit.id)}
-                    >
-                      {expanded ? "Show less" : "Show full note"}
-                    </Button>
-                  ) : null}
-                  {itemsLine === "" ? null : (
-                    <Text className="text-sm text-muted">{itemsLine}</Text>
-                  )}
-                  {isToday ? (
-                    <Text className="text-xs text-muted">{formatEdited(visit.noteEditedAt)}</Text>
-                  ) : null}
-                  {(!isToday && !locked) || visit.invoiceId === null ? (
-                    <View className="-ml-3 flex-row flex-wrap gap-1">
-                      {!isToday && !locked ? (
-                        <>
-                          <Button
-                            variant="ghost"
-                            className="min-h-11"
-                            isDisabled={noteIsEmpty || busy}
-                            onPress={() =>
-                              void saveNote(() => writer.addToNote(visit.id, note), "edit")
-                            }
-                          >
-                            Add to note
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            className="min-h-11"
-                            isDisabled={noteIsEmpty || busy}
-                            onPress={() =>
-                              void saveNote(() => writer.replaceNote(visit.id, note), "edit")
-                            }
-                          >
-                            Replace note
-                          </Button>
-                        </>
-                      ) : null}
-                      {visit.invoiceId === null ? (
-                        <>
-                          <Button
-                            variant="ghost"
-                            className="min-h-11"
-                            accessibilityLabel={`Edit items, ${date}`}
-                            isDisabled={busy}
-                            onPress={() => setEditingItems(visit)}
-                          >
-                            Edit items
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            className="min-h-11"
-                            accessibilityLabel={`Change date, ${date}`}
-                            isDisabled={busy}
-                            onPress={() => setRedating(visit)}
-                          >
-                            Change date
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            className="min-h-11"
-                            accessibilityLabel={`Delete visit, ${date}`}
-                            isDisabled={busy}
-                            onPress={() => void deleteVisit(visit)}
-                          >
-                            Delete visit
-                          </Button>
-                        </>
-                      ) : null}
-                    </View>
-                  ) : null}
-                </View>
+                    <Text className="text-[13px] text-muted tabular-nums">{number}</Text>
+                  </View>
+                  <StatusTag status={invoice.status} />
+                </Pressable>
               );
             })}
-          </Card>
-        )}
-      </View>
+          </View>
+        )
+      ) : null}
     </Screen>
   );
-}
-
-/** What the note rules take: no invoice yet, or the invoice's status. */
-function statusForLock(status: ReturnType<typeof visitStatus>) {
-  return status === "uninvoiced" ? null : status;
 }
 
 /** Patient, behind a skeleton in its shape until the practice has been read. */
