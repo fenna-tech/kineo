@@ -1,23 +1,30 @@
 import {
   countLabel,
+  formatCad,
+  formatDayMonth,
+  homeGroups,
+  invoiceTotals,
+  lastVisit,
+  personWords,
   profileErrors,
   readyPatients,
   recentRows,
+  resolvedPersonTerm,
   searchPatients,
-  todoCounts,
+  type PersonWords,
 } from "@kineo/shared";
 import { router } from "expo-router";
-import { Button, Card, SearchField } from "heroui-native";
-import { useMemo, useState } from "react";
+import { Button, SearchField } from "heroui-native";
+import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { openInvoiceGroup, openNewInvoice, openReadyToInvoice } from "@/components/open-invoice";
-import { openPatient, PatientRow } from "@/components/patient-row";
+import { Chevron, InitialsAvatar, PatientRow } from "@/components/patient-row";
 import { Screen } from "@/components/screen";
 import { HomeSkeleton } from "@/components/skeletons";
 import { Text } from "@/components/text";
 import { PracticeGate, usePracticeData } from "@/data/practice-data";
-import { useThemeColors } from "@/theme/theme-colors";
+import { useThemeColors, useThemeStatusTags } from "@/theme/theme-colors";
 import { localDate } from "@/utils/local-date";
 
 function addPatient(name?: string): void {
@@ -26,13 +33,18 @@ function addPatient(name?: string): void {
 
 /** Shown when nobody has been added yet: what to do first, and what an invoice will need. */
 function NoPatients({
+  words,
   missing,
 }: {
+  words: PersonWords;
   missing: { label: string; href: "/profile" | "/price-list" }[];
 }) {
   const colors = useThemeColors();
   return (
-    <View accessibilityLabel="No patients yet" className="flex-1 items-center justify-center gap-2">
+    <View
+      accessibilityLabel={`No ${words.plural} yet`}
+      className="flex-1 items-center justify-center gap-2 py-10"
+    >
       <Svg width={32} height={32} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
         <Circle cx={12} cy={8} r={4} stroke={colors.mutedText} strokeWidth={2} />
         <Path
@@ -42,9 +54,9 @@ function NoPatients({
           strokeLinecap="round"
         />
       </Svg>
-      <Text className="font-medium text-foreground">No patients yet</Text>
+      <Text className="font-medium text-foreground">No {words.plural} yet</Text>
       <Text className="text-center text-sm text-muted">
-        Add your first patient to start a note.
+        Add your first {words.singular} to start a note.
       </Text>
       {missing.length > 0 ? (
         <View className="flex-row flex-wrap items-center justify-center">
@@ -68,31 +80,66 @@ function NoPatients({
   );
 }
 
-const longDate = new Intl.DateTimeFormat("en-CA", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-});
+/** The tray icon on Ready to invoice. */
+function TrayIcon() {
+  const colors = useThemeColors();
+  return (
+    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
+      <Path
+        d="M4 13l2.5-7h11L20 13v6H4v-6zM4 13h5l1 2h4l1-2h5"
+        stroke={colors.primaryStrong}
+        strokeWidth={2}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** The clock icon on Waiting, in the waiting-on-payment tag's colour. */
+function ClockIcon() {
+  const tags = useThemeStatusTags();
+  return (
+    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
+      <Circle cx={12} cy={12} r={8.5} stroke={tags.sent.text} strokeWidth={2} />
+      <Path d="M12 7.5V12l3 2" stroke={tags.sent.text} strokeWidth={2} strokeLinecap="round" />
+    </Svg>
+  );
+}
 
 /**
- * Home: find the patient you're seeing (Recent, as list rows), then see how much is
- * waiting: visits ready to invoice and invoices waiting on payment.
+ * Home: "Who are you seeing?" with search, then two to-do cards side by side (visits
+ * ready to invoice, money waiting on payment) and Recent as list rows.
  */
 function HomeScreen({ today = new Date() }: { today?: Date }) {
-  const { patients, visits, invoices, profile, priceItems } = usePracticeData();
-  const colors = useThemeColors();
+  const { patients, visits, invoices, lineItems, profile, priceItems, settings } =
+    usePracticeData();
+  const words = personWords(resolvedPersonTerm(settings));
   const [query, setQuery] = useState("");
   const todayDate = localDate(today);
   const recent = useMemo(
     () => recentRows(patients, visits, todayDate),
     [patients, visits, todayDate],
   );
-  const counts = useMemo(() => todoCounts(visits, invoices), [visits, invoices]);
+  const groups = useMemo(() => homeGroups(visits, invoices), [visits, invoices]);
   const matches = useMemo(() => searchPatients(patients, query), [patients, query]);
   const searching = query.trim() !== "";
-  const caughtUp = counts.readyVisits === 0 && counts.waitingInvoices === 0;
+  const readyVisits = groups.readyToInvoice.reduce((sum, group) => sum + group.visitIds.length, 0);
+  const waitingCents = useMemo(
+    () =>
+      groups.waitingOnPayment.reduce(
+        (sum, invoice) =>
+          sum +
+          invoiceTotals(
+            lineItems.filter((line) => line.invoiceId === invoice.id),
+            invoice,
+          ).totalCents,
+        0,
+      ),
+    [groups, lineItems],
+  );
+  const caughtUp = readyVisits === 0 && groups.waitingOnPayment.length === 0;
 
-  /** One patient waiting goes straight to their New invoice; several, to the list. */
+  /** One person waiting goes straight to their New invoice; several, to the list. */
   function openReady() {
     const ready = readyPatients(patients, visits);
     const only = ready.length === 1 ? ready[0] : undefined;
@@ -110,117 +157,125 @@ function HomeScreen({ today = new Date() }: { today?: Date }) {
     }
     return (
       <Screen
-        eyebrow={longDate.format(today)}
         title="Who are you seeing?"
         footer={
           <Button className="min-h-12 w-full" onPress={() => addPatient()}>
-            Add patient
+            {`Add ${words.singular}`}
           </Button>
         }
       >
-        <NoPatients missing={missing} />
+        <NoPatients words={words} missing={missing} />
       </Screen>
     );
   }
 
   return (
-    <Screen eyebrow={longDate.format(today)} title="Who are you seeing?">
-      <View className="flex-row items-center gap-2">
-        <View className="flex-1">
-          <SearchField value={query} onChange={setQuery}>
-            <SearchField.Group>
-              <SearchField.SearchIcon />
-              <SearchField.Input
-                placeholder="Search patients"
-                accessibilityLabel="Search patients"
-              />
-              <SearchField.ClearButton accessibilityLabel="Clear search" />
-            </SearchField.Group>
-          </SearchField>
-        </View>
-        <Button
-          isIconOnly
-          variant="ghost"
-          accessibilityLabel="Add patient"
-          className="size-11"
-          onPress={() => addPatient()}
-        >
-          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
-            <Path d="M12 5v14M5 12h14" stroke={colors.text} strokeWidth={2} strokeLinecap="round" />
-          </Svg>
-        </Button>
-      </View>
+    <Screen title="Who are you seeing?">
+      <SearchField value={query} onChange={setQuery}>
+        <SearchField.Group>
+          <SearchField.SearchIcon />
+          <SearchField.Input
+            placeholder={`Search ${words.plural}`}
+            accessibilityLabel={`Search ${words.plural}`}
+          />
+          <SearchField.ClearButton accessibilityLabel="Clear search" />
+        </SearchField.Group>
+      </SearchField>
 
       {searching ? (
         matches.length > 0 ? (
-          <View accessibilityLabel="Matching patients" className="gap-1">
-            {matches.map((patient) => (
-              <PatientRow key={patient.id} patient={patient} />
+          <View
+            accessibilityLabel={`Matching ${words.plural}`}
+            className="overflow-hidden rounded-lg border border-border bg-surface"
+          >
+            {matches.map((patient, index) => (
+              <PatientRow
+                key={patient.id}
+                patient={patient}
+                first={index === 0}
+                trailing={<Chevron />}
+              />
             ))}
           </View>
         ) : (
           <View className="items-start gap-2">
-            <Text className="text-sm text-muted">No patients match “{query.trim()}”.</Text>
+            <Text className="text-sm text-muted">
+              No {words.plural} match “{query.trim()}”.
+            </Text>
             {/* A long name wraps inside the button, which grows with it. */}
             <Button
-              variant="ghost"
+              variant="secondary"
               className="h-auto min-h-11 max-w-full py-2"
               onPress={() => addPatient(query.trim())}
             >
-              <Button.Label className="shrink">Add “{query.trim()}” as a new patient</Button.Label>
+              <Button.Label className="shrink">
+                Add “{query.trim()}” as a new {words.singular}
+              </Button.Label>
             </Button>
           </View>
         )
       ) : (
         <>
-          {recent.length > 0 ? (
-            <View className="gap-2">
-              <Text accessibilityRole="header" className="font-semibold text-[15px] text-muted">
-                Recent
-              </Text>
-              <Card accessibilityLabel="Recent patients" className="px-4 py-0">
-                {recent.map((row, index) => (
-                  <Pressable
-                    key={row.patient.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${row.patient.fullName}, ${row.lastVisit}`}
-                    onPress={() => openPatient(row.patient.id)}
-                    className={`min-h-14 flex-row items-center justify-between gap-3 py-2 active:opacity-70 ${index > 0 ? "border-t border-separator" : ""}`}
-                  >
-                    <Text className="shrink font-medium text-foreground">
-                      {row.patient.fullName}
-                    </Text>
-                    <Text className="text-[13px] text-muted">{row.lastVisit}</Text>
-                  </Pressable>
-                ))}
-              </Card>
-            </View>
-          ) : null}
-
           {caughtUp ? (
-            <Card className="items-center px-6 py-10">
+            <View className="items-center gap-1 rounded-lg border border-border bg-surface px-6 py-8">
               <Text className="font-medium text-foreground">You're all caught up</Text>
               <Text className="text-center text-sm text-muted">
                 Nothing to invoice or chase right now.
               </Text>
-            </Card>
+            </View>
           ) : (
-            <View className="gap-2">
-              <Text accessibilityRole="header" className="font-semibold text-[15px] text-muted">
-                To do
-              </Text>
+            <View accessibilityLabel="To do" className="flex-row gap-3">
               <TodoCard
+                icon={<TrayIcon />}
                 label="Ready to invoice"
-                count={countLabel(counts.readyVisits, "visit")}
-                onPress={counts.readyVisits > 0 ? openReady : undefined}
+                value={countLabel(readyVisits, "visit")}
+                detail={countLabel(groups.readyToInvoice.length, words.singular, words.plural)}
+                onPress={readyVisits > 0 ? openReady : undefined}
               />
               <TodoCard
-                label="Waiting on payment"
-                count={countLabel(counts.waitingInvoices, "invoice")}
+                icon={<ClockIcon />}
+                label="Waiting"
+                value={formatCad(waitingCents)}
+                detail={countLabel(groups.waitingOnPayment.length, "invoice")}
                 onPress={() => openInvoiceGroup("waiting")}
               />
             </View>
           )}
+
+          {recent.length > 0 ? (
+            <View className="gap-3">
+              <Text accessibilityRole="header" className="text-sm text-muted">
+                Recent
+              </Text>
+              <View
+                accessibilityLabel={`Recent ${words.plural}`}
+                className="overflow-hidden rounded-lg border border-border bg-surface"
+              >
+                {recent.map((row, index) => {
+                  const last = lastVisit(visits, row.patient.id);
+                  const when = last
+                    ? last.visitDate === todayDate
+                      ? "Today"
+                      : formatDayMonth(last.visitDate, todayDate)
+                    : "No visits yet";
+                  const detail = [when, row.patient.reasonForVisit]
+                    .filter((part): part is string => part !== null && part !== "")
+                    .join(" · ");
+                  return (
+                    <PatientRow
+                      key={row.patient.id}
+                      patient={row.patient}
+                      detail={detail}
+                      first={index === 0}
+                      label={`${row.patient.fullName}, ${row.lastVisit}`}
+                      leading={<InitialsAvatar fullName={row.patient.fullName} />}
+                      trailing={<Chevron />}
+                    />
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
         </>
       )}
     </Screen>
@@ -228,48 +283,48 @@ function HomeScreen({ today = new Date() }: { today?: Date }) {
 }
 
 /**
- * A count on Home. With `onPress` it opens what it counts; without, it only reports
- * (Ready to invoice with nothing to invoice).
+ * A count on Home: an icon and label, the figure, and a quiet line under it. With
+ * `onPress` it opens what it counts; without, it only reports (nothing to invoice).
  */
 function TodoCard({
+  icon,
   label,
-  count,
+  value,
+  detail,
   onPress,
 }: {
+  icon: ReactNode;
   label: string;
-  count: string;
+  value: string;
+  detail: string;
   onPress?: (() => void) | undefined;
 }) {
   const content = (
     <>
-      {/* The label wraps at large text sizes; the count never does, so it isn't cut off. */}
-      <Text className="shrink text-foreground">{label}</Text>
-      <Text className="shrink-0 font-semibold text-foreground tabular-nums">{count}</Text>
+      <View className="flex-row items-center gap-1.5">
+        {icon}
+        <Text className="shrink text-[13px] text-muted">{label}</Text>
+      </View>
+      <Text className="font-semibold text-[22px] text-foreground tabular-nums">{value}</Text>
+      <Text className="text-[13px] text-muted tabular-nums">{detail}</Text>
     </>
   );
+  const cardClass = "flex-1 gap-1 rounded-lg border border-border bg-surface p-4";
   if (!onPress) {
     return (
-      <Card
-        accessibilityLabel={`${label}, ${count}`}
-        className="min-h-14 flex-row items-center justify-between gap-3 px-4 py-3"
-      >
+      <View accessible accessibilityLabel={`${label}, ${value}, ${detail}`} className={cardClass}>
         {content}
-      </Card>
+      </View>
     );
   }
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${count}`}
+      accessibilityLabel={`${label}, ${value}, ${detail}`}
       onPress={onPress}
+      className={`${cardClass} active:opacity-70`}
     >
-      {({ pressed }) => (
-        <Card
-          className={`min-h-14 flex-row items-center justify-between gap-3 px-4 py-3 ${pressed ? "opacity-70" : ""}`}
-        >
-          {content}
-        </Card>
-      )}
+      {content}
     </Pressable>
   );
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen } from "@testing-library/react-native";
-import { patientRow, renderScreen } from "@/test/render-screen";
+import { patientRow, renderScreen, TEST_NOW, TEST_OWNER } from "@/test/render-screen";
 import { Patients } from "./index";
 
 const mockRouter = {
@@ -64,16 +64,70 @@ describe("Patients", () => {
     });
   });
 
-  it("opens New patient from its Add patient button", async () => {
+  it("opens New patient from the + beside the title", async () => {
     await renderScreen(<Patients />, ROWS);
-    await fireEvent.press(screen.getByText("Add patient"));
+    await fireEvent.press(screen.getByRole("button", { name: "Add patient" }));
     expect(mockRouter.navigate).toHaveBeenCalledWith("/patient/new");
   });
 
   it("says so when there are no patients yet", async () => {
     await renderScreen(<Patients />);
     expect(screen.getByText("No patients yet")).toBeTruthy();
-    expect(screen.getByText("Add patient")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add patient" })).toBeTruthy();
+  });
+
+  it("shows who each person is billed through: their funding, or Self-pay", async () => {
+    const typeId = "cccccccc-0000-4000-8000-000000000001";
+    await renderScreen(<Patients today={new Date(2026, 10, 12)} />, {
+      ...ROWS,
+      funding_types: [
+        {
+          id: typeId,
+          owner_id: TEST_OWNER,
+          name: "Autism Funding",
+          recipient_name: "Example Branch",
+          recipient_address: "PO Box 1",
+          details: JSON.stringify([]),
+          created_at: TEST_NOW,
+          updated_at: TEST_NOW,
+        },
+      ],
+      patient_fundings: [
+        {
+          id: "cccccccc-0000-4000-8000-000000000003",
+          owner_id: TEST_OWNER,
+          patient_id: "11111111-1111-4111-8111-111111111111",
+          funding_type_id: typeId,
+          detail_values: JSON.stringify({}),
+          period_start: "2026-04-01",
+          period_end: "2027-03-31",
+          ended_on: null,
+          created_at: TEST_NOW,
+          updated_at: TEST_NOW,
+        },
+      ],
+    });
+    expect(screen.getByLabelText("Autism Funding")).toBeTruthy();
+    expect(screen.getAllByLabelText("Self-pay")).toHaveLength(1);
+  });
+
+  it("uses the practice's word for the people it sees", async () => {
+    await renderScreen(<Patients />, {
+      ...ROWS,
+      practice_settings: [
+        {
+          id: "99999999-0000-4000-8000-000000000001",
+          owner_id: TEST_OWNER,
+          practice_type: "care_home",
+          person_term: "resident",
+          created_at: TEST_NOW,
+          updated_at: TEST_NOW,
+        },
+      ],
+    });
+    expect(screen.getByRole("header", { name: "Residents" })).toBeTruthy();
+    expect(screen.getByLabelText("Search residents")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add resident" })).toBeTruthy();
   });
 
   it("shows a patient added elsewhere straight away", async () => {

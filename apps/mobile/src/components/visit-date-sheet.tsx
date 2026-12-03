@@ -1,5 +1,13 @@
 import { dayInputValue, readVisitDateInput, type Visit } from "@kineo/shared";
-import { BottomSheet, Button, FieldError, Label, TextField, useToast } from "heroui-native";
+import {
+  BottomSheet,
+  Button,
+  Description,
+  FieldError,
+  Label,
+  TextField,
+  useToast,
+} from "heroui-native";
 import { useState } from "react";
 import { Keyboard, View } from "react-native";
 import { usePracticeWriter } from "@/data/practice-data";
@@ -8,8 +16,8 @@ import { PendingButton } from "./pending-button";
 import { SheetInput } from "./sheet-input";
 
 /**
- * Change date on a visit that isn't on an invoice: Cancel, "Change date", Visit date
- * (typed like "11 Nov 2026") and Save date. Mount it only while it's open.
+ * Change visit date, on a visit that isn't on an invoice: what can change, Visit date
+ * (typed like "11 Nov 2026"), Change date and Cancel. Mount it only while it's open.
  */
 export function VisitDateSheet({
   visit,
@@ -67,13 +75,11 @@ export function VisitDateSheet({
         <BottomSheet.Overlay />
         <BottomSheet.Content keyboardBehavior="interactive" keyboardBlurBehavior="restore">
           <View className="gap-4 pb-6">
-            <View className="flex-row items-center justify-between gap-3">
-              <Button variant="ghost" className="-ml-3 min-h-11" onPress={close}>
-                Cancel
-              </Button>
-              <BottomSheet.Title>Change date</BottomSheet.Title>
-              {/* Keeps the title in the middle. */}
-              <View className="w-16" />
+            <View className="gap-2">
+              <BottomSheet.Title>Change visit date</BottomSheet.Title>
+              <BottomSheet.Description>
+                Only visits not on an invoice can change date. Dates can't be in the future.
+              </BottomSheet.Description>
             </View>
             <TextField isInvalid={error !== null}>
               <Label>Visit date</Label>
@@ -88,15 +94,21 @@ export function VisitDateSheet({
                 autoComplete="off"
                 accessibilityLabel="Visit date"
               />
+              {error === null ? <Description>Typed like 11 Nov 2026</Description> : null}
               <FieldError>{error}</FieldError>
             </TextField>
-            <PendingButton
-              pending={saving}
-              pendingLabel="Saving…"
-              label="Save date"
-              className="min-h-12 w-full"
-              onPress={() => void save()}
-            />
+            <View className="gap-1">
+              <PendingButton
+                pending={saving}
+                pendingLabel="Saving…"
+                label="Change date"
+                className="min-h-12 w-full"
+                onPress={() => void save()}
+              />
+              <Button variant="ghost" className="min-h-11 w-full" onPress={close}>
+                Cancel
+              </Button>
+            </View>
           </View>
         </BottomSheet.Content>
       </BottomSheet.Portal>

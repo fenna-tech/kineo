@@ -177,4 +177,98 @@ describe("PracticeStore", () => {
     ).rejects.toThrow("Choose between one and four different payers.");
     expect(writes).toEqual([]);
   });
+
+  describe("structured notes", () => {
+    const TEMPLATE_ID = "cccccccc-0000-4000-8000-000000000001";
+    const VISIT_ID = "aaaaaaaa-0000-4000-8000-000000000001";
+    const TEMPLATE_ROW = {
+      id: TEMPLATE_ID,
+      owner_id: "owner_test",
+      name: "SOAP note",
+      description: null,
+      sections: JSON.stringify([
+        { id: "subjective", label: "Subjective", kind: "text" },
+        { id: "plan", label: "Plan", kind: "text" },
+      ]),
+      is_default: 1,
+      position: 0,
+      archived_at: null,
+      created_at: NOW,
+      updated_at: NOW,
+    };
+    const VISIT_ROW = {
+      id: VISIT_ID,
+      owner_id: "owner_test",
+      patient_id: PATIENT_ROW.id,
+      visit_date: "2026-11-10",
+      note: "Old note.",
+      note_edited_at: NOW,
+      invoice_id: null,
+      template_id: null,
+      sections: null,
+      created_at: NOW,
+      updated_at: NOW,
+    };
+
+    function lookup(paidVisit = false) {
+      return (sql: string) => {
+        if (sql.includes("FROM note_templates")) return TEMPLATE_ROW;
+        if (sql.includes("FROM patients")) return PATIENT_ROW;
+        if (sql.includes("FROM visits")) {
+          return { ...VISIT_ROW, invoice_status: paidVisit ? "paid" : null };
+        }
+        return null;
+      };
+    }
+
+    it("saves a new visit from a template's sections, with the note filled from them", async () => {
+      const { store, writes } = setUp({ lookup: lookup() });
+      store.start();
+      const visit = await store.saveVisit(PATIENT_ROW.id, "ignored", undefined, [], {
+        templateId: TEMPLATE_ID,
+        sections: { subjective: "Knee feels stronger.", plan: "Keep going." },
+      });
+      expect(visit.templateId).toBe(TEMPLATE_ID);
+      expect(visit.sections).toEqual({ subjective: "Knee feels stronger.", plan: "Keep going." });
+      expect(visit.note).toContain("Knee feels stronger.");
+      expect(visit.note).not.toContain("ignored");
+      const insert = writes.find((write) => write.sql.includes("INSERT INTO visits"));
+      expect(insert?.parameters).toContain(TEMPLATE_ID);
+    });
+
+    it("still saves a plain note without a template", async () => {
+      const { store } = setUp({ lookup: lookup() });
+      store.start();
+      const visit = await store.saveVisit(PATIENT_ROW.id, "  Made-up note.  ", "2026-11-10");
+      expect(visit.note).toBe("Made-up note.");
+      expect(visit.visitDate).toBe("2026-11-10");
+      expect(visit.templateId).toBeNull();
+    });
+
+    it("rewrites a visit's sections, and refuses once its invoice is paid", async () => {
+      const { store, writes } = setUp({ lookup: lookup() });
+      store.start();
+      const next = await store.saveVisitSections(VISIT_ID, TEMPLATE_ID, { plan: "Rest." });
+      expect(next.sections).toEqual({ plan: "Rest." });
+      expect(next.note).toContain("Rest.");
+      expect(writes.some((write) => write.sql.startsWith("UPDATE visits SET note"))).toBe(true);
+
+      const paid = setUp({ lookup: lookup(true) });
+      paid.store.start();
+      await expect(
+        paid.store.saveVisitSections(VISIT_ID, TEMPLATE_ID, { plan: "Rest." }),
+      ).rejects.toThrow("This note is on a paid invoice and can't be changed.");
+    });
+
+    it("refuses sections that aren't the template's", async () => {
+      const { store } = setUp({ lookup: lookup() });
+      store.start();
+      await expect(
+        store.saveVisit(PATIENT_ROW.id, "", undefined, [], {
+          templateId: TEMPLATE_ID,
+          sections: { assessment: "Text" },
+        }),
+      ).rejects.toThrow("Those sections don't belong to this template.");
+    });
+  });
 });
