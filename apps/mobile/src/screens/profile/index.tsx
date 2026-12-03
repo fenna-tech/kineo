@@ -171,7 +171,7 @@ function ProfileRow({
         autoComplete="off"
         accessibilityLabel={label}
         accessibilityHint={shown ? "Shown on invoices, so it's required" : undefined}
-        className="min-h-6 p-0 font-normal text-sm text-foreground"
+        className="min-h-11 p-0 font-normal text-sm text-foreground"
         {...INPUT_PROPS[field]}
       />
       {invalid ? (
