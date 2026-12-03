@@ -58,6 +58,11 @@ export function usePracticeData(): PracticeData {
   return data;
 }
 
+/** The current data, or null before it has been read or outside the provider (the sidebar's use). */
+export function useOptionalPracticeData(): PracticeData | null {
+  return useContext(DataContext);
+}
+
 /** Whether an invoice hasn't reached the server yet; re-renders when that changes. */
 export function useInvoicePending(invoiceId: string): boolean {
   const store = useStore();

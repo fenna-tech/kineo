@@ -9,10 +9,10 @@ function renderAt(path: string, element: React.ReactNode) {
 }
 
 describe("screen skeletons", () => {
-  it("Home keeps its heading and settings icon, with blocks only once shown", () => {
+  it("Home keeps its heading and the sidebar's Settings link, with blocks only once shown", () => {
     const { rerender } = renderAt("/", <HomeSkeleton showBlocks={false} />);
     expect(screen.getByRole("heading", { name: "Who are you seeing?" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
     expect(screen.getByLabelText("Loading Home").getAttribute("aria-busy")).toBe("true");
     expect(document.querySelector(".skeleton")).toBeNull();
     rerender(
@@ -26,7 +26,7 @@ describe("screen skeletons", () => {
   it("hides the blocks from screen readers behind one busy label", () => {
     renderAt("/x", <InvoicesSkeleton showBlocks />);
     expect(screen.getByRole("heading", { name: "Invoices" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Home" })).toBeTruthy();
     const busy = screen.getByLabelText("Loading invoices");
     expect(busy.getAttribute("aria-busy")).toBe("true");
     expect(busy.querySelector("[aria-hidden='true'] .skeleton")).not.toBeNull();
@@ -34,7 +34,7 @@ describe("screen skeletons", () => {
 
   it("Patient has a back arrow and no heading text before the name is known", () => {
     renderAt("/x", <PatientSkeleton showBlocks />);
-    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Home" })).toBeTruthy();
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     expect(screen.getByLabelText("Loading patient")).toBeTruthy();
   });

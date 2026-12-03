@@ -172,7 +172,7 @@ describe("New patient", () => {
 
   it("has a back arrow and only one primary button", () => {
     renderApp("/patients/new");
-    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Patients" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Add patient" })).toHaveLength(1);
   });
 });

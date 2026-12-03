@@ -103,7 +103,7 @@ export function FundingTypeEditor() {
 
   if (typeId !== undefined && !existing) {
     return (
-      <Screen back backLabel="Back to Funding types" title="Funding type not found">
+      <Screen back title="Funding type not found">
         <p className="text-muted">
           This funding type isn't on this computer any more. Go back and pick one from the list.
         </p>
@@ -185,7 +185,6 @@ export function FundingTypeEditor() {
   return (
     <Screen
       back
-      backLabel="Back to Funding types"
       wide
       title={title}
       action={

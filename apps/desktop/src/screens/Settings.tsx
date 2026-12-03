@@ -17,6 +17,7 @@ import type { ComponentType, SVGProps } from "react";
 import { useNavigate } from "react-router";
 import { AccountSection } from "../components/AccountSection";
 import { AppearanceSection } from "../components/AppearanceSection";
+import { LegalFooter } from "../components/LegalFooter";
 import { Screen } from "../components/Screen";
 import { usePracticeData } from "../data/PracticeStoreProvider";
 
@@ -103,6 +104,7 @@ export function Settings() {
       </ul>
       <AppearanceSection />
       <AccountSection />
+      <LegalFooter />
     </Screen>
   );
 }
