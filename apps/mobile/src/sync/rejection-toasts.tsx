@@ -1,5 +1,5 @@
 import { uploadRejectionMessage } from "@kineo/shared";
-import { useToast } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useEffect } from "react";
 import type { Connector } from "./connector";
 

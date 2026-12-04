@@ -5,7 +5,8 @@ import {
   type PatientDetailsErrors,
 } from "@kineo/shared";
 import { router } from "expo-router";
-import { FieldError, Input, type InputRef, Label, TextField, useToast } from "heroui-native";
+import { FieldError, Input, type InputRef, Label, TextField } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import {

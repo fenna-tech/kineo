@@ -10,7 +10,8 @@ import {
   type Invoice,
 } from "@kineo/shared";
 import { router } from "expo-router";
-import { BottomSheet, Button, Card, useToast } from "heroui-native";
+import { BottomSheet, Button, Card } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useMemo, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";

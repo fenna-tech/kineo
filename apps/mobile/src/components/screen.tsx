@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, type ComponentRef, type ReactNode } fro
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   useWindowDimensions,
   View,
@@ -36,6 +37,11 @@ interface ScreenProps {
   backLabel?: string;
   /** Where the back arrow goes, when it isn't back in the navigator (a step in a flow). */
   onBack?: () => void;
+  /**
+   * The screen the back arrow returns to, written beside it ("← Settings"). With it the
+   * heading is the smaller Title size and groups sit 12px apart (redesign, Settings pages).
+   */
+  backText?: string;
   /** The screen's one primary button, pinned above the tab bar while the rest scrolls. */
   footer?: ReactNode;
   children?: ReactNode;
@@ -64,6 +70,7 @@ export function ScreenLayout({
   back = false,
   backLabel = "Back",
   onBack,
+  backText,
   footer,
   inFront = true,
   children,
@@ -96,13 +103,17 @@ export function ScreenLayout({
         automaticallyAdjustKeyboardInsets={inFront}
         keyboardDismissMode="interactive"
       >
-        <View className="gap-6 px-4">
-          {back ? (
-            <View style={{ height: BACK_ROW }} className="justify-center">
-              <BackButton label={backLabel} onBack={onBack} />
+        <View className={backText ? "gap-3 px-4" : "gap-6 px-4"}>
+          {back || backText ? (
+            <View style={{ height: backText ? 44 : BACK_ROW }} className="justify-center">
+              {backText ? (
+                <BackLink text={backText} label={backLabel} onBack={onBack} />
+              ) : (
+                <BackButton label={backLabel} onBack={onBack} />
+              )}
             </View>
           ) : null}
-          <View className={large ? "gap-2" : "gap-1"}>
+          <View className={large ? "gap-2" : backText ? "-mt-2.5 gap-0.5" : "gap-1"}>
             {typeof eyebrow === "string" ? (
               <Text className="text-sm text-muted">{eyebrow}</Text>
             ) : (
@@ -115,7 +126,9 @@ export function ScreenLayout({
                   className={`shrink text-foreground ${
                     large
                       ? "font-bold text-[34px] tracking-tight tabular-nums"
-                      : "font-semibold text-[28px]"
+                      : backText
+                        ? "font-semibold text-xl"
+                        : "font-semibold text-[28px]"
                   }`}
                 >
                   {title}
@@ -169,6 +182,45 @@ export function ScreenLayout({
   );
 }
 
+/** Goes back the way BackButton does. */
+function goBack(onBack: (() => void) | undefined) {
+  if (onBack) onBack();
+  else if (router.canGoBack()) router.back();
+  else router.replace("/");
+}
+
+/** "← Settings": the arrow and the name of the screen it returns to, as one 44px target. */
+function BackLink({
+  text,
+  label,
+  onBack,
+}: {
+  text: string;
+  label: string;
+  onBack: (() => void) | undefined;
+}) {
+  const colors = useThemeColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label === "Back" ? `Back to ${text}` : label}
+      onPress={() => goBack(onBack)}
+      className="min-h-11 flex-row items-center gap-1.5 self-start pr-2 active:opacity-70"
+    >
+      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
+        <Path
+          d="M19 12H5M11 6l-6 6 6 6"
+          stroke={colors.text}
+          strokeWidth={1.75}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+      <Text className="text-sm text-muted">{text}</Text>
+    </Pressable>
+  );
+}
+
 function BackButton({ label, onBack }: { label: string; onBack?: (() => void) | undefined }) {
   const colors = useThemeColors();
   return (
@@ -177,7 +229,7 @@ function BackButton({ label, onBack }: { label: string; onBack?: (() => void) | 
       variant="ghost"
       accessibilityLabel={label}
       className="-ml-3 size-11"
-      onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))}
+      onPress={() => goBack(onBack)}
     >
       <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
         <Path

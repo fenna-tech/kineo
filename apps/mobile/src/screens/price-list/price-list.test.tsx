@@ -74,7 +74,7 @@ describe("Price list and tax", () => {
   it("lists what you charge, with the tax rate and the next invoice number", async () => {
     await renderScreen(<PriceList />, ROWS);
     expect(screen.getByRole("header", { name: "Price list and tax" })).toBeTruthy();
-    expect(screen.getByLabelText("Back")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Settings" })).toBeTruthy();
     expect(screen.getByText("Add item")).toBeTruthy();
     expect(within(screen.getByLabelText("Follow-up visit")).getByText("$95.00")).toBeTruthy();
     expect(within(screen.getByLabelText("Taping")).getByText("$19.99")).toBeTruthy();

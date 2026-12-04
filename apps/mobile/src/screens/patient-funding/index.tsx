@@ -7,16 +7,8 @@ import {
   type PatientFunding as PatientFundingRecord,
 } from "@kineo/shared";
 import { router } from "expo-router";
-import {
-  Button,
-  FieldError,
-  Input,
-  Label,
-  Select,
-  TextField,
-  useToast,
-  type InputRef,
-} from "heroui-native";
+import { Button, FieldError, Input, Label, Select, TextField, type InputRef } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";

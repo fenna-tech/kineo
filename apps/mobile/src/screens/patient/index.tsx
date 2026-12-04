@@ -12,7 +12,8 @@ import {
   uninvoicedVisits,
   type Visit,
 } from "@kineo/shared";
-import { Button, useToast } from "heroui-native";
+import { Button } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";

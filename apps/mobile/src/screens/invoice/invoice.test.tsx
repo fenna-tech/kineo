@@ -389,7 +389,7 @@ describe("Invoice editor", () => {
     await setPending([INVOICE]);
     expect(screen.getByRole("header", { name: "New invoice" })).toBeTruthy();
     expect(screen.queryByText("INV-0004")).toBeNull();
-    expect(screen.queryByText("Offline · saved on this phone")).toBeNull();
+    expect(screen.queryByText("You're offline")).toBeNull();
     expect(screen.getByText("Number: Given when you're online")).toBeTruthy();
     expect(
       screen.getByText(
@@ -402,7 +402,7 @@ describe("Invoice editor", () => {
     // Once it has uploaded, the number is final and the button works.
     await setPending([]);
     expect(screen.getByRole("header", { name: "INV-0004" })).toBeTruthy();
-    expect(screen.queryByText("Offline · saved on this phone")).toBeNull();
+    expect(screen.queryByText("You're offline")).toBeNull();
     await fireEvent.press(screen.getByText("Preview and send"));
     expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
   });
@@ -417,7 +417,7 @@ describe("Invoice editor", () => {
     await setPending([INVOICE]);
     expect(screen.getByRole("header", { name: "New invoice" })).toBeTruthy();
     expect(screen.queryByText("INV-0004")).toBeNull();
-    expect(screen.queryByText("Offline · saved on this phone")).toBeNull();
+    expect(screen.queryByText("You're offline")).toBeNull();
     expect(screen.getByText("Number: Given when you're online")).toBeTruthy();
     expect(
       screen.getByText(
@@ -438,7 +438,7 @@ describe("Invoice editor", () => {
     await setPending([INVOICE]);
     expect(screen.getByRole("header", { name: "New invoice" })).toBeTruthy();
     expect(screen.queryByText("INV-0004")).toBeNull();
-    expect(screen.getByText("Offline · saved on this phone")).toBeTruthy();
+    expect(screen.getByText("You're offline")).toBeTruthy();
     expect(screen.getByText("Number: Given when you're online")).toBeTruthy();
     expect(
       screen.getByText(

@@ -7,7 +7,7 @@ import Svg, { Path } from "react-native-svg";
 import { FundingChip } from "@/components/funding-chip";
 import { PatientRow } from "@/components/patient-row";
 import { Screen } from "@/components/screen";
-import { Text } from "@/components/text";
+import { EmptyState } from "@/components/states";
 import { ListSkeleton } from "@/components/skeletons";
 import { PracticeGate, usePracticeData } from "@/data/practice-data";
 import { activeFundingsWithType } from "@/screens/patient/summary";
@@ -93,26 +93,35 @@ function PatientsScreen({ today = new Date() }: { today?: Date }) {
           })}
         </View>
       ) : typed === "" ? (
-        <View className="gap-1">
-          <Text className="font-medium text-foreground">No {words.plural} yet</Text>
-          <Text className="text-sm text-muted">Add the first person you're seeing.</Text>
-        </View>
+        <EmptyState
+          card
+          icon="users"
+          title={`No ${words.plural} yet`}
+          body="Add the first person you're seeing."
+        >
+          <Button variant="secondary" className="min-h-11" onPress={() => addPatient()}>
+            {`New ${words.singular}`}
+          </Button>
+        </EmptyState>
       ) : (
-        <View className="items-start gap-2">
-          <Text className="text-sm text-muted">
-            No {words.plural} match “{typed}”.
-          </Text>
-          {/* A long name wraps inside the button, which grows with it. */}
+        <EmptyState
+          icon="search"
+          title={`No ${words.plural} match “${typed}”`}
+          body={`Check the spelling, or add them as a new ${words.singular}.`}
+        >
+          {/* Starts the new person with the name already typed. */}
           <Button
-            variant="secondary"
             className="h-auto min-h-11 max-w-full py-2"
+            variant="secondary"
+            accessibilityLabel={`New ${words.singular} named “${typed}”`}
             onPress={() => addPatient(typed)}
           >
-            <Button.Label className="shrink">
-              Add “{typed}” as a new {words.singular}
-            </Button.Label>
+            <Button.Label className="shrink">{`New ${words.singular}`}</Button.Label>
           </Button>
-        </View>
+          <Button variant="ghost" className="min-h-11" onPress={() => setQuery("")}>
+            Clear search
+          </Button>
+        </EmptyState>
       )}
     </Screen>
   );
@@ -123,7 +132,7 @@ export function Patients({ today }: { today?: Date }) {
   return (
     <PracticeGate
       skeleton={(showBlocks) => (
-        <ListSkeleton title="Patients" label="Loading patients" showBlocks={showBlocks} />
+        <ListSkeleton title="Patients" label="Loading patients" search showBlocks={showBlocks} />
       )}
     >
       <PatientsScreen {...(today ? { today } : {})} />

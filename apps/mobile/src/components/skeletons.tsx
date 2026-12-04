@@ -46,76 +46,137 @@ function Busy({
   );
 }
 
-/** Home: the real heading, then the search field, a list card and two count cards. */
+/** Home: the real heading, then the search field, the recent list and two to-do cards. */
 export function HomeSkeleton({ showBlocks }: SkeletonProps) {
   return (
     <Screen title="Who are you seeing?">
       <Busy label="Loading Home" showBlocks={showBlocks}>
-        <Block className="h-12 w-full rounded-xl" />
+        <Block className="h-11 w-full rounded-md" />
         <View className="gap-2">
-          <Block className="h-3.5 w-16 rounded-full" />
-          {[0, 1, 2].map((row) => (
-            <Block key={row} className="h-14 w-full rounded-2xl" />
-          ))}
+          <Block className="h-3.5 w-16 rounded" />
+          <SkeletonList rows={3} />
         </View>
-        <View className="gap-2">
-          <Block className="h-3.5 w-12 rounded-full" />
-          <Block className="h-14 w-full rounded-2xl" />
-          <Block className="h-14 w-full rounded-2xl" />
+        <View className="flex-row gap-3">
+          <Block className="h-20 flex-1 rounded-lg" />
+          <Block className="h-20 flex-1 rounded-lg" />
         </View>
       </Busy>
     </Screen>
   );
 }
 
-/** Patient: a bar for the name (not known yet), the note card, then the visits card. */
+/** Patient: a bar for the name (not known yet), its chips, the tabs, then the visits list. */
 export function PatientSkeleton({ showBlocks }: SkeletonProps) {
   return (
-    <Screen back title={showBlocks ? <Block className="h-8 w-56 rounded-xl" /> : null}>
+    <Screen back title={showBlocks ? <Block className="h-8 w-56 rounded-md" /> : null}>
       <Busy label="Loading patient" showBlocks={showBlocks}>
-        <Block className="h-48 w-full rounded-2xl" />
-        <View className="gap-2">
-          <Block className="h-3.5 w-12 rounded-full" />
-          <Block className="h-40 w-full rounded-2xl" />
+        <View className="flex-row gap-2">
+          <Block className="h-6 w-28 rounded-full" />
+          <Block className="h-6 w-20 rounded-full" />
         </View>
+        <Block className="h-11 w-full rounded-md" />
+        <SkeletonList rows={4} icon="small" />
       </Busy>
     </Screen>
   );
 }
 
-/** Invoices, and the Patients list: rows with a pill where the status tag goes. */
+/**
+ * One row of a list card while loading (Figma "M / Loading · patients"): a square where
+ * the initials or icon go, then a longer and a shorter line. Widths vary row to row so
+ * the list reads as content, not a grid.
+ */
+const LINE_WIDTHS = [
+  ["w-40", "w-24"],
+  ["w-32", "w-28"],
+  ["w-44", "w-20"],
+  ["w-36", "w-24"],
+] as const;
+
+function SkeletonRow({ index, icon = "tile" }: { index: number; icon?: "tile" | "small" }) {
+  const [long, short] = LINE_WIDTHS[index % LINE_WIDTHS.length] ?? LINE_WIDTHS[0];
+  return (
+    <View
+      className={`flex-row items-center gap-3 px-4 py-3 ${index > 0 ? "border-t border-border" : ""}`}
+    >
+      <Block className={icon === "tile" ? "size-9 rounded-md" : "size-[18px] rounded"} />
+      <View className="flex-1 gap-2">
+        <Block className={`h-3.5 rounded ${long}`} />
+        <Block className={`h-3 rounded ${short}`} />
+      </View>
+    </View>
+  );
+}
+
+/** A list card of `rows` loading rows. */
+function SkeletonList({ rows, icon }: { rows: number; icon?: "tile" | "small" }) {
+  return (
+    <View className="overflow-hidden rounded-[10px] border border-border bg-surface">
+      {Array.from({ length: rows }, (_, index) => (
+        <SkeletonRow key={index} index={index} {...(icon ? { icon } : {})} />
+      ))}
+    </View>
+  );
+}
+
+/** Invoices, and the Patients list (with its search field): a list card of rows. */
 export function ListSkeleton({
   title,
   label,
   showBlocks,
-}: SkeletonProps & { title: string; label: string }) {
+  search = false,
+}: SkeletonProps & { title: string; label: string; search?: boolean }) {
   return (
     <Screen title={title}>
       <Busy label={label} showBlocks={showBlocks}>
         <View className="gap-3">
-          {[0, 1, 2, 3].map((row) => (
-            <View key={row} className="h-14 flex-row items-center gap-3">
-              <View className="flex-1 gap-2">
-                <Block className="h-4 w-40 rounded-full" />
-                <Block className="h-3 w-24 rounded-full" />
-              </View>
-              <Block className="h-6 w-20 rounded-full" />
-            </View>
-          ))}
+          {search ? <Block className="h-11 w-full rounded-md" /> : null}
+          <SkeletonList rows={7} />
         </View>
       </Busy>
     </Screen>
   );
 }
 
-/** Any other detail screen that needs the practice: its heading, then field-shaped blocks. */
-export function FormSkeleton({ title, showBlocks }: SkeletonProps & { title: string }) {
+/** Settings: its heading, then its two groups of rows. */
+export function SettingsSkeleton({ showBlocks }: SkeletonProps) {
   return (
-    <Screen back title={title}>
+    <Screen title="Settings">
+      <Busy label="Loading settings" showBlocks={showBlocks}>
+        <View className="-mt-3 gap-3">
+          <SkeletonList rows={5} icon="small" />
+          <SkeletonList rows={2} icon="small" />
+        </View>
+      </Busy>
+    </Screen>
+  );
+}
+
+/**
+ * Any other detail screen that needs the practice: its heading, then a list card of
+ * field-shaped rows. `backText` matches the screen's own "← Settings" header.
+ */
+export function FormSkeleton({
+  title,
+  backText,
+  showBlocks,
+}: SkeletonProps & { title: string; backText?: string }) {
+  return (
+    <Screen {...(backText ? { backText } : { back: true })} title={title}>
       <Busy label={`Loading ${title.toLowerCase()}`} showBlocks={showBlocks}>
-        <Block className="h-12 w-full rounded-xl" />
-        <Block className="h-12 w-full rounded-xl" />
-        <Block className="h-32 w-full rounded-2xl" />
+        <View className={backText ? "gap-3" : "gap-6"}>
+          <View className="overflow-hidden rounded-[10px] border border-border bg-surface">
+            {[0, 1, 2, 3].map((row) => (
+              <View
+                key={row}
+                className={`gap-2 px-4 py-3 ${row > 0 ? "border-t border-border" : ""}`}
+              >
+                <Block className="h-3 w-24 rounded" />
+                <Block className={`h-3.5 rounded ${LINE_WIDTHS[row]?.[0] ?? "w-40"}`} />
+              </View>
+            ))}
+          </View>
+        </View>
       </Busy>
     </Screen>
   );

@@ -9,7 +9,8 @@ import {
   uninvoicedVisitsFor,
 } from "@kineo/shared";
 import { router } from "expo-router";
-import { Button, Card, Checkbox, useToast } from "heroui-native";
+import { Button, Card, Checkbox } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { PendingButton } from "@/components/pending-button";

@@ -15,6 +15,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { StatusTag } from "@/components/status-tag";
 import { openInvoice } from "@/components/open-invoice";
 import { Screen } from "@/components/screen";
+import { EmptyState } from "@/components/states";
 import { Text } from "@/components/text";
 import { ListSkeleton } from "@/components/skeletons";
 import { PracticeGate, usePracticeData } from "@/data/practice-data";
@@ -52,12 +53,12 @@ function InvoicesScreen({ group }: { group?: InvoiceGroupKey | undefined }) {
   if (practice.invoices.length === 0) {
     return (
       <Screen title="Invoices">
-        <Card className="items-center px-6 py-10">
-          <Text className="font-medium text-foreground">No invoices yet</Text>
-          <Text className="text-center text-sm text-muted">
-            Invoice a patient's visits and they'll show up here.
-          </Text>
-        </Card>
+        <EmptyState
+          card
+          icon="invoice"
+          title="No invoices yet"
+          body="Invoice a patient's visits and they'll show up here."
+        />
       </Screen>
     );
   }
@@ -116,10 +117,13 @@ function InvoicesScreen({ group }: { group?: InvoiceGroupKey | undefined }) {
         </ScrollView>
 
         {shownRows.length === 0 ? (
-          <Card className="items-center px-6 py-10">
-            <Text className="font-medium text-foreground">{EMPTY[shownKey].title}</Text>
-            <Text className="text-center text-sm text-muted">{EMPTY[shownKey].body}</Text>
-          </Card>
+          <EmptyState
+            card
+            done={shownKey === "waiting"}
+            icon={shownKey === "waiting" ? "check" : "invoice"}
+            title={EMPTY[shownKey].title}
+            body={EMPTY[shownKey].body}
+          />
         ) : (
           <>
             <Card accessibilityLabel={`Invoices: ${shown?.label ?? ""}`} className="p-0">

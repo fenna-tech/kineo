@@ -3,200 +3,105 @@ import {
   appearanceSummary,
   FEEDBACK_EMAIL,
   feedbackMailto,
+  fundingTypesSummary,
   LEGAL_LINKS,
+  noteTemplatesSummary,
+  practiceProfileSummary,
   priceListSummary,
   profileSummary,
-  type SettingsSummary,
 } from "@kineo/shared";
 import Constants from "expo-constants";
 import { router, type Href } from "expo-router";
-import { Card, useToast } from "heroui-native";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Alert, Linking, Pressable, View } from "react-native";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useUniwind } from "uniwind";
 import { useAccount } from "@/auth/account";
+import { Icon } from "@/components/icons";
+import { LinkRow, ListCard } from "@/components/list-card";
 import { PendingButton } from "@/components/pending-button";
 import { Screen } from "@/components/screen";
-import { FormSkeleton } from "@/components/skeletons";
+import { SettingsSkeleton } from "@/components/skeletons";
 import { Text } from "@/components/text";
+import { useToast } from "@/components/toast";
 import { PracticeGate, usePracticeData } from "@/data/practice-data";
 import { useAppearanceSetting } from "@/theme/appearance";
 import { colorSchemeOf } from "@/theme/color-scheme";
-import { useThemeColors } from "@/theme/theme-colors";
-
-/** The small tinted tile at the start of a row. */
-function RowIcon({ children }: { children: ReactNode }) {
-  const colors = useThemeColors();
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      className="size-9 items-center justify-center rounded-[10px] bg-accent-soft"
-    >
-      <Svg
-        width={18}
-        height={18}
-        viewBox="0 0 24 24"
-        fill="none"
-        color={colors.textOnTint}
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {children}
-      </Svg>
-    </View>
-  );
-}
-
-function Chevron() {
-  const colors = useThemeColors();
-  return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
-      <Path
-        d="M9 6l6 6-6 6"
-        stroke={colors.mutedText}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-/** What a row says under its title; a problem is in the error colour, with a warning mark. */
-function RowSummary({ summary }: { summary: SettingsSummary }) {
-  const colors = useThemeColors();
-  if (!summary.problem) return <Text className="text-sm text-muted">{summary.text}</Text>;
-  return (
-    <View className="flex-row items-center gap-1">
-      <Svg width={12} height={12} viewBox="0 0 16 16" fill="none" accessibilityElementsHidden>
-        <Circle cx={8} cy={8} r={6} stroke={colors.error} strokeWidth={1.8} />
-        <Path d="M8 5v4M8 11v.5" stroke={colors.error} strokeWidth={1.8} strokeLinecap="round" />
-      </Svg>
-      <Text className="text-sm text-danger">{summary.text}</Text>
-    </View>
-  );
-}
-
-function LinkRow({
-  title,
-  summary,
-  href,
-  icon,
-  first,
-}: {
-  title: string;
-  summary: SettingsSummary;
-  href: Href;
-  icon: ReactNode;
-  first: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityHint={summary.text}
-      onPress={() => router.navigate(href)}
-      className={`min-h-16 flex-row items-center gap-3 py-3 active:opacity-70 ${first ? "" : "border-t border-separator"}`}
-    >
-      <RowIcon>{icon}</RowIcon>
-      <View className="flex-1 gap-0.5">
-        <Text className="font-medium text-foreground">{title}</Text>
-        <RowSummary summary={summary} />
-      </View>
-      <Chevron />
-    </Pressable>
-  );
-}
 
 /**
- * Settings: your profile and price list with what they hold now (and what's missing),
- * invoice style (set on the desktop app), Appearance and Sign out.
+ * Settings (Figma "M / Settings"): the practice's pages with what each holds now (and
+ * what's missing), then this phone's Appearance and the desktop-only Invoice style,
+ * who's signed in with Sign out, and the quiet links at the bottom.
  */
 export function Settings() {
   return (
-    <PracticeGate
-      skeleton={(showBlocks) => <FormSkeleton title="Settings" showBlocks={showBlocks} />}
-    >
+    <PracticeGate skeleton={(showBlocks) => <SettingsSkeleton showBlocks={showBlocks} />}>
       <SettingsScreen />
     </PracticeGate>
   );
 }
 
-function SettingsScreen() {
-  const { profile, priceItems, settings } = usePracticeData();
-  return (
-    <Screen title="Settings">
-      <Card accessibilityLabel="Settings" className="px-4 py-1">
-        <LinkRow
-          first
-          title="Your profile"
-          summary={profileSummary(profile)}
-          href="/profile"
-          icon={
-            <>
-              <Circle cx={12} cy={8} r={4} />
-              <Path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
-            </>
-          }
-        />
-        <LinkRow
-          first={false}
-          title="Price list and tax"
-          summary={{
-            text: priceListSummary(priceItems.length, settings.defaultTaxRateBasisPoints),
-            problem: false,
-          }}
-          href="/price-list"
-          icon={<Path d="M4 6h16M4 12h16M4 18h10" />}
-        />
-        {/* Invoice style is desktop only: a plain row, not a screen. */}
-        <View className="min-h-16 flex-row items-center gap-3 border-t border-separator py-3">
-          <RowIcon>
-            <Rect x={5} y={3} width={14} height={18} rx={2} />
-            <Path d="M9 8h6M9 12h6" />
-          </RowIcon>
-          <View className="flex-1 gap-0.5">
-            <Text className="font-medium text-foreground">Invoice style</Text>
-            <Text className="text-sm text-muted">Set it on the desktop app</Text>
-          </View>
-        </View>
-      </Card>
-      <AppearanceRow />
-      <AccountSection />
-      <FeedbackSection />
-    </Screen>
-  );
+/** Opens a settings page. */
+function open(href: Href) {
+  return () => router.navigate(href);
 }
 
-/** Appearance, with what it shows now ("Match system · light now"); opens its choices. */
-function AppearanceRow() {
-  const [setting] = useAppearanceSetting();
+function SettingsScreen() {
+  const { profile, priceItems, settings, noteTemplates, fundingTypes } = usePracticeData();
+  const [appearance] = useAppearanceSetting();
   const { theme } = useUniwind();
-  const summary = appearanceSummary(setting, colorSchemeOf(theme) === "dark");
+  const yourProfile = profileSummary(profile);
   return (
-    <Card className="px-4 py-1">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Appearance"
-        accessibilityHint={summary}
-        onPress={() => router.navigate("/appearance")}
-        className="min-h-16 flex-row items-center gap-3 py-3 active:opacity-70"
-      >
-        <RowIcon>
-          <Circle cx={12} cy={12} r={8} />
-          <Path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" />
-        </RowIcon>
-        <View className="flex-1 gap-0.5">
-          <Text className="font-medium text-foreground">Appearance</Text>
-          <Text className="text-sm text-muted">{summary}</Text>
-        </View>
-        <Chevron />
-      </Pressable>
-    </Card>
+    <Screen title="Settings">
+      <View className="-mt-3 gap-3">
+        <ListCard label="Practice">
+          <LinkRow
+            first
+            icon="building"
+            title="Practice profile"
+            caption={practiceProfileSummary(settings)}
+            onPress={open("/practice-profile")}
+          />
+          <LinkRow
+            icon="user"
+            title="Your profile"
+            caption={yourProfile.text}
+            problem={yourProfile.problem}
+            onPress={open("/profile")}
+          />
+          <LinkRow
+            icon="invoice"
+            title="Price list and tax"
+            caption={priceListSummary(priceItems.length, settings.defaultTaxRateBasisPoints)}
+            onPress={open("/price-list")}
+          />
+          <LinkRow
+            icon="note"
+            title="Note templates"
+            caption={noteTemplatesSummary(noteTemplates)}
+            onPress={open("/note-templates")}
+          />
+          {/* Funding types are made and edited on the desktop app only. */}
+          <LinkRow
+            icon="wallet"
+            title="Funding types"
+            caption={`${fundingTypesSummary(fundingTypes)} · edit on the desktop app`}
+          />
+        </ListCard>
+        <ListCard label="This phone">
+          <LinkRow
+            first
+            icon="sliders"
+            title="Appearance"
+            caption={appearanceSummary(appearance, colorSchemeOf(theme) === "dark")}
+            onPress={open("/appearance")}
+          />
+          {/* Invoice style is desktop only: information, not a page. */}
+          <LinkRow icon="image" title="Invoice style" caption="Set it on the desktop app" />
+        </ListCard>
+        <AccountSection />
+        <FeedbackSection />
+      </View>
+    </Screen>
   );
 }
 
@@ -224,9 +129,10 @@ function AccountSection() {
   }
 
   function confirm() {
+    // As on desktop: Stay signed in is the preferred choice.
     Alert.alert(
       "Some changes haven't been saved yet",
-      "They're only on this phone. If you sign out now, they'll be lost. To keep them, stay signed in and connect to the internet until they've saved.",
+      "They're only on this phone and haven't reached the server. If you sign out now, they'll be lost. To keep them, stay signed in and connect to the internet until they've saved.",
       [
         { text: "Stay signed in", style: "cancel", isPreferred: true },
         { text: "Sign out anyway", style: "destructive", onPress: () => void run(true) },
@@ -235,11 +141,11 @@ function AccountSection() {
   }
 
   return (
-    <View accessibilityLabel="Account" className="gap-2 pt-4">
-      <Text className="text-sm text-muted">{email ? `Signed in as ${email}` : "Signed in"}</Text>
+    <View accessibilityLabel="Account" className="items-center gap-2 py-2">
+      <Text className="text-xs text-muted">{email ? `Signed in as ${email}` : "Signed in"}</Text>
       <PendingButton
-        variant="ghost"
-        className="min-h-11 self-start"
+        variant="outline"
+        className="min-h-11"
         pending={busy}
         pendingLabel="Signing out…"
         label="Sign out"
@@ -277,35 +183,29 @@ function FeedbackSection() {
   }
 
   return (
-    <View className="gap-2 pt-4">
-      <Card className="px-4 py-1">
+    <View className="gap-2 pt-2">
+      <ListCard label="Help">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send feedback"
           onPress={() => void sendFeedback()}
-          className="min-h-16 flex-row items-center gap-3 py-3 active:opacity-70"
+          className="min-h-12 flex-row items-center px-4 py-3 active:opacity-70"
         >
-          <RowIcon>
-            <Rect x={3} y={5} width={18} height={14} rx={2} />
-            <Path d="M3 7l9 6 9-6" />
-          </RowIcon>
-          <Text className="flex-1 font-medium text-foreground">Send feedback</Text>
+          <Text className="flex-1 text-sm text-foreground">Send feedback</Text>
+          <Icon name="chevronRight" size={16} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close account or get your data"
           onPress={() => void requestAccountAction()}
-          className="min-h-16 flex-row items-center gap-3 border-t border-separator py-3 active:opacity-70"
+          className="min-h-12 flex-row items-center border-t border-border px-4 py-3 active:opacity-70"
         >
-          <RowIcon>
-            <Circle cx={12} cy={8} r={4} />
-            <Path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
-          </RowIcon>
-          <Text className="flex-1 font-medium text-foreground">Close account or get your data</Text>
+          <Text className="flex-1 text-sm text-foreground">Close account or get your data</Text>
+          <Icon name="chevronRight" size={16} />
         </Pressable>
-      </Card>
+      </ListCard>
       {version ? (
-        <Text className="text-center text-sm text-muted">{`Kineō ${version}`}</Text>
+        <Text className="text-center text-xs text-muted">{`Kineō ${version}`}</Text>
       ) : null}
       <View className="flex-row items-center justify-center">
         {LEGAL_LINKS.map((link, index) => (

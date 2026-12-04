@@ -90,28 +90,59 @@ describe("Settings", () => {
     expect(screen.getByText("Set it on the desktop app")).toBeTruthy();
   });
 
-  it("offers Your profile, Price list and tax and Appearance, and nothing for invoice style", async () => {
+  it("offers each settings page, and only information for the desktop-only ones", async () => {
     await renderScreen(<Settings />);
     expect(screen.getByRole("header", { name: "Settings" })).toBeTruthy();
     expect(screen.queryByLabelText("Back")).toBeNull();
     const rows = screen.getAllByRole("button").map((row) => row.props.accessibilityLabel);
     expect(rows).toEqual([
+      "Practice profile",
       "Your profile",
       "Price list and tax",
+      "Note templates",
       "Appearance",
       "Send feedback",
       "Close account or get your data",
     ]);
-    // Invoice style is desktop only: a plain row, not a screen.
-    expect(screen.getByText("Invoice style")).toBeTruthy();
+    // Funding types and invoice style are desktop only: plain rows, not pages.
+    expect(
+      screen.getByLabelText("Funding types, No funding types · edit on the desktop app"),
+    ).toBeTruthy();
+    expect(screen.getByLabelText("Invoice style, Set it on the desktop app")).toBeTruthy();
+  });
+
+  it("says what kind of practice it is and which note template is the default", async () => {
+    await renderScreen(<Settings />, {
+      practice_settings: [{ ...SETTINGS_ROW, practice_type: "care_home" }],
+      note_templates: [
+        {
+          id: "dddddddd-0000-4000-8000-000000000001",
+          owner_id: TEST_OWNER,
+          name: "Daily care note",
+          description: "",
+          sections: "[]",
+          is_default: 1,
+          position: 0,
+          archived_at: null,
+          created_at: TEST_NOW,
+          updated_at: TEST_NOW,
+        },
+      ],
+    });
+    expect(screen.getByText("Care home · residents")).toBeTruthy();
+    expect(screen.getByText("Daily care note · default")).toBeTruthy();
   });
 
   it("opens each screen", async () => {
     await renderScreen(<Settings />);
+    await fireEvent.press(screen.getByText("Practice profile"));
+    expect(mockRouter.navigate).toHaveBeenLastCalledWith("/practice-profile");
     await fireEvent.press(screen.getByText("Your profile"));
     expect(mockRouter.navigate).toHaveBeenLastCalledWith("/profile");
     await fireEvent.press(screen.getByText("Price list and tax"));
     expect(mockRouter.navigate).toHaveBeenLastCalledWith("/price-list");
+    await fireEvent.press(screen.getByText("Note templates"));
+    expect(mockRouter.navigate).toHaveBeenLastCalledWith("/note-templates");
   });
 
   it("shows nothing about the account outside a signed-in session", async () => {

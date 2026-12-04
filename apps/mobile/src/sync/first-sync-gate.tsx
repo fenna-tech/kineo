@@ -83,7 +83,7 @@ export function FirstSyncGate({
   }
   const copy = firstSyncCopy(phase, "phone");
   return (
-    <Splash label="Getting your data">
+    <Splash label="Opening your practice…">
       <Text
         accessibilityRole="header"
         className="text-center text-[20px] font-semibold text-foreground"

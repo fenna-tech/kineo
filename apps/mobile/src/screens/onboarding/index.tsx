@@ -12,7 +12,8 @@ import {
   type ProfileFieldKey,
   type ProfileFields,
 } from "@kineo/shared";
-import { BottomSheet, Button, Checkbox, useToast } from "heroui-native";
+import { BottomSheet, Button, Checkbox } from "heroui-native";
+import { useToast } from "@/components/toast";
 import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Svg, { Path } from "react-native-svg";

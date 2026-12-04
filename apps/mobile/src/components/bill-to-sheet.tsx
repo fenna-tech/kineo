@@ -5,7 +5,8 @@ import {
   type Patient,
   type PatientFunding,
 } from "@kineo/shared";
-import { BottomSheet, Button, useToast } from "heroui-native";
+import { BottomSheet, Button } from "heroui-native";
+import { useToast } from "./toast";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";

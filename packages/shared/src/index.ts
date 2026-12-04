@@ -325,3 +325,9 @@ export {
   patientColumns,
 } from "./patients/directory";
 export type { PatientColumn } from "./patients/directory";
+export {
+  noteTemplatesSummary,
+  PRACTICE_TYPE_SHORT_LABELS,
+  practiceProfileSummary,
+  sectionCountLabel,
+} from "./settings/practiceSummaries";

@@ -85,7 +85,7 @@ describe("Home", () => {
     expect(screen.queryByLabelText("To do")).toBeNull();
 
     await fireEvent.changeText(search, "Nobody Example");
-    expect(screen.getByText("No patients match “Nobody Example”.")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "No patients match “Nobody Example”" })).toBeTruthy();
 
     await fireEvent.changeText(search, "");
     expect(screen.getByRole("header", { name: "Recent" })).toBeTruthy();
@@ -105,8 +105,8 @@ describe("Home", () => {
   it("offers to add the searched name as a new patient when nobody matches", async () => {
     await renderHome();
     await fireEvent.changeText(screen.getByLabelText("Search patients"), "Zed");
-    expect(screen.getByText("No patients match “Zed”.")).toBeTruthy();
-    await fireEvent.press(screen.getByText("Add “Zed” as a new patient"));
+    expect(screen.getByRole("header", { name: "No patients match “Zed”" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "New patient named “Zed”" }));
     expect(mockRouter.navigate).toHaveBeenLastCalledWith({
       pathname: "/patient/new",
       params: { name: "Zed" },

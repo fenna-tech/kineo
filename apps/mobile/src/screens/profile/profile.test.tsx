@@ -46,7 +46,7 @@ describe("Your profile", () => {
   it("shows the five details with their Show on invoice flags", async () => {
     await renderScreen(<Profile />, { profiles: [PROFILE_ROW] });
     expect(screen.getByRole("header", { name: "Your profile" })).toBeTruthy();
-    expect(screen.getByLabelText("Back")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Settings" })).toBeTruthy();
     expect(field("Full name").props.value).toBe("Sam Practitioner");
     expect(field("Title or certification").props.value).toBe("Registered physiotherapist");
     expect(field("Phone").props.value).toBe("");

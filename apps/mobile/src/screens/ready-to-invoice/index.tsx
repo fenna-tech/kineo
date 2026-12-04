@@ -16,6 +16,7 @@ import Svg, { Path } from "react-native-svg";
 import { FundingChip } from "@/components/funding-chip";
 import { openNewInvoice } from "@/components/open-invoice";
 import { Screen } from "@/components/screen";
+import { EmptyState } from "@/components/states";
 import { FormSkeleton } from "@/components/skeletons";
 import { Text } from "@/components/text";
 import { PracticeGate, usePracticeData } from "@/data/practice-data";
@@ -98,10 +99,13 @@ function ReadyToInvoiceScreen({ today = new Date() }: { today?: Date }) {
   return (
     <Screen back title="Ready to invoice" subtitle={subtitle}>
       {rows.length === 0 ? (
-        <Card className="items-center px-6 py-10">
-          <Text className="font-medium text-foreground">You're all caught up</Text>
-          <Text className="text-center text-sm text-muted">Every visit is on an invoice.</Text>
-        </Card>
+        <EmptyState
+          card
+          done
+          icon="check"
+          title="You're all caught up"
+          body="Every visit is on an invoice."
+        />
       ) : (
         <Card accessibilityLabel={`${words.Plural} ready to invoice`} className="p-0">
           {rows.map((row, index) => (
