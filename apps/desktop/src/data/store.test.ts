@@ -89,11 +89,11 @@ describe("DemoStore", () => {
       expect(store.getState().patients).toContainEqual(patient);
     });
 
-    it("saves a care-home resident without email or phone, with room and contacts", () => {
+    it("saves a resident without email or phone when those fields are off", () => {
       const state = createDemoState();
       const store = testStore({
         ...state,
-        settings: { ...state.settings, practiceType: "care_home" },
+        settings: { ...state.settings, patientFieldGroups: ["room", "contacts"] },
       });
       const contact = {
         id: "5eed0000-0000-4000-8000-000000000901",
@@ -1326,9 +1326,8 @@ describe("DemoStore Bill to", () => {
 
 describe("DemoStore onboarding", () => {
   const choices = {
-    practiceType: "care_home" as const,
-    personTerm: null,
-    patientFieldGroups: null,
+    personTerm: "resident" as const,
+    patientFieldGroups: ["room" as const, "contacts" as const],
     billingPayers: ["family" as const, "funder" as const],
     invoiceFrequency: "monthly" as const,
     draftDay: 5,
@@ -1348,13 +1347,13 @@ describe("DemoStore onboarding", () => {
     };
   }
 
-  it("saves the choices, marks the practice as set up and adds its templates", () => {
+  it("saves the choices, marks the practice as set up and adds the clinic templates", () => {
     const store = testStore(newAccount());
     const saved = store.completeOnboarding(choices);
     expect(saved).toMatchObject({ ...choices, onboardedAt: NOW });
     const { noteTemplates } = store.getState();
     expect(noteTemplates.map((template) => template.name)).toEqual(
-      BUILT_IN_TEMPLATES.care_home.map((template) => template.name),
+      BUILT_IN_TEMPLATES.map((template) => template.name),
     );
     expect(store.getState().settings.onboardedAt).toBe(NOW);
   });
@@ -1383,7 +1382,6 @@ describe("DemoStore onboarding", () => {
 
 describe("DemoStore practice profile", () => {
   const choices = {
-    practiceType: "support_worker" as const,
     personTerm: "client" as const,
     patientFieldGroups: ["reason" as const, "contact" as const],
     billingPayers: ["patient" as const, "funder" as const],
@@ -1417,6 +1415,36 @@ describe("DemoStore practice profile", () => {
       store.saveProfileSettings({ ...choices, patientFieldGroups: ["reason", "reason"] }),
     ).toThrow("Choose each patient field only once.");
     expect(store.getState().settings).toBe(before);
+  });
+
+  it("gives values filled in for a field its new name and switch, refreshing drafts", () => {
+    const state = createDemoState();
+    const draft = state.invoices.find((invoice) => invoice.status === "draft");
+    const patient = state.patients.find((candidate) => candidate.id === draft?.patientId);
+    if (!draft || !patient) throw new Error("The demo needs a draft invoice.");
+    const id = "5eed0000-0000-4000-8000-000000000971";
+    const store = testStore({
+      ...state,
+      patients: state.patients.map((candidate) =>
+        candidate.id === patient.id
+          ? {
+              ...candidate,
+              customDetails: [{ id, label: "Health card", value: "1234", showOnInvoice: false }],
+            }
+          : candidate,
+      ),
+    });
+    store.saveProfileSettings({
+      ...choices,
+      customFields: [{ id, label: "Health card number", showOnInvoice: true }],
+    });
+    const after = store.getState();
+    expect(after.patients.find((candidate) => candidate.id === patient.id)?.customDetails).toEqual([
+      { id, label: "Health card number", value: "1234", showOnInvoice: true },
+    ]);
+    expect(
+      after.invoices.find((invoice) => invoice.id === draft.id)?.patientDetails,
+    ).toContainEqual(expect.objectContaining({ label: "Health card number", value: "1234" }));
   });
 });
 

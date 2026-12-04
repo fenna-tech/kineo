@@ -129,7 +129,7 @@ export function Patient() {
     return isNoteLocked(status === "uninvoiced" ? null : status);
   };
   const groups = resolvedFieldGroups(settings);
-  const words = noteWords(settings.practiceType);
+  const words = noteWords();
   const stay = patient.profileDetails;
   const subtitle = [
     groups.includes("room") && stay.room ? `Room ${stay.room}` : null,

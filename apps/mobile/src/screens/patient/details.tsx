@@ -112,13 +112,13 @@ export function PatientDetails({
         {has("stay_dates") && details.admittedOn ? (
           <Fact label="Admitted" value={formatDayMonthYear(details.admittedOn)} />
         ) : null}
-        {details.dateOfBirth ? (
+        {has("date_of_birth") && details.dateOfBirth ? (
           <Fact
             label="Date of birth"
             value={`${formatDayMonthYear(details.dateOfBirth)} · ${ageOn(details.dateOfBirth, today)}`}
           />
         ) : null}
-        {has("room") && details.careLevel ? (
+        {has("care_level") && details.careLevel ? (
           <Fact label="Care level" value={details.careLevel} />
         ) : null}
         {has("reason") ? <Fact label="Reason for visit" value={patient.reasonForVisit} /> : null}

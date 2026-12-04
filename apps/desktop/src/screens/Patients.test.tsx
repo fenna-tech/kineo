@@ -13,7 +13,19 @@ const careHomeStore = () => {
   });
   return new DemoStore({
     ...state,
-    settings: { ...state.settings, practiceType: "care_home", invoiceFrequency: "monthly" },
+    settings: {
+      ...state.settings,
+      personTerm: "resident",
+      patientFieldGroups: [
+        "date_of_birth",
+        "room",
+        "stay_dates",
+        "care_level",
+        "funding_source",
+        "contacts",
+      ],
+      invoiceFrequency: "monthly",
+    },
     patients: [
       withDetails(first, {
         room: "12",

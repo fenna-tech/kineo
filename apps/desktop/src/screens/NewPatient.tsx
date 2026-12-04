@@ -4,6 +4,8 @@ import {
   personWords,
   resolvedFieldGroups,
   resolvedPersonTerm,
+  withPracticeFields,
+  withoutEmptyPracticeFields,
   type PatientDetailsErrors,
 } from "@kineo/shared";
 import { useState, type FormEvent } from "react";
@@ -51,13 +53,16 @@ export function NewPatient() {
   const { settings } = usePracticeData();
   const groups = resolvedFieldGroups(settings);
   const person = personWords(resolvedPersonTerm(settings)).singular;
-  // As in the data layer: only a physio practice needs email and phone.
-  const required = settings.practiceType === "physio";
+  // As in the data layer: email and phone are needed only while those fields are shown.
+  const required = groups.includes("contact");
   const navigate = useNavigate();
   const location = useLocation();
   const [fullName, setFullName] = useState(() => initialName(location.state));
   const [reason, setReason] = useState("");
-  const [info, setInfo] = useState<PatientInfo>(emptyPatientInfo);
+  const [info, setInfo] = useState<PatientInfo>(() => ({
+    ...emptyPatientInfo(),
+    customDetails: withPracticeFields([], settings.customFields),
+  }));
   const [profile, setProfile] = useState<ProfileDetailsDraft>(emptyProfileDetails);
   const [errors, setErrors] = useState<PatientDetailsErrors>({});
   const [profileErrors, setProfileErrors] = useState<ProfileDetailsErrors>({});
@@ -67,7 +72,13 @@ export function NewPatient() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     const profileDetails = profileDetailsOf(profile);
-    const input = { fullName, reasonForVisit: reason, ...info, profileDetails };
+    const input = {
+      fullName,
+      reasonForVisit: reason,
+      ...info,
+      customDetails: withoutEmptyPracticeFields(info.customDetails, settings.customFields),
+      profileDetails,
+    };
     const problems = patientDetailsErrors(input, { required });
     const profileProblems = profileDetailsErrors(profileDetails);
     setErrors(problems);

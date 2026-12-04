@@ -4,12 +4,23 @@ import { DemoPracticeStore } from "../data/demoPracticeStore";
 import { DemoStore, createDemoState } from "../data/store";
 import { renderApp } from "../test/render";
 
-/** A care home: its own field groups, and a store whose addPatient we can watch. */
+/** A care home's fields and word, and a store whose addPatient we can watch. */
 function careHome() {
   const state = createDemoState();
   const demo = new DemoStore({
     ...state,
-    settings: { ...state.settings, practiceType: "care_home", personTerm: null },
+    settings: {
+      ...state.settings,
+      personTerm: "resident",
+      patientFieldGroups: [
+        "date_of_birth",
+        "room",
+        "stay_dates",
+        "care_level",
+        "funding_source",
+        "contacts",
+      ],
+    },
   });
   const practice = new DemoPracticeStore(demo);
   const addPatient = vi

@@ -1,8 +1,17 @@
-import { Heart, House, Pulse } from "@gravity-ui/icons";
-import { Checkbox, Label, ToggleButton, ToggleButtonGroup } from "@heroui/react";
+import { Plus, TrashBin } from "@gravity-ui/icons";
 import {
-  PRACTICE_PROFILES,
-  PRACTICE_TYPES,
+  Button,
+  Checkbox,
+  Input,
+  Label,
+  Switch,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+} from "@heroui/react";
+import {
+  MAX_PATIENT_CUSTOM_DETAILS,
+  PATIENT_FIELD_CHOICES,
   patientFieldGroupSchema,
   personTermSchema,
   personWords,
@@ -12,39 +21,20 @@ import {
   type InvoiceFrequency,
   type PatientFieldGroup,
   type PersonTerm,
+  type PracticeCustomField,
   type PracticeSettings,
-  type PracticeType,
 } from "@kineo/shared";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { PendingButton } from "../components/PendingButton";
 import { SETTINGS_CARD, SettingsScreen } from "../components/SettingsScreen";
 import { notify, notifyError } from "../components/Toasts";
 import { userMessage } from "../components/userMessage";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
 
-const TYPE_ICONS: Record<PracticeType, ReactNode> = {
-  physio: <Pulse width={16} height={16} aria-hidden />,
-  care_home: <House width={16} height={16} aria-hidden />,
-  support_worker: <Heart width={16} height={16} aria-hidden />,
+/** How each field is used, when it needs saying. */
+const FIELD_HINTS: Partial<Record<PatientFieldGroup, string>> = {
+  reason: "Never on invoices",
 };
-
-/** Each patient field group, as the practitioner sees it; `hint` says how it's used. */
-const FIELD_GROUPS: Readonly<Record<PatientFieldGroup, { label: string; hint?: string }>> = {
-  reason: { label: "Reason for visit", hint: "Never on invoices" },
-  child_parents: { label: "Child and parent names" },
-  contact: { label: "Email and phone" },
-  custom: { label: "Custom details", hint: "You choose which go on invoices" },
-  room: { label: "Room and wing" },
-  stay_dates: { label: "Admission and discharge dates" },
-  funding_source: { label: "Funding source" },
-  contacts: { label: "Family or POA contacts" },
-};
-
-/** Shown in two columns: the clinic groups, then the care home ones. */
-const FIELD_COLUMNS: readonly (readonly PatientFieldGroup[])[] = [
-  ["reason", "child_parents", "contact", "custom"],
-  ["room", "stay_dates", "funding_source", "contacts"],
-];
 
 const FREQUENCIES: readonly { key: InvoiceFrequency; label: string }[] = [
   { key: "per_visit", label: "Per visit" },
@@ -54,18 +44,19 @@ const FREQUENCIES: readonly { key: InvoiceFrequency; label: string }[] = [
 
 /** What the page edits. Words and fields are always shown as chosen, never as "default". */
 interface ProfileDraft {
-  practiceType: PracticeType;
   personTerm: PersonTerm;
   fieldGroups: readonly PatientFieldGroup[];
+  customFields: readonly PracticeCustomField[];
   billingPayers: readonly BillingPayer[];
   invoiceFrequency: InvoiceFrequency;
 }
 
 function draftFrom(settings: PracticeSettings): ProfileDraft {
   return {
-    practiceType: settings.practiceType,
     personTerm: resolvedPersonTerm(settings),
-    fieldGroups: resolvedFieldGroups(settings),
+    // One-off details always show, so "custom" isn't a choice here.
+    fieldGroups: resolvedFieldGroups(settings).filter((group) => group !== "custom"),
+    customFields: settings.customFields,
     billingPayers: settings.billingPayers,
     invoiceFrequency: settings.invoiceFrequency,
   };
@@ -77,18 +68,18 @@ function sameGroups(a: readonly string[], b: readonly string[]): boolean {
 
 function sameDraft(a: ProfileDraft, b: ProfileDraft): boolean {
   return (
-    a.practiceType === b.practiceType &&
     a.personTerm === b.personTerm &&
     sameGroups(a.fieldGroups, b.fieldGroups) &&
+    JSON.stringify(a.customFields) === JSON.stringify(b.customFields) &&
     sameGroups(a.billingPayers, b.billingPayers) &&
     a.invoiceFrequency === b.invoiceFrequency
   );
 }
 
 /**
- * Settings › Practice profile: the kind of practice, what people are called, which
- * fields each person has and how invoices are made by default. Switching only changes
- * words, fields and defaults; nothing is removed.
+ * Settings › Practice profile: what people are called, which fields each person has,
+ * the practice's own fields and how invoices are made by default. Turning a field off
+ * only hides it; nothing is removed.
  */
 export function PracticeProfile() {
   const store = useStore();
@@ -96,24 +87,9 @@ export function PracticeProfile() {
   const [saved, setSaved] = useState<ProfileDraft>(() => draftFrom(settings));
   const [draft, setDraft] = useState<ProfileDraft>(saved);
   const [saving, setSaving] = useState(false);
+  const [fieldError, setFieldError] = useState<string | null>(null);
   const isDirty = !sameDraft(draft, saved);
   const words = personWords(draft.personTerm);
-
-  /**
-   * A new kind of practice brings its own words, fields and invoice default. Who
-   * invoices can go to isn't shown here, so it stays as it is.
-   */
-  function chooseType(practiceType: PracticeType) {
-    if (practiceType === draft.practiceType) return;
-    const profile = PRACTICE_PROFILES[practiceType];
-    setDraft((current) => ({
-      ...current,
-      practiceType,
-      personTerm: profile.personTerm,
-      fieldGroups: profile.fieldGroups,
-      invoiceFrequency: profile.invoiceFrequency,
-    }));
-  }
 
   function toggleGroup(group: PatientFieldGroup, on: boolean) {
     setDraft((current) => {
@@ -127,19 +103,38 @@ export function PracticeProfile() {
     });
   }
 
+  function setField(id: string, change: Partial<PracticeCustomField>) {
+    setFieldError(null);
+    setDraft((current) => ({
+      ...current,
+      customFields: current.customFields.map((field) =>
+        field.id === id ? { ...field, ...change } : field,
+      ),
+    }));
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
     if (saving) return;
-    const profile = PRACTICE_PROFILES[draft.practiceType];
+    const customFields = draft.customFields.map((field) => ({
+      ...field,
+      label: field.label.trim(),
+    }));
+    const names = customFields.map((field) => field.label.toLowerCase());
+    if (names.includes("")) {
+      setFieldError("Give each of your own fields a name, or remove it.");
+      return;
+    }
+    if (new Set(names).size !== names.length) {
+      setFieldError("Give each of your own fields its own name.");
+      return;
+    }
     setSaving(true);
     try {
       const result = await store.saveProfileSettings({
-        practiceType: draft.practiceType,
-        // The profile's own choice is saved as "default", so it follows the profile.
-        personTerm: draft.personTerm === profile.personTerm ? null : draft.personTerm,
-        patientFieldGroups: sameGroups(draft.fieldGroups, profile.fieldGroups)
-          ? null
-          : draft.fieldGroups,
+        personTerm: draft.personTerm,
+        patientFieldGroups: draft.fieldGroups,
+        customFields,
         billingPayers: draft.billingPayers,
         invoiceFrequency: draft.invoiceFrequency,
         draftDay: settings.draftDay,
@@ -160,7 +155,7 @@ export function PracticeProfile() {
   return (
     <SettingsScreen
       title="Practice profile"
-      subtitle="Sets the words, fields and invoice defaults. Nothing is removed when you switch."
+      subtitle="Sets the words, fields and invoice defaults. Turning a field off hides it; nothing is removed."
       isDirty={isDirty}
       action={
         <PendingButton
@@ -182,39 +177,6 @@ export function PracticeProfile() {
         onSubmit={(event) => void save(event)}
         noValidate
       >
-        <section aria-labelledby="practice-type-heading" className={SETTINGS_CARD}>
-          <h2 id="practice-type-heading" className="text-base font-semibold">
-            Type of practice
-          </h2>
-          <div
-            role="radiogroup"
-            aria-labelledby="practice-type-heading"
-            className="grid grid-cols-3 gap-3 max-[1100px]:grid-cols-1"
-          >
-            {PRACTICE_TYPES.map((type) => {
-              const selected = type === draft.practiceType;
-              return (
-                <label
-                  key={type}
-                  className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus ${selected ? "border-2 border-accent bg-accent-soft px-[11px] text-foreground" : "border border-border bg-surface hover:bg-(--muted-fill)"}`}
-                >
-                  <input
-                    type="radio"
-                    name="practice-type"
-                    className="sr-only"
-                    checked={selected}
-                    onChange={() => chooseType(type)}
-                  />
-                  <span className={selected ? "text-accent" : "text-muted"}>
-                    {TYPE_ICONS[type]}
-                  </span>
-                  {PRACTICE_PROFILES[type].label}
-                </label>
-              );
-            })}
-          </div>
-        </section>
-
         <section
           aria-labelledby="person-term-heading"
           className={`${SETTINGS_CARD} flex-row flex-wrap items-center justify-between`}
@@ -252,31 +214,104 @@ export function PracticeProfile() {
             Fields on each {words.singular}
           </h2>
           <div className="grid grid-cols-2 gap-x-8 gap-y-3 max-[1100px]:grid-cols-1">
-            {FIELD_COLUMNS.map((column) => (
-              <div key={column[0]} className="flex flex-col gap-3">
-                {column.map((group) => {
-                  const { label, hint } = FIELD_GROUPS[group];
-                  return (
-                    <Checkbox
-                      key={group}
-                      isSelected={draft.fieldGroups.includes(group)}
-                      onChange={(on) => toggleGroup(group, on)}
-                    >
-                      <Checkbox.Content className="flex min-h-11 flex-row items-start gap-2.5 py-1">
-                        <Checkbox.Control className="mt-0.5">
-                          <Checkbox.Indicator />
-                        </Checkbox.Control>
-                        <span className="flex flex-col">
-                          <Label className="text-sm">{label}</Label>
-                          {hint ? <span className="text-xs text-muted">{hint}</span> : null}
-                        </span>
-                      </Checkbox.Content>
-                    </Checkbox>
-                  );
-                })}
-              </div>
-            ))}
+            {PATIENT_FIELD_CHOICES.map(({ group, label }) => {
+              const hint = FIELD_HINTS[group];
+              return (
+                <Checkbox
+                  key={group}
+                  isSelected={draft.fieldGroups.includes(group)}
+                  onChange={(on) => toggleGroup(group, on)}
+                >
+                  <Checkbox.Content className="flex min-h-11 flex-row items-start gap-2.5 py-1">
+                    <Checkbox.Control className="mt-0.5">
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    <span className="flex flex-col">
+                      <Label className="text-sm">{label}</Label>
+                      {hint ? <span className="text-xs text-muted">{hint}</span> : null}
+                    </span>
+                  </Checkbox.Content>
+                </Checkbox>
+              );
+            })}
           </div>
+        </section>
+
+        <section aria-labelledby="own-fields-heading" className={SETTINGS_CARD}>
+          <span className="flex flex-col gap-0.5">
+            <h2 id="own-fields-heading" className="text-base font-semibold">
+              Your own fields
+            </h2>
+            <span className="text-sm text-muted">
+              Shown as an empty row on every {words.singular}. You can still add one-off details to
+              a single {words.singular}.
+            </span>
+          </span>
+          {draft.customFields.map((field, index) => (
+            <div key={field.id} className="flex items-center gap-3">
+              <TextField
+                className="flex-1"
+                value={field.label}
+                onChange={(label) => setField(field.id, { label })}
+                isInvalid={fieldError !== null && field.label.trim() === ""}
+                aria-label={`Field ${index + 1} name`}
+              >
+                <Input className="h-11" placeholder="Health card number" autoComplete="off" />
+              </TextField>
+              <Switch
+                isSelected={field.showOnInvoice}
+                onChange={(showOnInvoice) => setField(field.id, { showOnInvoice })}
+                aria-label={`${field.label.trim() || `Field ${index + 1}`} goes on invoices`}
+              >
+                <Switch.Content className="flex min-h-11 flex-row items-center gap-3">
+                  <span className="text-sm text-muted">Goes on invoices</span>
+                  <Switch.Control>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
+              </Switch>
+              <Button
+                isIconOnly
+                variant="ghost"
+                className="size-11 min-w-11"
+                aria-label={`Remove ${field.label.trim() || `field ${index + 1}`}`}
+                onPress={() => {
+                  setFieldError(null);
+                  setDraft((current) => ({
+                    ...current,
+                    customFields: current.customFields.filter(({ id }) => id !== field.id),
+                  }));
+                }}
+              >
+                <TrashBin width={18} height={18} aria-hidden />
+              </Button>
+            </div>
+          ))}
+          {fieldError ? (
+            <p role="alert" className="text-sm text-danger">
+              {fieldError}
+            </p>
+          ) : null}
+          {draft.customFields.length < MAX_PATIENT_CUSTOM_DETAILS ? (
+            <div>
+              <Button
+                variant="ghost"
+                className="-ml-3 h-11"
+                onPress={() =>
+                  setDraft((current) => ({
+                    ...current,
+                    customFields: [
+                      ...current.customFields,
+                      { id: crypto.randomUUID(), label: "", showOnInvoice: false },
+                    ],
+                  }))
+                }
+              >
+                <Plus width={16} height={16} aria-hidden />
+                Add a field
+              </Button>
+            </div>
+          ) : null}
         </section>
 
         <section

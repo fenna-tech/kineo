@@ -237,13 +237,13 @@ describe("PatientNote: choices", () => {
     });
   });
 
-  it("uses the practice's note word on the buttons", () => {
+  it("calls it a note whatever people are called", () => {
     const state = createDemoState();
     renderApp(
       `/patients/${morgan}/note`,
-      new DemoStore({ ...state, settings: { ...state.settings, practiceType: "care_home" } }),
+      new DemoStore({ ...state, settings: { ...state.settings, personTerm: "resident" } }),
     );
-    expect(card().getByRole("button", { name: "Save care note" })).toBeTruthy();
+    expect(card().getByRole("button", { name: "Save note" })).toBeTruthy();
   });
 });
 

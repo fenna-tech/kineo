@@ -1,4 +1,4 @@
-import { PRACTICE_PROFILES, personWords, resolvedPersonTerm, todoCounts } from "@kineo/shared";
+import { personWords, resolvedPersonTerm, todoCounts } from "@kineo/shared";
 import type { SyncStatusSummary } from "@kineo/shared";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -63,7 +63,6 @@ export function Sidebar() {
   const settings = data?.settings;
   const personTerm = settings ? resolvedPersonTerm(settings) : "patient";
   const words = personWords(personTerm);
-  const profileLabel = settings ? PRACTICE_PROFILES[settings.practiceType].label : "";
   const practiceName = data
     ? data.profile.clinicName.value.trim() || data.profile.fullName.value.trim()
     : "";
@@ -141,9 +140,6 @@ export function Sidebar() {
           <span className="truncate text-sm leading-5 font-medium text-foreground">
             {practiceName || "Your practice"}
           </span>
-          {profileLabel ? (
-            <span className="truncate text-xs leading-4 text-muted">{profileLabel}</span>
-          ) : null}
         </div>
       </div>
 
