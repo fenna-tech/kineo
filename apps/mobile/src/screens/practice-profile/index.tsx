@@ -1,6 +1,6 @@
 import {
-  PRACTICE_PROFILES,
-  PRACTICE_TYPES,
+  MAX_PATIENT_CUSTOM_DETAILS,
+  PATIENT_FIELD_CHOICES,
   patientFieldGroupSchema,
   personTermSchema,
   personWords,
@@ -10,29 +10,26 @@ import {
   type InvoiceFrequency,
   type PatientFieldGroup,
   type PersonTerm,
+  type PracticeCustomField,
   type PracticeSettings,
-  type PracticeType,
 } from "@kineo/shared";
+import { randomUUID } from "expo-crypto";
+import { Button, TextField } from "heroui-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { ChoiceRow, GroupLabel, ListCard, SwitchRow } from "@/components/list-card";
 import { PendingButton } from "@/components/pending-button";
 import { Screen } from "@/components/screen";
+import { SheetInput } from "@/components/sheet-input";
 import { FormSkeleton } from "@/components/skeletons";
+import { Text } from "@/components/text";
 import { useToast } from "@/components/toast";
 import { PracticeGate, usePracticeData, usePracticeWriter } from "@/data/practice-data";
 import { userMessage } from "@/utils/user-message";
 
-/** Each patient field group as the practitioner sees it; `hint` says how it's used (as on desktop). */
-const FIELD_GROUPS: Readonly<Record<PatientFieldGroup, { label: string; hint?: string }>> = {
-  reason: { label: "Reason for visit", hint: "Never on invoices" },
-  child_parents: { label: "Child and parent names" },
-  contact: { label: "Email and phone" },
-  custom: { label: "Custom details", hint: "You choose which go on invoices" },
-  room: { label: "Room and wing" },
-  stay_dates: { label: "Admission and discharge dates" },
-  funding_source: { label: "Funding source" },
-  contacts: { label: "Family or POA contacts" },
+/** How each field is used, when it needs saying (as on desktop). */
+const FIELD_HINTS: Partial<Record<PatientFieldGroup, string>> = {
+  reason: "Never on invoices",
 };
 
 const FREQUENCIES: readonly { key: InvoiceFrequency; label: string }[] = [
@@ -43,18 +40,19 @@ const FREQUENCIES: readonly { key: InvoiceFrequency; label: string }[] = [
 
 /** What the page edits. Words and fields are always shown as chosen, never as "default". */
 interface ProfileDraft {
-  practiceType: PracticeType;
   personTerm: PersonTerm;
   fieldGroups: readonly PatientFieldGroup[];
+  customFields: readonly PracticeCustomField[];
   billingPayers: readonly BillingPayer[];
   invoiceFrequency: InvoiceFrequency;
 }
 
 function draftFrom(settings: PracticeSettings): ProfileDraft {
   return {
-    practiceType: settings.practiceType,
     personTerm: resolvedPersonTerm(settings),
-    fieldGroups: resolvedFieldGroups(settings),
+    // One-off details always show, so "custom" isn't a choice here.
+    fieldGroups: resolvedFieldGroups(settings).filter((group) => group !== "custom"),
+    customFields: settings.customFields,
     billingPayers: settings.billingPayers,
     invoiceFrequency: settings.invoiceFrequency,
   };
@@ -66,9 +64,9 @@ function sameGroups(a: readonly string[], b: readonly string[]): boolean {
 
 function sameDraft(a: ProfileDraft, b: ProfileDraft): boolean {
   return (
-    a.practiceType === b.practiceType &&
     a.personTerm === b.personTerm &&
     sameGroups(a.fieldGroups, b.fieldGroups) &&
+    JSON.stringify(a.customFields) === JSON.stringify(b.customFields) &&
     sameGroups(a.billingPayers, b.billingPayers) &&
     a.invoiceFrequency === b.invoiceFrequency
   );
@@ -82,9 +80,9 @@ function frequencyHint(frequency: InvoiceFrequency, singular: string, draftDay: 
 }
 
 /**
- * Settings › Practice profile, as on desktop: the kind of practice, what people are
- * called, which fields each person has and how invoices are made by default. Switching
- * only changes words, fields and defaults; nothing is removed.
+ * Settings › Practice profile, as on desktop: what people are called, which fields each
+ * person has, the practice's own fields and how invoices are made by default. Turning a
+ * field off only hides it; nothing is removed.
  */
 function PracticeProfileScreen() {
   const writer = usePracticeWriter();
@@ -94,23 +92,8 @@ function PracticeProfileScreen() {
   const [draft, setDraft] = useState<ProfileDraft>(saved);
   const isDirty = !sameDraft(draft, saved);
   const [saving, setSaving] = useState(false);
+  const [fieldError, setFieldError] = useState<string | null>(null);
   const words = personWords(draft.personTerm);
-
-  /**
-   * A new kind of practice brings its own words, fields and invoice default. Who
-   * invoices can go to isn't shown here, so it stays as it is.
-   */
-  function chooseType(practiceType: PracticeType) {
-    if (practiceType === draft.practiceType) return;
-    const profile = PRACTICE_PROFILES[practiceType];
-    setDraft((current) => ({
-      ...current,
-      practiceType,
-      personTerm: profile.personTerm,
-      fieldGroups: profile.fieldGroups,
-      invoiceFrequency: profile.invoiceFrequency,
-    }));
-  }
 
   function toggleGroup(group: PatientFieldGroup, on: boolean) {
     setDraft((current) => {
@@ -124,18 +107,37 @@ function PracticeProfileScreen() {
     });
   }
 
+  function setField(id: string, change: Partial<PracticeCustomField>) {
+    setFieldError(null);
+    setDraft((current) => ({
+      ...current,
+      customFields: current.customFields.map((field) =>
+        field.id === id ? { ...field, ...change } : field,
+      ),
+    }));
+  }
+
   async function save() {
     if (saving || !isDirty) return;
-    const profile = PRACTICE_PROFILES[draft.practiceType];
+    const customFields = draft.customFields.map((field) => ({
+      ...field,
+      label: field.label.trim(),
+    }));
+    const names = customFields.map((field) => field.label.toLowerCase());
+    if (names.includes("")) {
+      setFieldError("Give each of your own fields a name, or remove it.");
+      return;
+    }
+    if (new Set(names).size !== names.length) {
+      setFieldError("Give each of your own fields its own name.");
+      return;
+    }
     setSaving(true);
     try {
       const result = await writer.saveProfileSettings({
-        practiceType: draft.practiceType,
-        // The profile's own choice is saved as "default", so it follows the profile.
-        personTerm: draft.personTerm === profile.personTerm ? null : draft.personTerm,
-        patientFieldGroups: sameGroups(draft.fieldGroups, profile.fieldGroups)
-          ? null
-          : draft.fieldGroups,
+        personTerm: draft.personTerm,
+        patientFieldGroups: draft.fieldGroups,
+        customFields,
         billingPayers: draft.billingPayers,
         invoiceFrequency: draft.invoiceFrequency,
         draftDay: settings.draftDay,
@@ -159,7 +161,7 @@ function PracticeProfileScreen() {
     <Screen
       backText="Settings"
       title="Practice profile"
-      subtitle="Sets the words, fields and invoice defaults. Nothing is removed when you switch."
+      subtitle="Sets the words, fields and invoice defaults. Turning a field off hides it; nothing is removed."
       footer={
         <PendingButton
           className="min-h-12 w-full"
@@ -171,21 +173,6 @@ function PracticeProfileScreen() {
         />
       }
     >
-      <View className="gap-2">
-        <GroupLabel>Type of practice</GroupLabel>
-        <ListCard label="Type of practice" role="radiogroup">
-          {PRACTICE_TYPES.map((type, index) => (
-            <ChoiceRow
-              key={type}
-              first={index === 0}
-              label={PRACTICE_PROFILES[type].label}
-              caption={PRACTICE_PROFILES[type].description}
-              selected={type === draft.practiceType}
-              onPress={() => chooseType(type)}
-            />
-          ))}
-        </ListCard>
-      </View>
       <View className="gap-2">
         <GroupLabel>People are called</GroupLabel>
         <ListCard label="People are called" role="radiogroup">
@@ -203,8 +190,8 @@ function PracticeProfileScreen() {
       <View className="gap-2">
         <GroupLabel>{`Fields on each ${words.singular}`}</GroupLabel>
         <ListCard label={`Fields on each ${words.singular}`}>
-          {patientFieldGroupSchema.options.map((group, index) => {
-            const { label, hint } = FIELD_GROUPS[group];
+          {PATIENT_FIELD_CHOICES.map(({ group, label }, index) => {
+            const hint = FIELD_HINTS[group];
             return (
               <SwitchRow
                 key={group}
@@ -217,6 +204,72 @@ function PracticeProfileScreen() {
             );
           })}
         </ListCard>
+      </View>
+      <View className="gap-2">
+        <GroupLabel>Your own fields</GroupLabel>
+        <Text className="text-sm text-muted">
+          {`Shown as an empty row on every ${words.singular}. You can still add one-off details to a single ${words.singular}.`}
+        </Text>
+        {draft.customFields.map((field, index) => {
+          const name = field.label.trim() || `field ${index + 1}`;
+          return (
+            <ListCard key={field.id} label={`Field ${index + 1}`}>
+              <View className="px-4 pt-3">
+                <TextField isInvalid={fieldError !== null && field.label.trim() === ""}>
+                  <SheetInput
+                    value={field.label}
+                    onChangeText={(label) => setField(field.id, { label })}
+                    placeholder="Health card number"
+                    autoCapitalize="sentences"
+                    autoComplete="off"
+                    accessibilityLabel={`Field ${index + 1} name`}
+                  />
+                </TextField>
+              </View>
+              <SwitchRow
+                label="Goes on invoices"
+                on={field.showOnInvoice}
+                onChange={(showOnInvoice) => setField(field.id, { showOnInvoice })}
+              />
+              <Button
+                variant="ghost"
+                className="min-h-11 self-start"
+                accessibilityLabel={`Remove ${name}`}
+                onPress={() => {
+                  setFieldError(null);
+                  setDraft((current) => ({
+                    ...current,
+                    customFields: current.customFields.filter(({ id }) => id !== field.id),
+                  }));
+                }}
+              >
+                Remove
+              </Button>
+            </ListCard>
+          );
+        })}
+        {fieldError ? (
+          <Text accessibilityRole="alert" className="text-sm text-danger">
+            {fieldError}
+          </Text>
+        ) : null}
+        {draft.customFields.length < MAX_PATIENT_CUSTOM_DETAILS ? (
+          <Button
+            variant="ghost"
+            className="-ml-3 min-h-11 self-start"
+            onPress={() =>
+              setDraft((current) => ({
+                ...current,
+                customFields: [
+                  ...current.customFields,
+                  { id: randomUUID(), label: "", showOnInvoice: false },
+                ],
+              }))
+            }
+          >
+            Add a field
+          </Button>
+        ) : null}
       </View>
       <View className="gap-2">
         <GroupLabel>Invoice default</GroupLabel>

@@ -1,7 +1,10 @@
 import {
   patientDetailsErrors,
   personWords,
+  resolvedFieldGroups,
   resolvedPersonTerm,
+  withPracticeFields,
+  withoutEmptyPracticeFields,
   type PatientDetailsErrors,
 } from "@kineo/shared";
 import { router } from "expo-router";
@@ -25,7 +28,7 @@ const SAVE_FAILED = "This person couldn't be saved. Try again.";
 
 /**
  * New patient: name, an optional reason for visit and their information (email and
- * phone are needed, a child's parents too), then straight to the patient.
+ * phone are needed while the practice shows them, a child's parents too), then straight to the patient.
  * `name` is what was searched for on the Patients tab, already filled in.
  */
 function NewPatientScreen({ name = "" }: { name?: string }) {
@@ -35,7 +38,12 @@ function NewPatientScreen({ name = "" }: { name?: string }) {
   const { toast } = useToast();
   const [fullName, setFullName] = useState(() => name.trim());
   const [reason, setReason] = useState("");
-  const [info, setInfo] = useState<PatientInfo>(emptyPatientInfo);
+  // As in the data layer: email and phone are needed only while those fields are shown.
+  const required = resolvedFieldGroups(settings).includes("contact");
+  const [info, setInfo] = useState<PatientInfo>(() => ({
+    ...emptyPatientInfo(),
+    customDetails: withPracticeFields([], settings.customFields),
+  }));
   const [errors, setErrors] = useState<PatientDetailsErrors>({});
   const [saving, setSaving] = useState(false);
   const [addedId, setAddedId] = useState<string | null>(null);
@@ -54,8 +62,13 @@ function NewPatientScreen({ name = "" }: { name?: string }) {
 
   async function save() {
     if (saving) return;
-    const input = { fullName, reasonForVisit: reason, ...info };
-    const problems = patientDetailsErrors(input, { required: true });
+    const input = {
+      fullName,
+      reasonForVisit: reason,
+      ...info,
+      customDetails: withoutEmptyPracticeFields(info.customDetails, settings.customFields),
+    };
+    const problems = patientDetailsErrors(input, { required });
     setErrors(problems);
     if (Object.keys(problems).length > 0) return;
     setSaving(true);
@@ -123,7 +136,7 @@ function NewPatientScreen({ name = "" }: { name?: string }) {
             setErrors((current) => withoutError(current, field));
           }}
           errors={errors}
-          required
+          required={required}
         />
       </View>
     </Screen>

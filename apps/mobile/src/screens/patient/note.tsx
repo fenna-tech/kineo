@@ -355,9 +355,9 @@ function NoteScreen({
 }) {
   const store = usePracticeStore();
   const { toast } = useToast();
-  const { patients, visits, invoices, visitItems, noteTemplates, settings } = usePracticeData();
+  const { patients, visits, invoices, visitItems, noteTemplates } = usePracticeData();
   const patient = patients.find((candidate) => candidate.id === patientId);
-  const word = noteWords(settings.practiceType).singular;
+  const word = noteWords().singular;
   const templates = useMemo(
     () =>
       noteTemplates

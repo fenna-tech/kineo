@@ -139,7 +139,7 @@ function PatientScreen({ patientId, today = new Date() }: { patientId: string; t
   const patient = patients.find((candidate) => candidate.id === patientId);
   const visitList = useMemo(() => patientVisits(visits, patientId), [visits, patientId]);
   const words = personWords(resolvedPersonTerm(settings));
-  const notes = noteWords(settings.practiceType);
+  const notes = noteWords();
 
   if (!patient) {
     return (

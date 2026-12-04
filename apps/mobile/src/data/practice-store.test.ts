@@ -145,14 +145,13 @@ describe("PracticeStore", () => {
     const { store, writes } = setUp();
     store.start();
     const settings = await store.completeOnboarding({
-      practiceType: "care_home",
-      personTerm: null,
-      patientFieldGroups: null,
+      personTerm: "resident",
+      patientFieldGroups: ["room"],
       billingPayers: ["family", "funder"],
       invoiceFrequency: "monthly",
       draftDay: 5,
     });
-    expect(settings.practiceType).toBe("care_home");
+    expect(settings.personTerm).toBe("resident");
     expect(settings.onboardedAt).toBe(NOW);
     expect(settings.draftDay).toBe(5);
     const settingsWrite = writes.find((write) => write.sql.includes("practice_settings"));
@@ -167,7 +166,6 @@ describe("PracticeStore", () => {
     store.start();
     await expect(
       store.completeOnboarding({
-        practiceType: "physio",
         personTerm: null,
         patientFieldGroups: null,
         billingPayers: [],
