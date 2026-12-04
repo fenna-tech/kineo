@@ -14,8 +14,9 @@ select plan(50);
 -- …5xx invoices, …6xx contact ids.
 insert into public.practice_settings (id, owner_id) values
   ('00000000-0000-4000-8000-000000000101', 'user_test_physio');
-insert into public.practice_settings (id, owner_id, practice_type, billing_payers, invoice_frequency) values
-  ('00000000-0000-4000-8000-000000000102', 'user_test_care', 'care_home', '["family", "funder"]', 'monthly');
+insert into public.practice_settings (id, owner_id, patient_field_groups, billing_payers, invoice_frequency) values
+  ('00000000-0000-4000-8000-000000000102', 'user_test_care',
+   '["room", "stay_dates", "funding_source", "contacts", "custom"]', '["family", "funder"]', 'monthly');
 
 -- Practice settings ----------------------------------------------------------------
 
@@ -90,22 +91,22 @@ select is(
   'a JSON null goes back to the profile''s default fields'
 );
 
--- New patients: required details follow the profile ---------------------------------
+-- New patients: email and phone are needed only with the contact fields ---------------------------------
 
 select lives_ok(
   $$insert into public.patients (id, owner_id, full_name)
     values ('00000000-0000-4000-8000-000000000201', 'user_test_care', 'Margaret Example')$$,
-  'a care home adds a resident with only their name'
+  'a practice without the email and phone fields adds a person with only their name'
 );
 
 select throws_ok(
   $$insert into public.patients (owner_id, full_name) values ('user_test_physio', 'No Details')$$,
-  '23514', null, 'a physio clinic still needs an email and phone on a new patient'
+  '23514', null, 'a practice with the default fields still needs an email and phone on a new patient'
 );
 
 select throws_ok(
   $$insert into public.patients (owner_id, full_name) values ('user_test_no_settings', 'No Details')$$,
-  '23514', null, 'a practice without settings yet is treated as a physio clinic'
+  '23514', null, 'a practice without settings yet needs an email and phone'
 );
 
 -- Patient profile details ------------------------------------------------------------

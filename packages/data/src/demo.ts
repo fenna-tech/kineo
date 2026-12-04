@@ -37,9 +37,9 @@ export const demoSettings: PracticeSettings = {
   defaultTaxRateBasisPoints: 500,
   invoiceNumberFormat: { ...DEFAULT_INVOICE_NUMBER_FORMAT, prefix: "INV" },
   invoiceNumberStart: 1,
-  practiceType: "physio",
   personTerm: null,
   patientFieldGroups: null,
+  customFields: [],
   billingPayers: ["patient"],
   invoiceFrequency: "per_visit",
   draftDay: 1,
@@ -372,20 +372,18 @@ export const demoPatientFundings: PatientFunding[] = [
 ];
 
 /** The physio practice's built-in templates, saved as rows (ids made up for the demo). */
-export const demoNoteTemplates: NoteTemplate[] = BUILT_IN_TEMPLATES.physio.map(
-  (template, index) => ({
-    id: `5eed0000-0000-4000-8000-00000000040${index + 1}`,
-    ownerId: owner,
-    name: template.name,
-    description: template.description,
-    sections: template.sections.map((section) => ({ ...section })),
-    isDefault: template.isDefault,
-    position: template.position,
-    archivedAt: null,
-    createdAt: "2026-10-01T16:00:00Z",
-    updatedAt: "2026-10-01T16:00:00Z",
-  }),
-);
+export const demoNoteTemplates: NoteTemplate[] = BUILT_IN_TEMPLATES.map((template, index) => ({
+  id: `5eed0000-0000-4000-8000-00000000040${index + 1}`,
+  ownerId: owner,
+  name: template.name,
+  description: template.description,
+  sections: template.sections.map((section) => ({ ...section })),
+  isDefault: template.isDefault,
+  position: template.position,
+  archivedAt: null,
+  createdAt: "2026-10-01T16:00:00Z",
+  updatedAt: "2026-10-01T16:00:00Z",
+}));
 
 /**
  * The whole demo practice, as fresh copies, so changing one never touches another.

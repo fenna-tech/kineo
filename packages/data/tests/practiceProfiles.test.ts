@@ -45,15 +45,15 @@ describe("mapping rows from before the profile columns", () => {
 
     const settings = toSettings({ owner_id: OWNER } as PracticeSettingsRow, OWNER, NOW);
     expect(settings).toMatchObject({
-      practiceType: "physio",
       personTerm: null,
       patientFieldGroups: null,
+      customFields: [],
       billingPayers: ["patient"],
       invoiceFrequency: "per_visit",
       draftDay: 1,
       onboardedAt: null,
     });
-    expect(toSettings(undefined, OWNER, NOW).practiceType).toBe("physio");
+    expect(toSettings(undefined, OWNER, NOW).customFields).toEqual([]);
   });
 
   it("reads new rows, with snake_case keys inside the JSON", () => {
@@ -79,9 +79,9 @@ describe("mapping rows from before the profile columns", () => {
     const settings = toSettings(
       {
         owner_id: OWNER,
-        practice_type: "care_home",
         person_term: "resident",
         patient_field_groups: '["room","contacts"]',
+        custom_fields: `[{"id":"${uuid(6)}","label":"Health card","show_on_invoice":true}]`,
         billing_payers: '["family","facility"]',
         invoice_frequency: "monthly",
         draft_day: 5,
@@ -91,9 +91,9 @@ describe("mapping rows from before the profile columns", () => {
       NOW,
     );
     expect(settings).toMatchObject({
-      practiceType: "care_home",
       personTerm: "resident",
       patientFieldGroups: ["room", "contacts"],
+      customFields: [{ id: uuid(6), label: "Health card", showOnInvoice: true }],
       billingPayers: ["family", "facility"],
       invoiceFrequency: "monthly",
       draftDay: 5,
@@ -163,7 +163,6 @@ const settingsRow = () => store.rows<PracticeSettingsRow>("practice_settings")[0
 const profile = (
   overrides: Partial<Parameters<PracticeWriter["saveProfileSettings"]>[0]> = {},
 ) => ({
-  practiceType: "care_home" as const,
   personTerm: "resident" as const,
   patientFieldGroups: ["room", "stay_dates"] as const,
   billingPayers: ["family", "funder"] as const,
@@ -182,7 +181,6 @@ describe("saveProfileSettings and saveSettings keep each other's columns", () =>
     await writer.saveProfileSettings(profile());
     expect(settingsRow()).toMatchObject({
       id: ownRowId("practice_settings", OWNER),
-      practice_type: "care_home",
       person_term: "resident",
       patient_field_groups: '["room","stay_dates"]',
       billing_payers: '["family","funder"]',
@@ -198,7 +196,7 @@ describe("saveProfileSettings and saveSettings keep each other's columns", () =>
   it("a first tax save fills the profile columns with defaults, never null", async () => {
     await writer.saveSettings(taxSettings(500));
     expect(settingsRow()).toMatchObject({
-      practice_type: "physio",
+      custom_fields: "[]",
       billing_payers: '["patient"]',
       invoice_frequency: "per_visit",
       draft_day: 1,
@@ -210,16 +208,16 @@ describe("saveProfileSettings and saveSettings keep each other's columns", () =>
     await writer.saveProfileSettings(profile());
     await writer.saveSettings(taxSettings(500));
     expect(settingsRow()).toMatchObject({
-      practice_type: "care_home",
+      person_term: "resident",
       invoice_frequency: "monthly",
       draft_day: 3,
       default_tax_rate_basis_points: 500,
       invoice_number_prefix: "CH",
       invoice_number_start: 7,
     });
-    await writer.saveProfileSettings(profile({ practiceType: "support_worker", draftDay: 10 }));
+    await writer.saveProfileSettings(profile({ personTerm: "client", draftDay: 10 }));
     expect(settingsRow()).toMatchObject({
-      practice_type: "support_worker",
+      person_term: "client",
       draft_day: 10,
       default_tax_rate_basis_points: 500,
       invoice_number_prefix: "CH",
@@ -236,6 +234,14 @@ describe("saveProfileSettings and saveSettings keep each other's columns", () =>
     await expect(
       writer.saveProfileSettings(profile({ patientFieldGroups: ["room", "room"] })),
     ).rejects.toThrow(WriteError);
+    const field = (label: string) => ({ id: uuid(70), label, showOnInvoice: false });
+    await expect(
+      writer.saveProfileSettings(
+        profile({
+          customFields: [field("Health card"), { ...field(" health CARD "), id: uuid(71) }],
+        }),
+      ),
+    ).rejects.toThrow("Give each of your own fields its own name.");
     expect(store.rows("practice_settings")).toEqual([]);
   });
 
@@ -243,6 +249,17 @@ describe("saveProfileSettings and saveSettings keep each other's columns", () =>
     const saved = await writer.saveProfileSettings(profile({ patientFieldGroups: null }));
     expect(settingsRow()?.patient_field_groups).toBeNull();
     expect(toSettings(settingsRow(), OWNER, NOW)).toEqual({ ...saved, updatedAt: saved.updatedAt });
+  });
+
+  it("saves the practice's own fields with snake_case keys and keeps them when not given", async () => {
+    const customFields = [{ id: uuid(70), label: "Health card", showOnInvoice: true }];
+    const saved = await writer.saveProfileSettings(profile({ customFields }));
+    expect(JSON.parse(settingsRow()?.custom_fields ?? "")).toEqual([
+      { id: uuid(70), label: "Health card", show_on_invoice: true },
+    ]);
+    expect(toSettings(settingsRow(), OWNER, NOW)).toEqual(saved);
+    await writer.saveProfileSettings(profile({ draftDay: 9 }));
+    expect(toSettings(settingsRow(), OWNER, NOW).customFields).toEqual(customFields);
   });
 });
 
@@ -254,12 +271,12 @@ describe("completeOnboarding", () => {
     expect(settingsRow()?.onboarded_at).toBe(clock);
     const templates = store.rows<NoteTemplateRow>("note_templates").map(toNoteTemplate);
     expect(templates.map((t) => t.name)).toEqual(
-      BUILT_IN_TEMPLATES.care_home.map((template) => template.name),
+      BUILT_IN_TEMPLATES.map((template) => template.name),
     );
     expect(templates.filter((t) => t.isDefault)).toHaveLength(1);
 
-    await writer.completeOnboarding(profile({ practiceType: "physio" }));
-    expect(store.rows("note_templates")).toHaveLength(BUILT_IN_TEMPLATES.care_home.length);
+    await writer.completeOnboarding(profile({ personTerm: "patient" }));
+    expect(store.rows("note_templates")).toHaveLength(BUILT_IN_TEMPLATES.length);
   });
 
   it("keeps the tax settings it finds", async () => {
@@ -268,7 +285,7 @@ describe("completeOnboarding", () => {
     expect(settingsRow()).toMatchObject({
       default_tax_rate_basis_points: 500,
       invoice_number_start: 7,
-      practice_type: "care_home",
+      person_term: "resident",
     });
   });
 });
@@ -276,13 +293,32 @@ describe("completeOnboarding", () => {
 describe("patients and the profile details", () => {
   const person = { fullName: "Riley Sample", reasonForVisit: "" };
 
-  it("needs email and phone in a physio practice, with or without settings", async () => {
+  it("needs email and phone while those fields show, with or without settings", async () => {
     await expect(writer.addPatient(person)).rejects.toThrow(WriteError);
-    await writer.saveProfileSettings(profile({ practiceType: "physio" }));
+    await writer.saveProfileSettings(profile({ patientFieldGroups: null }));
+    await expect(writer.addPatient(person)).rejects.toThrow(WriteError);
+    await writer.saveProfileSettings(profile({ patientFieldGroups: ["contact"] }));
     await expect(writer.addPatient(person)).rejects.toThrow(WriteError);
   });
 
-  it("needs only a name in a care home or support practice", async () => {
+  it("gives filled-in values a renamed practice field's name and invoice switch", async () => {
+    const field = { id: uuid(70), label: "Health card", showOnInvoice: true };
+    await writer.saveProfileSettings(profile({ customFields: [field] }));
+    const added = await writer.addPatient({
+      ...person,
+      customDetails: [{ ...field, value: "1234" }],
+    });
+    await writer.saveProfileSettings(
+      profile({ customFields: [{ ...field, label: "Health card number", showOnInvoice: false }] }),
+    );
+    const [row] = store.rows<PatientRow>("patients");
+    expect(toPatient(row as PatientRow).customDetails).toEqual([
+      { id: uuid(70), label: "Health card number", value: "1234", showOnInvoice: false },
+    ]);
+    expect(row?.id).toBe(added.id);
+  });
+
+  it("needs only a name without the email and phone fields", async () => {
     await writer.saveProfileSettings(profile());
     const added = await writer.addPatient({
       ...person,
@@ -445,7 +481,7 @@ describe("structured notes", () => {
   let templateId: string;
 
   beforeEach(async () => {
-    await writer.saveProfileSettings(profile({ practiceType: "physio" }));
+    await writer.saveProfileSettings(profile({ patientFieldGroups: null }));
     patientId = (
       await writer.addPatient({
         fullName: "Sky Example",
@@ -568,7 +604,7 @@ describe("structured notes", () => {
 
 describe("addFreeLine", () => {
   it("copies a name and price with no price list link", async () => {
-    await writer.saveProfileSettings(profile({ practiceType: "physio" }));
+    await writer.saveProfileSettings(profile({ patientFieldGroups: null }));
     const patient = await writer.addPatient({
       fullName: "Sky Example",
       reasonForVisit: "",

@@ -1,98 +1,151 @@
 import { z } from "zod";
-import { BUILT_IN_TEMPLATES, type BuiltInTemplate } from "./templates";
+import {
+  MAX_PATIENT_CUSTOM_DETAIL_LABEL_LENGTH,
+  MAX_PATIENT_CUSTOM_DETAILS,
+  type PatientCustomDetailInput,
+} from "../patients/details";
 
 /**
- * Practice profiles: one place that says what each kind of practice calls the people
- * it sees, which patient field groups show, which note templates it starts with and
- * how it invoices. The values match the server's practice_settings defaults.
+ * How a practice works: what it calls the people it sees, which patient fields show,
+ * its own extra fields, who it bills and how often. The practice picks each freely.
  */
 
-export const practiceTypeSchema = z.enum(["physio", "care_home", "support_worker"]);
 export const personTermSchema = z.enum(["patient", "resident", "client"]);
+/** "custom" is kept for older app versions; one-off details now always show. */
 export const patientFieldGroupSchema = z.enum([
   "reason",
   "child_parents",
   "contact",
-  "custom",
+  "date_of_birth",
   "room",
   "stay_dates",
+  "care_level",
   "funding_source",
   "contacts",
+  "custom",
 ]);
 export const billingPayerSchema = z.enum(["patient", "family", "funder", "facility"]);
 export const invoiceFrequencySchema = z.enum(["per_visit", "monthly", "fortnightly"]);
 
-export type PracticeType = z.infer<typeof practiceTypeSchema>;
 export type PersonTerm = z.infer<typeof personTermSchema>;
 export type PatientFieldGroup = z.infer<typeof patientFieldGroupSchema>;
 export type BillingPayer = z.infer<typeof billingPayerSchema>;
 export type InvoiceFrequency = z.infer<typeof invoiceFrequencySchema>;
 
-export const PRACTICE_TYPES = practiceTypeSchema.options;
-export const DEFAULT_PRACTICE_TYPE: PracticeType = "physio";
 export const MIN_DRAFT_DAY = 1;
 export const MAX_DRAFT_DAY = 28;
 export const DEFAULT_DRAFT_DAY = 1;
 
-export interface PracticeProfile {
-  readonly label: string;
-  readonly description: string;
-  readonly personTerm: PersonTerm;
-  readonly fieldGroups: readonly PatientFieldGroup[];
-  /** A short line about how notes are written. */
-  readonly notes: string;
-  readonly billingPayers: readonly BillingPayer[];
-  readonly invoiceFrequency: InvoiceFrequency;
-  readonly templates: readonly BuiltInTemplate[];
-}
+/** The fields a new practice starts with (and what a null choice means, as on the server). */
+export const DEFAULT_FIELD_GROUPS: readonly PatientFieldGroup[] = [
+  "reason",
+  "child_parents",
+  "contact",
+];
 
-export const PRACTICE_PROFILES: Readonly<Record<PracticeType, PracticeProfile>> = {
-  physio: {
-    label: "Physio or rehab clinic",
-    description: "Visit notes and an invoice for each visit.",
-    personTerm: "patient",
-    fieldGroups: ["reason", "child_parents", "contact", "custom"],
-    notes: "SOAP and treatment notes",
-    billingPayers: ["patient", "funder"],
-    invoiceFrequency: "per_visit",
-    templates: BUILT_IN_TEMPLATES.physio,
-  },
-  care_home: {
-    label: "Care home",
-    description: "Daily care notes and a monthly invoice for each resident.",
-    personTerm: "resident",
-    fieldGroups: ["room", "stay_dates", "funding_source", "contacts", "custom"],
-    notes: "Daily care notes and incident reports",
-    billingPayers: ["family", "funder", "facility"],
-    invoiceFrequency: "monthly",
-    templates: BUILT_IN_TEMPLATES.care_home,
-  },
-  support_worker: {
-    label: "Support worker",
-    description: "Shift notes and an invoice every two weeks.",
-    personTerm: "client",
-    fieldGroups: ["reason", "contact", "contacts", "custom"],
-    notes: "Shift notes",
-    billingPayers: ["patient", "family", "funder"],
-    invoiceFrequency: "fortnightly",
-    templates: BUILT_IN_TEMPLATES.support_worker,
-  },
-};
+/** The fields a practice can tick in Settings and onboarding, in order. */
+export const PATIENT_FIELD_CHOICES: readonly { group: PatientFieldGroup; label: string }[] = [
+  { group: "reason", label: "Reason for visit" },
+  { group: "child_parents", label: "Child and parent names" },
+  { group: "contact", label: "Email and phone" },
+  { group: "date_of_birth", label: "Date of birth" },
+  { group: "room", label: "Room and wing" },
+  { group: "stay_dates", label: "Admission and discharge dates" },
+  { group: "care_level", label: "Care level" },
+  { group: "funding_source", label: "Funding source" },
+  { group: "contacts", label: "Family or POA contacts" },
+];
+export const DEFAULT_PERSON_TERM: PersonTerm = "patient";
+
+const labelKey = (label: string) => label.trim().toLowerCase();
+
+/** A field the practice added itself; it shows as a detail on every patient. */
+export const practiceCustomFieldSchema = z.object({
+  id: z.uuid(),
+  label: z.string().trim().min(1).max(MAX_PATIENT_CUSTOM_DETAIL_LABEL_LENGTH),
+  /** Whether a new value starts out shown on invoices. */
+  showOnInvoice: z.boolean(),
+});
+export type PracticeCustomField = z.infer<typeof practiceCustomFieldSchema>;
+
+export const practiceCustomFieldsSchema = z
+  .array(practiceCustomFieldSchema)
+  .max(MAX_PATIENT_CUSTOM_DETAILS)
+  .refine((fields) => new Set(fields.map((f) => labelKey(f.label))).size === fields.length, {
+    message: "Each field name can only be used once.",
+  });
 
 export interface ProfileSettingsInput {
-  readonly practiceType: PracticeType;
   readonly personTerm?: PersonTerm | null;
   readonly patientFieldGroups?: readonly PatientFieldGroup[] | null;
+  readonly customFields?: readonly PracticeCustomField[];
 }
 
-/** The patient field groups to show: the practice's own choice, or the profile's. */
+/** The patient field groups to show, always with "custom": one-off details are always allowed. */
 export function resolvedFieldGroups(settings: ProfileSettingsInput): readonly PatientFieldGroup[] {
-  return settings.patientFieldGroups ?? PRACTICE_PROFILES[settings.practiceType].fieldGroups;
+  const groups = settings.patientFieldGroups ?? DEFAULT_FIELD_GROUPS;
+  return groups.includes("custom") ? groups : [...groups, "custom"];
 }
 
-/** What the practice calls the people it sees: its own choice, or the profile's. */
+/** What the practice calls the people it sees. */
 export function resolvedPersonTerm(settings: ProfileSettingsInput): PersonTerm {
-  return settings.personTerm ?? PRACTICE_PROFILES[settings.practiceType].personTerm;
+  return settings.personTerm ?? DEFAULT_PERSON_TERM;
+}
+
+/** A detail belongs to a practice field when it has the field's id or name. */
+function isFieldDetail(detail: PatientCustomDetailInput, field: PracticeCustomField): boolean {
+  return detail.id === field.id || labelKey(detail.label) === labelKey(field.label);
+}
+
+/** A patient's details plus an empty one for each practice field they don't have yet. */
+export function withPracticeFields(
+  details: readonly PatientCustomDetailInput[],
+  fields: readonly PracticeCustomField[],
+): PatientCustomDetailInput[] {
+  return [
+    ...details.map((detail) => ({ ...detail })),
+    ...fields
+      .filter((field) => !details.some((detail) => isFieldDetail(detail, field)))
+      .map((field) => ({
+        id: field.id,
+        label: field.label,
+        value: "",
+        showOnInvoice: field.showOnInvoice,
+      })),
+  ];
+}
+
+/** The details to save: practice fields left empty are dropped, not errors. */
+export function withoutEmptyPracticeFields(
+  details: readonly PatientCustomDetailInput[],
+  fields: readonly PracticeCustomField[],
+): PatientCustomDetailInput[] {
+  return details.filter(
+    (detail) => detail.value.trim() !== "" || !fields.some((field) => isFieldDetail(detail, field)),
+  );
+}
+
+/**
+ * A patient's details after the practice renamed a field or flipped its invoice switch:
+ * values filled in for that field (same id) take the field's name and switch.
+ */
+export function followPracticeFields<T extends PatientCustomDetailInput>(
+  details: readonly T[],
+  fields: readonly PracticeCustomField[],
+): T[] {
+  return details.map((detail) => {
+    const field = fields.find((candidate) => candidate.id === detail.id);
+    if (!field) return detail;
+    // A patient's labels must differ, so a name another of their details has isn't taken.
+    const clash = details.some(
+      (other) => other !== detail && labelKey(other.label) === labelKey(field.label),
+    );
+    return {
+      ...detail,
+      label: clash ? detail.label : field.label,
+      showOnInvoice: field.showOnInvoice,
+    };
+  });
 }
 
 /** True only for a new account: not yet onboarded and nobody added yet. */

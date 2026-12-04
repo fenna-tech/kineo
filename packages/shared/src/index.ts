@@ -249,27 +249,30 @@ export type { VisitItemDraft } from "./visits/items";
 export { FEEDBACK_EMAIL, LEGAL_LINKS, accountRequestMailto, feedbackMailto } from "./links";
 export {
   DEFAULT_DRAFT_DAY,
-  DEFAULT_PRACTICE_TYPE,
+  DEFAULT_FIELD_GROUPS,
+  DEFAULT_PERSON_TERM,
   MAX_DRAFT_DAY,
   MIN_DRAFT_DAY,
-  PRACTICE_PROFILES,
-  PRACTICE_TYPES,
+  PATIENT_FIELD_CHOICES,
   billingPayerSchema,
+  followPracticeFields,
   invoiceFrequencySchema,
   needsOnboarding,
   patientFieldGroupSchema,
   personTermSchema,
-  practiceTypeSchema,
+  practiceCustomFieldSchema,
+  practiceCustomFieldsSchema,
   resolvedFieldGroups,
   resolvedPersonTerm,
+  withPracticeFields,
+  withoutEmptyPracticeFields,
 } from "./practice/profiles";
 export type {
   BillingPayer,
   InvoiceFrequency,
   PatientFieldGroup,
   PersonTerm,
-  PracticeProfile,
-  PracticeType,
+  PracticeCustomField,
   ProfileSettingsInput,
 } from "./practice/profiles";
 export { noteWords, personCopy, personWords } from "./practice/terms";
@@ -327,7 +330,6 @@ export {
 export type { PatientColumn } from "./patients/directory";
 export {
   noteTemplatesSummary,
-  PRACTICE_TYPE_SHORT_LABELS,
   practiceProfileSummary,
   sectionCountLabel,
 } from "./settings/practiceSummaries";

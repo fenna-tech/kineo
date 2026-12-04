@@ -1,24 +1,18 @@
 import {
+  resolvedFieldGroups,
   resolvedPersonTerm,
-  type PracticeType,
   type ProfileSettingsInput,
 } from "../practice/profiles";
 import type { NoteTemplate } from "../practice/templates";
 import { personWords } from "../practice/terms";
 
-/** The short name of each kind of practice, for a Settings row ("Physio clinic"). */
-export const PRACTICE_TYPE_SHORT_LABELS: Readonly<Record<PracticeType, string>> = {
-  physio: "Physio clinic",
-  care_home: "Care home",
-  support_worker: "Support worker",
-};
-
-/** The line under Practice profile in Settings: "Physio clinic · patients". */
-export function practiceProfileSummary(
-  settings: Pick<ProfileSettingsInput, "practiceType" | "personTerm">,
-): string {
-  const words = personWords(resolvedPersonTerm(settings));
-  return `${PRACTICE_TYPE_SHORT_LABELS[settings.practiceType]} · ${words.plural}`;
+/** The line under Practice profile in Settings: "Patients · 6 fields". */
+export function practiceProfileSummary(settings: ProfileSettingsInput): string {
+  const count =
+    resolvedFieldGroups(settings).filter((group) => group !== "custom").length +
+    (settings.customFields?.length ?? 0);
+  const fields = count === 1 ? "1 field" : `${count} fields`;
+  return `${personWords(resolvedPersonTerm(settings)).Plural} · ${fields}`;
 }
 
 /**

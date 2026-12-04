@@ -378,6 +378,8 @@ export function toSettings(
 ): PracticeSettings {
   const defaults = DEFAULT_INVOICE_NUMBER_FORMAT;
   const { prefix, separator } = prefixAndSeparator(row);
+  const customFields = parseJson("practice_settings", row?.custom_fields, []);
+  if (!Array.isArray(customFields)) throw new RowError("practice_settings");
   return parse("practice_settings", practiceSettingsSchema, {
     ownerId: row?.owner_id ?? ownerId,
     defaultTaxRateBasisPoints: row?.default_tax_rate_basis_points ?? 0,
@@ -393,9 +395,14 @@ export function toSettings(
       digits: row?.invoice_number_digits ?? defaults.digits,
     },
     invoiceNumberStart: row?.invoice_number_start ?? 1,
-    practiceType: row?.practice_type ?? "physio",
     personTerm: row?.person_term ?? null,
     patientFieldGroups: parseJson("practice_settings", row?.patient_field_groups, null),
+    // The server stores snake_case keys inside the JSON.
+    customFields: customFields.map((item: unknown) =>
+      isRecord(item)
+        ? { id: item.id, label: item.label, showOnInvoice: item.show_on_invoice }
+        : item,
+    ),
     billingPayers: parseJson("practice_settings", row?.billing_payers, ["patient"]),
     invoiceFrequency: row?.invoice_frequency ?? "per_visit",
     draftDay: row?.draft_day ?? 1,

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   BUILT_IN_TEMPLATES,
-  PRACTICE_PROFILES,
-  PRACTICE_TYPES,
+  DEFAULT_FIELD_GROUPS,
+  PATIENT_FIELD_CHOICES,
+  followPracticeFields,
   needsOnboarding,
   noteTemplateSchema,
   noteTemplateSectionSchema,
@@ -10,6 +11,7 @@ import {
   personCopy,
   personWords,
   practiceSettingsSchema,
+  patientFieldGroupSchema,
   patientSchema,
   profileDetailsSchema,
   resolvedFieldGroups,
@@ -17,6 +19,8 @@ import {
   sectionsToNoteText,
   visitSchema,
   visitSectionsSchema,
+  withPracticeFields,
+  withoutEmptyPracticeFields,
 } from "../src";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -24,40 +28,21 @@ const now = "2026-11-01T10:00:00.000Z";
 const section = (id: string) => ({ id, label: id, kind: "text" });
 
 describe("practice profiles", () => {
-  it("defines the default values for each profile", () => {
-    expect(PRACTICE_PROFILES.physio).toMatchObject({
-      label: "Physio or rehab clinic",
-      personTerm: "patient",
-      fieldGroups: ["reason", "child_parents", "contact", "custom"],
-      billingPayers: ["patient", "funder"],
-      invoiceFrequency: "per_visit",
-    });
-    expect(PRACTICE_PROFILES.care_home).toMatchObject({
-      label: "Care home",
-      personTerm: "resident",
-      fieldGroups: ["room", "stay_dates", "funding_source", "contacts", "custom"],
-      billingPayers: ["family", "funder", "facility"],
-      invoiceFrequency: "monthly",
-    });
-    expect(PRACTICE_PROFILES.support_worker).toMatchObject({
-      label: "Support worker",
-      personTerm: "client",
-      fieldGroups: ["reason", "contact", "contacts", "custom"],
-      billingPayers: ["patient", "family", "funder"],
-      invoiceFrequency: "fortnightly",
-    });
+  it("resolves the practice's choice or the default", () => {
+    expect(resolvedPersonTerm({ personTerm: null })).toBe("patient");
+    expect(resolvedPersonTerm({ personTerm: "client" })).toBe("client");
+    expect(resolvedFieldGroups({ patientFieldGroups: null })).toEqual([
+      ...DEFAULT_FIELD_GROUPS,
+      "custom",
+    ]);
+    expect(resolvedFieldGroups({ patientFieldGroups: ["room"] })).toEqual(["room", "custom"]);
+    expect(resolvedFieldGroups({ patientFieldGroups: ["custom"] })).toEqual(["custom"]);
   });
 
-  it("resolves the explicit value or the profile default", () => {
-    expect(resolvedPersonTerm({ practiceType: "care_home", personTerm: null })).toBe("resident");
-    expect(resolvedPersonTerm({ practiceType: "care_home", personTerm: "client" })).toBe("client");
-    expect(resolvedFieldGroups({ practiceType: "physio", patientFieldGroups: null })).toEqual(
-      PRACTICE_PROFILES.physio.fieldGroups,
+  it("offers every field group but the always-on details in the picker", () => {
+    expect(PATIENT_FIELD_CHOICES.map(({ group }) => group)).toEqual(
+      patientFieldGroupSchema.options.filter((group) => group !== "custom"),
     );
-    expect(resolvedFieldGroups({ practiceType: "physio", patientFieldGroups: ["room"] })).toEqual([
-      "room",
-    ]);
-    expect(resolvedFieldGroups({ practiceType: "physio", patientFieldGroups: [] })).toEqual([]);
   });
 
   it("needs onboarding only for a new, empty account", () => {
@@ -66,10 +51,56 @@ describe("practice profiles", () => {
     expect(needsOnboarding({ onboardedAt: now, patientCount: 0 })).toBe(false);
   });
 
-  it("links each profile to its built-in templates", () => {
-    for (const type of PRACTICE_TYPES) {
-      expect(PRACTICE_PROFILES[type].templates).toBe(BUILT_IN_TEMPLATES[type]);
-    }
+  it("adds an empty detail for each practice field a patient doesn't have", () => {
+    const fields = [
+      { id: uuid(9), label: "Health card", showOnInvoice: true },
+      { id: uuid(8), label: "Referring doctor", showOnInvoice: false },
+    ];
+    const own = {
+      id: uuid(7),
+      label: " referring DOCTOR ",
+      value: "Dr Example",
+      showOnInvoice: true,
+    };
+    expect(withPracticeFields([own], fields)).toEqual([
+      own,
+      { id: uuid(9), label: "Health card", value: "", showOnInvoice: true },
+    ]);
+  });
+
+  it("drops practice fields left empty but keeps other details as they are", () => {
+    const fields = [{ id: uuid(9), label: "Health card", showOnInvoice: true }];
+    const details = [
+      { id: uuid(9), label: "Health card", value: " ", showOnInvoice: true },
+      { id: uuid(7), label: "Allergies", value: "", showOnInvoice: false },
+    ];
+    expect(withoutEmptyPracticeFields(details, fields)).toEqual([details[1]]);
+  });
+
+  it("matches a practice field by id when its name changed", () => {
+    const fields = [{ id: uuid(9), label: "Health card number", showOnInvoice: false }];
+    const filled = { id: uuid(9), label: "Health card", value: "123", showOnInvoice: true };
+    expect(withPracticeFields([filled], fields)).toEqual([filled]);
+  });
+
+  it("gives values filled in for a field its new name and invoice switch", () => {
+    const fields = [{ id: uuid(9), label: "Health card number", showOnInvoice: false }];
+    const filled = { id: uuid(9), label: "Health card", value: "123", showOnInvoice: true };
+    const oneOff = { id: uuid(7), label: "Allergies", value: "None", showOnInvoice: true };
+    expect(followPracticeFields([filled, oneOff], fields)).toEqual([
+      { ...filled, label: "Health card number", showOnInvoice: false },
+      oneOff,
+    ]);
+  });
+
+  it("keeps the old name when the patient already has a detail with the new one", () => {
+    const fields = [{ id: uuid(9), label: "Allergies", showOnInvoice: false }];
+    const filled = { id: uuid(9), label: "Health card", value: "123", showOnInvoice: true };
+    const oneOff = { id: uuid(7), label: "allergies", value: "None", showOnInvoice: true };
+    expect(followPracticeFields([filled, oneOff], fields)[0]).toEqual({
+      ...filled,
+      showOnInvoice: false,
+    });
   });
 });
 
@@ -216,9 +247,9 @@ describe("profileDetailsSchema", () => {
 
 describe("note templates", () => {
   it("passes every built-in template through its own schema", () => {
-    for (const templates of Object.values(BUILT_IN_TEMPLATES)) {
-      expect(templates.filter((t) => t.isDefault)).toHaveLength(1);
-      templates.forEach((template, index) => {
+    {
+      expect(BUILT_IN_TEMPLATES.filter((t) => t.isDefault)).toHaveLength(1);
+      BUILT_IN_TEMPLATES.forEach((template, index) => {
         expect(template.position).toBe(index);
         expect(noteTemplateSectionsSchema.safeParse(template.sections).success).toBe(true);
         expect(
@@ -236,20 +267,13 @@ describe("note templates", () => {
   });
 
   it("has the named built-ins", () => {
-    expect(BUILT_IN_TEMPLATES.physio.map((t) => t.name)).toEqual(["SOAP note", "Treatment note"]);
-    expect(BUILT_IN_TEMPLATES.physio[0]?.sections.map((s) => s.label)).toEqual([
+    expect(BUILT_IN_TEMPLATES.map((t) => t.name)).toEqual(["SOAP note", "Treatment note"]);
+    expect(BUILT_IN_TEMPLATES[0]?.sections.map((s) => s.label)).toEqual([
       "Subjective",
       "Objective",
       "Assessment",
       "Plan",
     ]);
-    expect(BUILT_IN_TEMPLATES.care_home.map((t) => t.name)).toEqual([
-      "Daily care note",
-      "Incident report",
-    ]);
-    expect(BUILT_IN_TEMPLATES.support_worker.map((t) => t.name)).toEqual(["Shift note"]);
-    const shift = BUILT_IN_TEMPLATES.support_worker[0]?.sections.at(-1);
-    expect(shift).toMatchObject({ label: "Mileage", hint: "Add kilometres as a line item" });
   });
 
   it("checks a section", () => {
@@ -348,7 +372,20 @@ describe("note templates", () => {
 });
 
 describe("sectionsToNoteText", () => {
-  const care = BUILT_IN_TEMPLATES.care_home[0]!;
+  const care = {
+    sections: [
+      { id: "mood", label: "Mood", kind: "choice" as const, options: ["Settled", "Low"] },
+      { id: "meals", label: "Meals", kind: "choice" as const, options: ["All", "None"] },
+      { id: "mobility", label: "Mobility", kind: "text" as const },
+      {
+        id: "care-tasks",
+        label: "Care tasks",
+        kind: "multi" as const,
+        options: ["Bathing", "Dressing"],
+      },
+      { id: "notes", label: "Notes", kind: "text" as const },
+    ],
+  };
 
   it("writes Label: value lines in template order and skips empty sections", () => {
     expect(
@@ -389,9 +426,9 @@ describe("model defaults", () => {
       updatedAt: now,
     });
     expect(settings).toMatchObject({
-      practiceType: "physio",
       personTerm: null,
       patientFieldGroups: null,
+      customFields: [],
       billingPayers: ["patient"],
       invoiceFrequency: "per_visit",
       draftDay: 1,

@@ -52,12 +52,14 @@ export const TABLE_DEFINITIONS = {
       invoice_number_separator: "text",
       invoice_number_digits: "integer",
       invoice_number_start: "integer",
-      // The practice profile: 'physio', 'care_home' or 'support_worker'.
+      // Unused since the patient field picker; kept to match the server for older apps.
       practice_type: "text",
-      // 'patient', 'resident' or 'client'; null means the profile's word.
+      // 'patient', 'resident' or 'client'; null means 'patient'.
       person_term: "text",
-      // A JSON array of field group names, or null for the profile's (jsonb on the server).
+      // A JSON array of field group names, or null for the defaults (jsonb on the server).
       patient_field_groups: "text",
+      // A JSON array of the practice's own patient fields (jsonb on the server).
+      custom_fields: "text",
       // A JSON array of 'patient', 'family', 'funder', 'facility' (jsonb on the server).
       billing_payers: "text",
       // 'per_visit', 'monthly' or 'fortnightly', and the day of the month drafts are made.

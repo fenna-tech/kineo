@@ -12,6 +12,7 @@ import {
   billToProblems,
   billingMonthFor,
   BUILT_IN_TEMPLATES,
+  followPracticeFields,
   dayInputValue,
   defaultBillTo,
   fundingTypeErrors,
@@ -80,7 +81,7 @@ import {
   type InvoiceFrequency,
   type PatientFieldGroup,
   type PersonTerm,
-  type PracticeType,
+  type PracticeCustomField,
   type ProfileDetails,
   type VisitSections,
   type PracticeSettings,
@@ -144,9 +145,10 @@ export interface StructuredNote {
 
 /** What a practice chooses about how it works (the practice profile). */
 export interface ProfileSettingsInput {
-  practiceType: PracticeType;
   personTerm: PersonTerm | null;
   patientFieldGroups: readonly PatientFieldGroup[] | null;
+  /** Left as they are when not given. */
+  customFields?: readonly PracticeCustomField[];
   billingPayers: readonly BillingPayer[];
   invoiceFrequency: InvoiceFrequency;
   draftDay: number;
@@ -198,8 +200,9 @@ export class PracticeWriter {
     const normalised = normalisePatientDetails(input);
     const profileDetails = checkedProfileDetails(input.profileDetails);
     return this.db.writeTransaction(async (tx) => {
-      // As on the server: only a physio practice (or no settings yet) needs email and phone.
-      const required = (await this.readSettings(tx)).practiceType === "physio";
+      // As on the server: email and phone are needed only while those fields are shown.
+      const required =
+        (await this.readSettings(tx)).patientFieldGroups?.includes("contact") ?? true;
       const error = firstPatientDetailsError(patientDetailsErrors(normalised, { required }));
       if (error) throw new WriteError(error);
       const now = this.env.now();
@@ -1131,7 +1134,7 @@ export class PracticeWriter {
         [this.env.ownerId],
       );
       if (!existing?.count) {
-        for (const template of BUILT_IN_TEMPLATES[settings.practiceType]) {
+        for (const template of BUILT_IN_TEMPLATES) {
           await this.insertNoteTemplate(
             tx,
             {
@@ -1145,6 +1148,38 @@ export class PracticeWriter {
       }
       return settings;
     });
+  }
+
+  /**
+   * Values filled in for a practice field take its current name and invoice switch;
+   * draft invoices refresh their copied patient details, sent ones keep theirs.
+   */
+  private async followPracticeFields(
+    tx: WriteContext,
+    settings: PracticeSettings,
+    now: string,
+  ): Promise<void> {
+    const rows = await tx.getAll<PatientRow>("SELECT * FROM patients WHERE owner_id = ?", [
+      this.env.ownerId,
+    ]);
+    for (const row of rows) {
+      const patient = toPatient(row);
+      const customDetails = followPracticeFields(patient.customDetails, settings.customFields);
+      const json = serializePatientCustomDetails(customDetails);
+      if (json === serializePatientCustomDetails(patient.customDetails)) continue;
+      await tx.execute("UPDATE patients SET custom_details = ?, updated_at = ? WHERE id = ?", [
+        json,
+        now,
+        patient.id,
+      ]);
+      const details = JSON.stringify(invoicePatientDetails({ ...patient, customDetails }));
+      await tx.execute(
+        `UPDATE invoices SET patient_details = ?, updated_at = ?
+         WHERE patient_id = ? AND owner_id = ? AND status = 'draft'
+           AND patient_details IS NOT ?`,
+        [details, now, patient.id, this.env.ownerId, details],
+      );
+    }
   }
 
   private async writeProfileSettings(
@@ -1169,15 +1204,24 @@ export class PracticeWriter {
             ? "Choose between one and four different payers."
             : field === "patientFieldGroups"
               ? "Choose each patient field only once."
-              : "Choose one of the listed options.",
+              : field === "customFields"
+                ? "Give each of your own fields its own name."
+                : "Choose one of the listed options.",
       );
     }
     const settings = parsed.data;
+    if (input.customFields !== undefined) await this.followPracticeFields(tx, settings, now);
     await this.upsertOwnRow(tx, "practice_settings", {
-      practice_type: settings.practiceType,
       person_term: settings.personTerm,
       patient_field_groups:
         settings.patientFieldGroups === null ? null : JSON.stringify(settings.patientFieldGroups),
+      custom_fields: JSON.stringify(
+        settings.customFields.map((field) => ({
+          id: field.id,
+          label: field.label,
+          show_on_invoice: field.showOnInvoice,
+        })),
+      ),
       billing_payers: JSON.stringify(settings.billingPayers),
       invoice_frequency: settings.invoiceFrequency,
       draft_day: settings.draftDay,
@@ -2216,7 +2260,7 @@ const SETTINGS_DEFAULTS: Readonly<Record<string, string | number>> = {
   invoice_number_separator: DEFAULT_INVOICE_NUMBER_FORMAT.separator,
   invoice_number_digits: DEFAULT_INVOICE_NUMBER_FORMAT.digits,
   invoice_number_start: 1,
-  practice_type: "physio",
+  custom_fields: "[]",
   billing_payers: '["patient"]',
   invoice_frequency: "per_visit",
   draft_day: 1,
