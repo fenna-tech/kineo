@@ -50,7 +50,7 @@ describe("Home", () => {
     const practice = createDemoPractice();
     await renderHome({
       ...practice,
-      settings: { ...practice.settings, practiceType: "care_home", personTerm: "resident" },
+      settings: { ...practice.settings, personTerm: "resident" },
     });
     expect(screen.getByLabelText("Search residents")).toBeTruthy();
     expect(screen.getByLabelText("Recent residents")).toBeTruthy();

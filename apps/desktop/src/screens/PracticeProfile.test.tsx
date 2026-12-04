@@ -12,12 +12,10 @@ describe("Practice profile", () => {
   it("shows the saved profile, with Save changes at the top right", () => {
     renderApp(PATH);
     expect(screen.getByRole("heading", { level: 1, name: "Practice profile" })).toBeTruthy();
-    expect(screen.getByText(/Nothing is removed when you switch\./)).toBeTruthy();
+    expect(screen.getByText(/Turning a field off hides it; nothing is removed\./)).toBeTruthy();
     expect(save().getAttribute("form")).toBe("practice-profile-form");
-    expect(screen.getByRole("radio", { name: "Physio or rehab clinic" })).toHaveProperty(
-      "checked",
-      true,
-    );
+    expect(screen.queryByRole("radio", { name: "Physio or rehab clinic" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Custom details/ })).toBeNull();
     const people = screen.getByRole("radiogroup", { name: "People are called" });
     expect(
       within(people).getByRole("radio", { name: "Patients" }).getAttribute("aria-checked"),
@@ -36,37 +34,36 @@ describe("Practice profile", () => {
     ).toBe("true");
   });
 
-  it("switching the kind of practice brings its words, fields and invoice default", async () => {
+  it("adds a field, which shows empty on every patient, and renames it later", async () => {
     const { user, store } = renderApp(PATH);
-    await user.click(screen.getByRole("radio", { name: "Care home" }));
-    const people = screen.getByRole("radiogroup", { name: "People are called" });
-    expect(
-      within(people).getByRole("radio", { name: "Residents" }).getAttribute("aria-checked"),
-    ).toBe("true");
-    expect(screen.getByRole("heading", { name: "Fields on each resident" })).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: "Room and wing" })).toHaveProperty("checked", true);
-    expect(screen.getByRole("checkbox", { name: /Reason for visit/ })).toHaveProperty(
-      "checked",
-      false,
-    );
-    // Nothing changes until it's saved.
-    expect(store.getState().settings.practiceType).toBe("physio");
-
-    const templatesBefore = store.getState().noteTemplates;
+    await user.click(screen.getByRole("button", { name: "Add a field" }));
     await user.click(save());
-    expect(await screen.findByText("Practice profile saved")).toBeTruthy();
-    const { settings } = store.getState();
-    expect(settings).toMatchObject({
-      practiceType: "care_home",
-      // The care home's own words and fields are saved as its defaults.
-      personTerm: null,
-      patientFieldGroups: null,
-      // Payers aren't on this page, so they stay as they were.
-      billingPayers: ["patient"],
-      invoiceFrequency: "monthly",
-    });
-    // Switching removes nothing.
-    expect(store.getState().noteTemplates).toBe(templatesBefore);
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Give each of your own fields a name, or remove it.",
+    );
+    await user.type(screen.getByRole("textbox", { name: "Field 1 name" }), "Health card");
+    await user.click(screen.getByRole("switch", { name: "Health card goes on invoices" }));
+    await user.click(save());
+    await screen.findByText("Practice profile saved");
+    const [field] = store.getState().settings.customFields;
+    expect(field).toMatchObject({ label: "Health card", showOnInvoice: true });
+
+    await user.click(screen.getByRole("button", { name: "Remove Health card" }));
+    await user.click(save());
+    await waitFor(() => expect(store.getState().settings.customFields).toEqual([]));
+  });
+
+  it("refuses two of your own fields with the same name", async () => {
+    const { user, store } = renderApp(PATH);
+    await user.click(screen.getByRole("button", { name: "Add a field" }));
+    await user.type(screen.getByRole("textbox", { name: "Field 1 name" }), "Room");
+    await user.click(screen.getByRole("button", { name: "Add a field" }));
+    await user.type(screen.getByRole("textbox", { name: "Field 2 name" }), " room ");
+    await user.click(save());
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Give each of your own fields its own name.",
+    );
+    expect(store.getState().settings.customFields).toEqual([]);
   });
 
   it("saves a different word and fields as the practice's own choice", async () => {
@@ -74,13 +71,13 @@ describe("Practice profile", () => {
     await user.click(screen.getByRole("radio", { name: "Clients" }));
     await user.click(screen.getByRole("checkbox", { name: "Room and wing" }));
     await user.click(screen.getByRole("checkbox", { name: "Child and parent names" }));
+    await user.click(screen.getByRole("checkbox", { name: "Date of birth" }));
     await user.click(screen.getByRole("radio", { name: "Fortnightly" }));
     await user.click(save());
     await screen.findByText("Practice profile saved");
     expect(store.getState().settings).toMatchObject({
-      practiceType: "physio",
       personTerm: "client",
-      patientFieldGroups: ["reason", "contact", "custom", "room"],
+      patientFieldGroups: ["reason", "contact", "date_of_birth", "room"],
       invoiceFrequency: "fortnightly",
     });
     // The sidebar uses the new word straight away.

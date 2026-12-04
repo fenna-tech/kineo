@@ -28,10 +28,19 @@ function setup(
   return { onEdit };
 }
 
+const CARE_HOME_FIELDS = [
+  "date_of_birth",
+  "room",
+  "stay_dates",
+  "care_level",
+  "funding_source",
+  "contacts",
+] as const;
+
 describe("PatientFacts", () => {
   it("shows room, admission and the family card for a care home", () => {
     setup(
-      { practiceType: "care_home", patientFieldGroups: null, personTerm: null },
+      { patientFieldGroups: [...CARE_HOME_FIELDS], personTerm: "resident" },
       {
         profileDetails: {
           room: "18",
@@ -50,7 +59,7 @@ describe("PatientFacts", () => {
   });
 
   it("hides the room card for a physio and the contacts card when the group is off", () => {
-    setup({ practiceType: "physio", patientFieldGroups: null, personTerm: null }, {});
+    setup({ patientFieldGroups: null, personTerm: null }, {});
     expect(screen.queryByText("Room and wing")).toBeNull();
     expect(screen.queryByRole("region", { name: "Contacts" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Family and POA" })).toBeNull();
@@ -58,7 +67,7 @@ describe("PatientFacts", () => {
 
   it("hides the contacts card when its group is switched off", () => {
     setup(
-      { practiceType: "support_worker", patientFieldGroups: ["reason", "contact"] },
+      { patientFieldGroups: ["reason", "contact"] },
       { profileDetails: { contacts: [{ id: contactId, name: "Claire Clarke" }] } },
     );
     expect(screen.queryByRole("region", { name: "Contacts" })).toBeNull();
@@ -67,7 +76,7 @@ describe("PatientFacts", () => {
 
   it("offers Add for an empty value and a dash where nothing can be added", async () => {
     const { onEdit } = setup(
-      { practiceType: "care_home", patientFieldGroups: null, personTerm: null },
+      { patientFieldGroups: [...CARE_HOME_FIELDS], personTerm: "resident" },
       { profileDetails: {} },
     );
     const add = screen.getByRole("button", { name: "Add room and wing" });
@@ -78,5 +87,25 @@ describe("PatientFacts", () => {
     const family = within(screen.getByRole("region", { name: "Family and POA" }));
     expect(family.getByText("—")).toBeTruthy();
     expect(family.getByRole("button", { name: "Add" })).toBeTruthy();
+  });
+
+  it("shows date of birth and care level only when picked", () => {
+    setup({ patientFieldGroups: ["room"] }, { profileDetails: { careLevel: "Level 2" } });
+    expect(screen.queryByText("Care level")).toBeNull();
+    expect(screen.queryByText("Date of birth")).toBeNull();
+  });
+
+  it("shows the practice's own fields on everyone, with Add when empty", () => {
+    const { onEdit } = setup(
+      {
+        patientFieldGroups: [],
+        customFields: [
+          { id: "00000000-0000-4000-8000-000000000071", label: "Health card", showOnInvoice: true },
+        ],
+      },
+      { customDetails: [] },
+    );
+    screen.getByRole("button", { name: "Add health card" }).click();
+    expect(onEdit).toHaveBeenCalled();
   });
 });

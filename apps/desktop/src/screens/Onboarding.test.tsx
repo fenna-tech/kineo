@@ -51,7 +51,7 @@ describe("Onboarding gate", () => {
 
   it("shows for a new account", () => {
     renderGate(newAccount());
-    expect(screen.getByRole("heading", { name: "What kind of practice is this?" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Who do you see?" })).toBeTruthy();
     expect(screen.getByText("Step 1 of 3")).toBeTruthy();
   });
 
@@ -68,33 +68,25 @@ describe("Onboarding gate", () => {
 });
 
 describe("Onboarding steps", () => {
-  it("starts on the physio profile and updates the changes card for a care home", async () => {
+  it("starts with patients and the clinic fields, and keeps choices when going back", async () => {
     const { user } = renderGate(newAccount());
-    expect(screen.getByRole("radio", { name: /Physio or rehab clinic/ })).toHaveProperty(
+    expect(screen.queryByRole("radio", { name: /Physio or rehab clinic/ })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Patients" })).toHaveProperty("checked", true);
+    expect(screen.getByRole("checkbox", { name: "Email and phone" })).toHaveProperty(
       "checked",
       true,
     );
-    expect(screen.getByText("Here's what changes for a physio or rehab clinic")).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: /Care home/ }));
-    expect(screen.getByText("Here's what changes for a care home")).toBeTruthy();
-    expect(screen.getByText("People are called residents")).toBeTruthy();
-    expect(screen.getByText("Resident fields")).toBeTruthy();
-  });
-
-  it("uses the care home defaults on step 3 and keeps choices when going back", async () => {
-    const { user } = renderGate(newAccount());
-    await user.click(screen.getByRole("radio", { name: /Care home/ }));
+    expect(screen.getByRole("checkbox", { name: "Room and wing" })).toHaveProperty(
+      "checked",
+      false,
+    );
+    await user.click(screen.getByRole("radio", { name: "Residents" }));
+    expect(screen.getByRole("heading", { name: "Fields on each resident" })).toBeTruthy();
+    await user.click(screen.getByRole("checkbox", { name: "Room and wing" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByRole("heading", { name: "How do you bill?" })).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: /Family or POA/ })).toHaveProperty("checked", true);
-    expect(screen.getByRole("checkbox", { name: /Resident/ })).toHaveProperty("checked", false);
-    expect(screen.getByRole("radio", { name: "Monthly" })).toHaveProperty("checked", true);
-    expect(screen.getByLabelText("Create drafts on")).toBeTruthy();
-
     await user.click(screen.getByRole("button", { name: "Back" }));
-    await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("radio", { name: /Care home/ })).toHaveProperty("checked", true);
+    expect(screen.getByRole("radio", { name: "Residents" })).toHaveProperty("checked", true);
+    expect(screen.getByRole("checkbox", { name: "Room and wing" })).toHaveProperty("checked", true);
   });
 
   it("saves the profile on step 2", async () => {
@@ -135,19 +127,25 @@ describe("Onboarding steps", () => {
     const demo = newAccount();
     const { user, practice } = renderGate(demo);
     const spy = vi.spyOn(practice, "completeOnboarding");
-    await user.click(screen.getByRole("radio", { name: /Care home/ }));
+    await user.click(screen.getByRole("radio", { name: "Residents" }));
+    await user.click(screen.getByRole("checkbox", { name: "Reason for visit" }));
+    await user.click(screen.getByRole("checkbox", { name: "Child and parent names" }));
+    await user.click(screen.getByRole("checkbox", { name: "Email and phone" }));
+    await user.click(screen.getByRole("checkbox", { name: "Room and wing" }));
+    await user.click(screen.getByRole("checkbox", { name: "Care level" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole("checkbox", { name: /Family or POA/ }));
+    await user.click(screen.getByRole("radio", { name: "Monthly" }));
     await user.selectOptions(screen.getByLabelText("Create drafts on"), "5");
     expect(screen.getByText(/Your first invoice will be INV-/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Finish setup" }));
 
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
     expect(spy).toHaveBeenCalledWith({
-      practiceType: "care_home",
-      personTerm: null,
-      patientFieldGroups: null,
-      billingPayers: ["family", "funder", "facility"],
+      personTerm: "resident",
+      patientFieldGroups: ["room", "care_level"],
+      billingPayers: ["patient", "family", "funder"],
       invoiceFrequency: "monthly",
       draftDay: 5,
     });

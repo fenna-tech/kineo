@@ -120,12 +120,12 @@ describe("Note editor", () => {
       expect(writes).toEqual([]);
     });
 
-    it("uses the practice's word for a note", async () => {
+    it("calls it a note whatever people are called", async () => {
       await renderNote({
         ...ROWS,
-        practice_settings: [settingsRow({ practice_type: "care_home" })],
+        practice_settings: [settingsRow({ person_term: "resident" })],
       });
-      expect(screen.getByText("Save care note")).toBeTruthy();
+      expect(screen.getByText("Save note")).toBeTruthy();
     });
   });
 

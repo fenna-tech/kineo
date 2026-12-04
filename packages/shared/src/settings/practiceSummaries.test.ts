@@ -25,17 +25,26 @@ function template(overrides: Partial<NoteTemplate> = {}): NoteTemplate {
 }
 
 describe("practiceProfileSummary", () => {
-  it("names the kind of practice and the profile's word for people", () => {
-    expect(practiceProfileSummary({ practiceType: "physio" })).toBe("Physio clinic · patients");
-    expect(practiceProfileSummary({ practiceType: "care_home", personTerm: null })).toBe(
-      "Care home · residents",
+  it("names the word for people and counts the fields", () => {
+    expect(practiceProfileSummary({})).toBe("Patients · 3 fields");
+    expect(practiceProfileSummary({ personTerm: "resident", patientFieldGroups: ["room"] })).toBe(
+      "Residents · 1 field",
     );
   });
 
-  it("uses the practice's own word when it chose one", () => {
-    expect(practiceProfileSummary({ practiceType: "support_worker", personTerm: "patient" })).toBe(
-      "Support worker · patients",
-    );
+  it("counts the practice's own fields", () => {
+    expect(
+      practiceProfileSummary({
+        patientFieldGroups: ["custom"],
+        customFields: [
+          {
+            id: "00000000-0000-4000-8000-000000000001",
+            label: "Health card",
+            showOnInvoice: false,
+          },
+        ],
+      }),
+    ).toBe("Patients · 1 field");
   });
 });
 

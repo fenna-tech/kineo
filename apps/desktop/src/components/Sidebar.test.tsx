@@ -32,13 +32,13 @@ describe("sidebar", () => {
     expect(sidebar.getByRole("link", { name: "Settings" })).toBeTruthy();
   });
 
-  it("shows the practice name, its profile and its initial", () => {
+  it("shows the practice name and its initial, with no practice type under it", () => {
     renderApp();
     const sidebar = within(screen.getByRole("complementary", { name: "Sidebar" }));
     const state = createDemoState();
     const name = state.profile.clinicName.value || state.profile.fullName.value;
     expect(sidebar.getByText(name)).toBeTruthy();
-    expect(sidebar.getByText("Physio or rehab clinic")).toBeTruthy();
+    expect(sidebar.queryByText("Physio or rehab clinic")).toBeNull();
   });
 
   it.each([
@@ -67,16 +67,15 @@ describe("sidebar", () => {
     ).toBeNull();
   });
 
-  it("calls the people residents in a care home", () => {
+  it("calls the people residents when the practice chose that word", () => {
     const state = createDemoState();
     const store = new DemoStore({
       ...state,
-      settings: { ...state.settings, practiceType: "care_home", personTerm: null },
+      settings: { ...state.settings, personTerm: "resident" },
     });
     renderApp("/", store);
     expect(mainNav().getByRole("link", { name: "Residents" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Search residents/ })).toBeTruthy();
-    expect(screen.getByText("Care home")).toBeTruthy();
   });
 
   it("counts the visits ready to invoice, as Home's To do card does", () => {

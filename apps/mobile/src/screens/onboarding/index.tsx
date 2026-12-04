@@ -1,14 +1,18 @@
 import {
+  DEFAULT_FIELD_GROUPS,
   MAX_DRAFT_DAY,
   MIN_DRAFT_DAY,
-  PRACTICE_PROFILES,
-  PRACTICE_TYPES,
+  PATIENT_FIELD_CHOICES,
   PROFILE_FIELD_KEYS,
+  patientFieldGroupSchema,
+  personTermSchema,
   personWords,
   profileErrors,
+  resolvedPersonTerm,
   type BillingPayer,
   type InvoiceFrequency,
-  type PracticeType,
+  type PatientFieldGroup,
+  type PersonTerm,
   type ProfileFieldKey,
   type ProfileFields,
 } from "@kineo/shared";
@@ -16,23 +20,14 @@ import { BottomSheet, Button, Checkbox } from "heroui-native";
 import { useToast } from "@/components/toast";
 import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import { ChoiceRow, GroupLabel, ListCard, SwitchRow } from "@/components/list-card";
 import { PendingButton } from "@/components/pending-button";
 import { ProfileFieldInputs } from "@/components/profile-fields";
 import { ScreenLayout } from "@/components/screen";
 import { Text } from "@/components/text";
 import { usePracticeData, usePracticeStore, usePracticeWriter } from "@/data/practice-data";
-import { useThemeColors } from "@/theme/theme-colors";
 import { userMessage } from "@/utils/user-message";
-import {
-  FREQUENCIES,
-  FREQUENCY_LABELS,
-  PAYERS,
-  ordinal,
-  payerLabel,
-  typeChanges,
-  typeSummary,
-} from "./copy";
+import { FREQUENCIES, FREQUENCY_LABELS, PAYERS, ordinal, payerLabel } from "./copy";
 
 const STEPS = 3;
 const DRAFT_DAYS = Array.from(
@@ -57,87 +52,6 @@ function Progress({ step }: { step: number }) {
         />
       ))}
     </View>
-  );
-}
-
-/** A small icon per practice type, drawn in the theme's colour. */
-function TypeIcon({ type }: { type: PracticeType }) {
-  const colors = useThemeColors();
-  const paths: Record<PracticeType, string> = {
-    physio: "M3 12h4l2-6 4 12 2-6h6",
-    care_home: "M5 21V4h14v17M3 21h18M9 8h2M13 8h2M9 12h2M13 12h2M10 21v-4h4v4",
-    support_worker: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z",
-  };
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
-      <Path
-        d={paths[type]}
-        stroke={colors.textOnTint}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-function CheckMark({ color }: { color: string }) {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
-      <Path
-        d="M5 12.5l4.5 4.5L19 7.5"
-        stroke={color}
-        strokeWidth={3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-/** One kind of practice: icon tile, title, summary and a radio mark. */
-function TypeRow({
-  type,
-  selected,
-  onSelect,
-}: {
-  type: PracticeType;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const colors = useThemeColors();
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityLabel={PRACTICE_PROFILES[type].label}
-      accessibilityHint={typeSummary(type)}
-      accessibilityState={{ checked: selected }}
-      onPress={onSelect}
-      className={`min-h-11 flex-row items-center gap-3 rounded-2xl border p-4 ${
-        selected ? "border-accent bg-accent-soft" : "border-border bg-surface"
-      }`}
-    >
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        className="size-10 items-center justify-center rounded-[10px] bg-default"
-      >
-        <TypeIcon type={type} />
-      </View>
-      <View className="shrink flex-1 gap-0.5">
-        <Text className="font-semibold text-foreground">{PRACTICE_PROFILES[type].label}</Text>
-        <Text className="text-sm text-muted">{typeSummary(type)}</Text>
-      </View>
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        className={`size-6 items-center justify-center rounded-full border-2 ${
-          selected ? "border-accent bg-accent" : "border-border bg-surface"
-        }`}
-      >
-        {selected ? <CheckMark color={colors.onPrimary} /> : null}
-      </View>
-    </Pressable>
   );
 }
 
@@ -271,7 +185,7 @@ function Intro({ children }: { children: ReactNode }) {
 }
 
 /**
- * First sign-in for a new account, as on desktop: kind of practice, details for
+ * First sign-in for a new account, as on desktop: who they see, details for
  * invoices, how they bill. The gate closes this screen once the settings are saved.
  */
 export function Onboarding() {
@@ -280,8 +194,9 @@ export function Onboarding() {
   const { profile, settings } = usePracticeData();
   const { toast } = useToast();
   const [step, setStep] = useState(1);
-  const [practiceType, setPracticeType] = useState<PracticeType>(
-    PRACTICE_TYPES.includes(settings.practiceType) ? settings.practiceType : "physio",
+  const [term, setTerm] = useState<PersonTerm>(resolvedPersonTerm(settings));
+  const [groups, setGroups] = useState<readonly PatientFieldGroup[]>(
+    settings.patientFieldGroups ?? DEFAULT_FIELD_GROUPS,
   );
   const [fields, setFields] = useState<ProfileFields>(() => ({
     fullName: profile.fullName,
@@ -291,27 +206,24 @@ export function Onboarding() {
     phone: profile.phone,
   }));
   const [showErrors, setShowErrors] = useState(false);
-  const [payers, setPayers] = useState<readonly BillingPayer[]>(
-    PRACTICE_PROFILES[practiceType].billingPayers,
-  );
-  const [frequency, setFrequency] = useState<InvoiceFrequency>(
-    PRACTICE_PROFILES[practiceType].invoiceFrequency,
-  );
+  // A new practice starts as a clinic does: billed to the person or a funder.
+  const [payers, setPayers] = useState<readonly BillingPayer[]>(["patient", "funder"]);
+  const [frequency, setFrequency] = useState<InvoiceFrequency>(settings.invoiceFrequency);
   const [draftDay, setDraftDay] = useState(settings.draftDay);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const profileInfo = PRACTICE_PROFILES[practiceType];
-  const term = profileInfo.personTerm;
+  const words = personWords(term);
   const problems = new Map(
     profileErrors(fields).map((problem) => [problem.field, problem.message]),
   );
 
-  function choosePracticeType(next: PracticeType) {
-    setPracticeType(next);
-    // The payer and invoice defaults follow the kind of practice until step 3 is changed.
-    setPayers(PRACTICE_PROFILES[next].billingPayers);
-    setFrequency(PRACTICE_PROFILES[next].invoiceFrequency);
+  function toggleGroup(group: PatientFieldGroup, on: boolean) {
+    setGroups((current) =>
+      patientFieldGroupSchema.options.filter((option) =>
+        option === group ? on : current.includes(option),
+      ),
+    );
   }
 
   function go(next: number) {
@@ -354,16 +266,15 @@ export function Onboarding() {
 
   async function finish() {
     if (payers.length === 0) {
-      setError("Choose at least one payer, or go back and pick a different kind of practice.");
+      setError("Choose at least one payer.");
       return;
     }
     setSaving(true);
     setError(null);
     try {
       await store.completeOnboarding({
-        practiceType,
-        personTerm: null,
-        patientFieldGroups: null,
+        personTerm: term,
+        patientFieldGroups: groups,
         billingPayers: payers,
         invoiceFrequency: frequency,
         draftDay,
@@ -383,31 +294,44 @@ export function Onboarding() {
     return (
       <ScreenLayout
         eyebrow={bars}
-        title="What kind of practice is this?"
+        title="Who do you see?"
         footer={
           <Button className="min-h-11" onPress={() => go(2)}>
             Continue
           </Button>
         }
       >
-        <Intro>We'll use the right words, fields and invoice setup.</Intro>
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel="Kind of practice"
-          className="gap-3"
-        >
-          {PRACTICE_TYPES.map((type) => (
-            <TypeRow
-              key={type}
-              type={type}
-              selected={type === practiceType}
-              onSelect={() => choosePracticeType(type)}
-            />
-          ))}
+        <Intro>
+          Pick what you call the people you see and the details you keep. You can change these, and
+          add your own fields, later in Settings.
+        </Intro>
+        <View className="gap-2">
+          <GroupLabel>People are called</GroupLabel>
+          <ListCard label="People are called" role="radiogroup">
+            {personTermSchema.options.map((option, index) => (
+              <ChoiceRow
+                key={option}
+                first={index === 0}
+                label={personWords(option).Plural}
+                selected={option === term}
+                onPress={() => setTerm(option)}
+              />
+            ))}
+          </ListCard>
         </View>
-        <View className="gap-1 rounded-xl bg-default px-4 py-3">
-          <Text className="text-sm text-muted">For a {profileInfo.label.toLowerCase()}</Text>
-          <Text className="text-foreground">{typeChanges(practiceType)}</Text>
+        <View className="gap-2">
+          <GroupLabel>{`Fields on each ${words.singular}`}</GroupLabel>
+          <ListCard label={`Fields on each ${words.singular}`}>
+            {PATIENT_FIELD_CHOICES.map(({ group, label }, index) => (
+              <SwitchRow
+                key={group}
+                first={index === 0}
+                label={label}
+                on={groups.includes(group)}
+                onChange={(on) => toggleGroup(group, on)}
+              />
+            ))}
+          </ListCard>
         </View>
       </ScreenLayout>
     );
@@ -417,7 +341,7 @@ export function Onboarding() {
     return (
       <ScreenLayout
         back
-        backLabel="Back to kind of practice"
+        backLabel="Back to who you see"
         onBack={() => go(1)}
         eyebrow={bars}
         title="Tell us about your practice"
@@ -466,8 +390,7 @@ export function Onboarding() {
       }
     >
       <Intro>
-        We set these as defaults. Each {personWords(term).singular} can have their own payer and
-        funding.
+        We set these as defaults. Each {words.singular} can have their own payer and funding.
       </Intro>
       <View className="gap-2">
         <Text className="text-sm text-muted">Who usually pays?</Text>

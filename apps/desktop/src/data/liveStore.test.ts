@@ -326,8 +326,7 @@ describe("LiveStore", () => {
   it("passes practice profile and note template changes through to the writer", async () => {
     const { store } = setup();
     const choices = {
-      practiceType: "care_home" as const,
-      personTerm: null,
+      personTerm: "resident" as const,
       patientFieldGroups: null,
       billingPayers: ["family" as const],
       invoiceFrequency: "monthly" as const,

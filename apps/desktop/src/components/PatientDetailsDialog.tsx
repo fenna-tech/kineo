@@ -2,6 +2,8 @@ import { Button, FieldError, Input, Label, Modal, TextField } from "@heroui/reac
 import {
   patientDetailsErrors,
   resolvedFieldGroups,
+  withPracticeFields,
+  withoutEmptyPracticeFields,
   type Patient,
   type PatientDetailsErrors,
 } from "@kineo/shared";
@@ -45,7 +47,13 @@ export function PatientDetailsDialog({
   const groups = resolvedFieldGroups(settings);
   const [fullName, setFullName] = useState(patient.fullName);
   const [reason, setReason] = useState(patient.reasonForVisit ?? "");
-  const [info, setInfo] = useState<PatientInfo>(() => patientInfoOf(patient));
+  const [info, setInfo] = useState<PatientInfo>(() => {
+    const current = patientInfoOf(patient);
+    return {
+      ...current,
+      customDetails: withPracticeFields(current.customDetails, settings.customFields),
+    };
+  });
   const [profile, setProfile] = useState<ProfileDetailsDraft>(() =>
     profileDetailsDraftOf(patient.profileDetails),
   );
@@ -56,7 +64,13 @@ export function PatientDetailsDialog({
   async function save(event: FormEvent) {
     event.preventDefault();
     const profileDetails = profileDetailsOf(profile, patient.profileDetails);
-    const input = { fullName, reasonForVisit: reason, ...info, profileDetails };
+    const input = {
+      fullName,
+      reasonForVisit: reason,
+      ...info,
+      customDetails: withoutEmptyPracticeFields(info.customDetails, settings.customFields),
+      profileDetails,
+    };
     const problems = patientDetailsErrors(input, { required: patient.detailsRequired });
     const profileProblems = profileDetailsErrors(profileDetails);
     setErrors(problems);

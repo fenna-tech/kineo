@@ -111,9 +111,15 @@ describe("Settings", () => {
     expect(screen.getByLabelText("Invoice style, Set it on the desktop app")).toBeTruthy();
   });
 
-  it("says what kind of practice it is and which note template is the default", async () => {
+  it("says what people are called, how many fields and which note template is the default", async () => {
     await renderScreen(<Settings />, {
-      practice_settings: [{ ...SETTINGS_ROW, practice_type: "care_home" }],
+      practice_settings: [
+        {
+          ...SETTINGS_ROW,
+          person_term: "resident",
+          patient_field_groups: JSON.stringify(["room", "contacts"]),
+        },
+      ],
       note_templates: [
         {
           id: "dddddddd-0000-4000-8000-000000000001",
@@ -129,7 +135,7 @@ describe("Settings", () => {
         },
       ],
     });
-    expect(screen.getByText("Care home · residents")).toBeTruthy();
+    expect(screen.getByText("Residents · 2 fields")).toBeTruthy();
     expect(screen.getByText("Daily care note · default")).toBeTruthy();
   });
 

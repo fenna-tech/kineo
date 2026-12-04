@@ -1,21 +1,23 @@
-import { Heart, Picture, Pulse } from "@gravity-ui/icons";
+import { Picture } from "@gravity-ui/icons";
 import { Button, Description, Input, Label, TextField } from "@heroui/react";
 import {
   LOGO_TYPES,
   MAX_DRAFT_DAY,
+  DEFAULT_FIELD_GROUPS,
   MIN_DRAFT_DAY,
-  PRACTICE_PROFILES,
-  PRACTICE_TYPES,
+  PATIENT_FIELD_CHOICES,
   buildInvoiceNumber,
   localDateString,
   nextInvoiceNumber,
+  patientFieldGroupSchema,
+  personTermSchema,
   personWords,
   profileErrors,
+  resolvedPersonTerm,
   type BillingPayer,
   type InvoiceFrequency,
   type PatientFieldGroup,
   type PersonTerm,
-  type PracticeType,
   type ProfileFieldKey,
   type ProfileFields,
 } from "@kineo/shared";
@@ -29,49 +31,6 @@ import { useLogoSrc } from "../data/useLogoSrc";
 
 const STEPS = 3;
 
-/** One small icon per practice type; currentColor, so it follows the card's colours. */
-function BuildingIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M3.5 14V2.5h9V14M2 14h12M6 5.5h1M9 5.5h1M6 8.5h1M9 8.5h1M7 14v-2.5h2V14" />
-    </svg>
-  );
-}
-
-const TYPE_ICONS: Record<PracticeType, ReactNode> = {
-  physio: <Pulse width={18} height={18} aria-hidden />,
-  care_home: <BuildingIcon />,
-  support_worker: <Heart width={18} height={18} aria-hidden />,
-};
-
-const FIELD_GROUP_TEXT: Record<PatientFieldGroup, string> = {
-  reason: "reason for visit",
-  child_parents: "parent details for children",
-  contact: "contact details",
-  custom: "your own fields",
-  room: "room",
-  stay_dates: "admission date",
-  funding_source: "funding source",
-  contacts: "family or POA contact",
-};
-
-const PAYER_TEXT: Record<BillingPayer, string> = {
-  patient: "the person",
-  family: "family",
-  funder: "an agency or funder",
-  facility: "the facility",
-};
-
 const FREQUENCY_LABELS: Record<InvoiceFrequency, string> = {
   per_visit: "Per visit",
   monthly: "Monthly",
@@ -84,12 +43,6 @@ const FREQUENCY_TEXT: Record<InvoiceFrequency, string> = {
   fortnightly: "Fortnightly gathers two weeks of care into one invoice per {singular}.",
 };
 
-const NAME_LABEL: Record<PracticeType, string> = {
-  physio: "Clinic name",
-  care_home: "Care home name",
-  support_worker: "Practice name",
-};
-
 const PROFILE_ROWS: readonly { key: ProfileFieldKey; wide: boolean }[] = [
   { key: "clinicName", wide: false },
   { key: "fullName", wide: false },
@@ -98,25 +51,11 @@ const PROFILE_ROWS: readonly { key: ProfileFieldKey; wide: boolean }[] = [
   { key: "address", wide: true },
 ];
 
-function sentence(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function joinList(items: readonly string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} or ${items[items.length - 1] ?? ""}`;
-}
-
 function ordinal(day: number): string {
   const last = day % 10;
   const teen = day % 100 >= 11 && day % 100 <= 13;
   const suffix = teen ? "th" : last === 1 ? "st" : last === 2 ? "nd" : last === 3 ? "rd" : "th";
   return `${day}${suffix}`;
-}
-
-/** The people word for a practice type; "patient" payers read as that word. */
-function termFor(practiceType: PracticeType): PersonTerm {
-  return PRACTICE_PROFILES[practiceType].personTerm;
 }
 
 function payerLabel(payer: BillingPayer, term: PersonTerm): string {
@@ -141,66 +80,6 @@ const DRAFT_DAYS = Array.from(
   (_, index) => MIN_DRAFT_DAY + index,
 );
 
-/** What differs for the chosen kind of practice, built from its profile. */
-function changesFor(practiceType: PracticeType) {
-  const profile = PRACTICE_PROFILES[practiceType];
-  const words = personWords(profile.personTerm);
-  const frequency =
-    profile.invoiceFrequency === "per_visit"
-      ? "An invoice for each visit"
-      : sentence(FREQUENCY_LABELS[profile.invoiceFrequency].toLowerCase());
-  return [
-    {
-      icon: "people",
-      title: `People are called ${words.plural}`,
-      text: `Search, lists and invoices all say "${words.singular}".`,
-    },
-    {
-      icon: "fields",
-      title: `${words.Singular} fields`,
-      text: `${sentence(joinList(profile.fieldGroups.map((group) => FIELD_GROUP_TEXT[group])))}.`,
-    },
-    {
-      icon: "templates",
-      title: "Note templates",
-      text: `${sentence(joinList(profile.templates.map((template) => template.name.toLowerCase())))}.`,
-    },
-    {
-      icon: "invoices",
-      title: "Invoices",
-      text: `${frequency}, billed to ${joinList(profile.billingPayers.map((payer) => (payer === "patient" ? `the ${words.singular}` : PAYER_TEXT[payer])))}.`,
-    },
-  ];
-}
-
-const ROW_ICON_PATHS: Record<string, string> = {
-  people:
-    "M5.5 7a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5ZM1.5 13.5c0-2.2 1.8-4 4-4s4 1.8 4 4M11 6.5a1.75 1.75 0 1 0 0-3.5M12 9.7c1.4.4 2.5 1.7 2.5 3.8",
-  fields: "M3.5 2h9v12h-9zM6 5.5h4M6 8h4M6 10.5h2.5",
-  templates: "M2.5 13.5l.5-3L11 2.5l2.5 2.5L5.5 13zM9.5 4l2.5 2.5",
-  invoices:
-    "M2.5 7.5V6a2 2 0 0 1 2-2h8M10.5 2l2 2-2 2M13.5 8.5V10a2 2 0 0 1-2 2h-8M5.5 14l-2-2 2-2",
-};
-
-function RowIcon({ name }: { name: string }) {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="mt-0.5 shrink-0 text-accent"
-      aria-hidden
-    >
-      <path d={ROW_ICON_PATHS[name] ?? ""} />
-    </svg>
-  );
-}
-
 function Check({ checked, round }: { checked: boolean; round: boolean }) {
   return (
     <span
@@ -219,13 +98,14 @@ function Check({ checked, round }: { checked: boolean; round: boolean }) {
 const CARD = "flex flex-col gap-4 rounded-lg border border-border bg-surface p-6";
 const FOCUS_RING = "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus";
 
-/** First sign-in for a new account: kind of practice, details for invoices, how they bill. */
+/** First sign-in for a new account: who they see, details for invoices, how they bill. */
 export function Onboarding() {
   const store = useStore();
   const { profile, settings, invoices, invoiceStyle } = usePracticeData();
   const [step, setStep] = useState(1);
-  const [practiceType, setPracticeType] = useState<PracticeType>(
-    PRACTICE_TYPES.includes(settings.practiceType) ? settings.practiceType : "physio",
+  const [term, setTerm] = useState<PersonTerm>(resolvedPersonTerm(settings));
+  const [groups, setGroups] = useState<readonly PatientFieldGroup[]>(
+    settings.patientFieldGroups ?? DEFAULT_FIELD_GROUPS,
   );
   const [fields, setFields] = useState<ProfileFields>(() => ({
     fullName: { ...profile.fullName },
@@ -234,12 +114,9 @@ export function Onboarding() {
     address: { ...profile.address },
     phone: { ...profile.phone },
   }));
-  const [payers, setPayers] = useState<readonly BillingPayer[]>(
-    PRACTICE_PROFILES[practiceType].billingPayers,
-  );
-  const [frequency, setFrequency] = useState<InvoiceFrequency>(
-    PRACTICE_PROFILES[practiceType].invoiceFrequency,
-  );
+  // A new practice starts as a clinic does: billed to the person or a funder.
+  const [payers, setPayers] = useState<readonly BillingPayer[]>(["patient", "funder"]);
+  const [frequency, setFrequency] = useState<InvoiceFrequency>(settings.invoiceFrequency);
   const [draftDay, setDraftDay] = useState(settings.draftDay);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -248,15 +125,14 @@ export function Onboarding() {
   const fileInput = useRef<HTMLInputElement>(null);
   const logoSrc = useLogoSrc(invoiceStyle.logoPath);
 
-  const profileInfo = PRACTICE_PROFILES[practiceType];
-  const term = termFor(practiceType);
   const words = personWords(term);
 
-  function choosePracticeType(next: PracticeType) {
-    setPracticeType(next);
-    // The payer and invoice defaults follow the kind of practice until step 3 is changed.
-    setPayers(PRACTICE_PROFILES[next].billingPayers);
-    setFrequency(PRACTICE_PROFILES[next].invoiceFrequency);
+  function toggleGroup(group: PatientFieldGroup) {
+    setGroups((current) =>
+      patientFieldGroupSchema.options.filter((option) =>
+        option === group ? !current.includes(option) : current.includes(option),
+      ),
+    );
   }
 
   function go(next: number) {
@@ -293,16 +169,15 @@ export function Onboarding() {
 
   async function finish() {
     if (payers.length === 0) {
-      setError(`Choose at least one payer, or go back and pick a different kind of practice.`);
+      setError("Choose at least one payer.");
       return;
     }
     setSaving(true);
     setError(null);
     try {
       await store.completeOnboarding({
-        practiceType,
-        personTerm: null,
-        patientFieldGroups: null,
+        personTerm: term,
+        patientFieldGroups: groups,
         billingPayers: payers,
         invoiceFrequency: frequency,
         draftDay,
@@ -369,57 +244,61 @@ export function Onboarding() {
 
         {step === 1 ? (
           <>
-            <Heading title="What kind of practice is this?">
-              Kineō will use the right words, fields and invoice setup. Everything stays available,
-              and you can change this later in Settings.
+            <Heading title="Who do you see?">
+              Pick what you call the people you see and the details you keep on each one. You can
+              change these, and add your own fields, later in Settings.
             </Heading>
-            <div
-              role="radiogroup"
-              aria-label="Kind of practice"
-              className="grid grid-cols-3 gap-4 max-[900px]:grid-cols-1"
-            >
-              {PRACTICE_TYPES.map((type) => {
-                const selected = type === practiceType;
-                return (
-                  <label
-                    key={type}
-                    className={`relative flex cursor-pointer flex-col gap-3 rounded-lg p-5 ${FOCUS_RING} ${selected ? "border-2 border-accent bg-accent-soft p-[19px]" : "border border-border bg-surface"}`}
-                  >
-                    <input
-                      type="radio"
-                      name="practice-type"
-                      className="sr-only"
-                      checked={selected}
-                      onChange={() => choosePracticeType(type)}
-                    />
-                    <span className="flex items-start justify-between">
-                      <span className="flex size-9 items-center justify-center rounded-lg bg-default text-accent">
-                        {TYPE_ICONS[type]}
-                      </span>
-                      <Check checked={selected} round />
-                    </span>
-                    <span className="text-base font-semibold">{PRACTICE_PROFILES[type].label}</span>
-                    <span className="text-muted">{PRACTICE_PROFILES[type].description}</span>
-                  </label>
-                );
-              })}
-            </div>
-            <section className={CARD} aria-labelledby="changes-heading">
-              <h2 id="changes-heading" className="text-base font-semibold">
-                Here's what changes for a {profileInfo.label.toLowerCase()}
+            <fieldset className={CARD} aria-labelledby="onboarding-term">
+              <h2 id="onboarding-term" className="text-base font-semibold">
+                People are called
               </h2>
-              <ul className="flex flex-col gap-3">
-                {changesFor(practiceType).map((row) => (
-                  <li key={row.icon} className="flex gap-3">
-                    <RowIcon name={row.icon} />
-                    <div>
-                      <p className="font-medium">{row.title}</p>
-                      <p className="text-muted">{row.text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
+              <div className="grid grid-cols-3 gap-3 max-[900px]:grid-cols-1">
+                {personTermSchema.options.map((option) => {
+                  const selected = option === term;
+                  return (
+                    <label
+                      key={option}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border p-4 ${FOCUS_RING} ${selected ? "border-accent bg-accent-soft" : "border-border bg-surface"}`}
+                    >
+                      <input
+                        type="radio"
+                        name="person-term"
+                        className="sr-only"
+                        checked={selected}
+                        onChange={() => setTerm(option)}
+                      />
+                      <Check checked={selected} round />
+                      <span className="font-medium">{personWords(option).Plural}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+            <fieldset className={CARD} aria-labelledby="onboarding-fields">
+              <h2 id="onboarding-fields" className="text-base font-semibold">
+                Fields on each {words.singular}
+              </h2>
+              <div className="grid grid-cols-2 gap-3 max-[900px]:grid-cols-1">
+                {PATIENT_FIELD_CHOICES.map(({ group, label }) => {
+                  const checked = groups.includes(group);
+                  return (
+                    <label
+                      key={group}
+                      className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-4 py-2 ${FOCUS_RING} ${checked ? "border-accent bg-accent-soft" : "border-border bg-surface"}`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={checked}
+                        onChange={() => toggleGroup(group)}
+                      />
+                      <Check checked={checked} round={false} />
+                      <span className="font-medium">{label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
             <Footer>
               <span />
               <Button variant="primary" className="h-9" onPress={() => go(2)}>
@@ -448,7 +327,7 @@ export function Onboarding() {
                 {PROFILE_ROWS.map(({ key, wide }) => {
                   const label =
                     key === "clinicName"
-                      ? NAME_LABEL[practiceType]
+                      ? "Clinic name"
                       : key === "fullName"
                         ? "Your name"
                         : key === "title"

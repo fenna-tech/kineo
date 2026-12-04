@@ -17,7 +17,7 @@ import {
   invoiceFrequencySchema,
   patientFieldGroupSchema,
   personTermSchema,
-  practiceTypeSchema,
+  practiceCustomFieldsSchema,
 } from "../practice/profiles";
 import { visitSectionsSchema } from "../practice/templates";
 
@@ -406,10 +406,9 @@ export const practiceSettingsSchema = z.object({
   invoiceNumberFormat: invoiceNumberFormatSchema,
   /** The lowest number for the next invoice, to carry on from numbers used before. */
   invoiceNumberStart: z.int().min(1).max(MAX_INVOICE_NUMBER_START),
-  practiceType: practiceTypeSchema.default("physio"),
-  /** What the practice calls the people it sees; null means the profile's default. */
+  /** What the practice calls the people it sees; null means patients. */
   personTerm: personTermSchema.nullable().default(null),
-  /** Patient field groups to show; null means the profile's default. */
+  /** Patient field groups to show; null means DEFAULT_FIELD_GROUPS. */
   patientFieldGroups: z
     .array(patientFieldGroupSchema)
     .refine((groups) => new Set(groups).size === groups.length, {
@@ -417,6 +416,8 @@ export const practiceSettingsSchema = z.object({
     })
     .nullable()
     .default(null),
+  /** Fields the practice added itself, shown on every patient. */
+  customFields: practiceCustomFieldsSchema.default([]),
   billingPayers: z
     .array(billingPayerSchema)
     .min(1)

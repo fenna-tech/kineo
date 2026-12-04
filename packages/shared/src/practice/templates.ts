@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { PracticeType } from "./profiles";
 
 /**
  * Note templates: a named list of sections a visit note is written in. Shapes mirror
@@ -125,88 +124,32 @@ export interface BuiltInTemplate {
 const text = (id: string, label: string, hint?: string): NoteTemplateSection =>
   hint === undefined ? { id, label, kind: "text" } : { id, label, hint, kind: "text" };
 
-export const BUILT_IN_TEMPLATES: Readonly<Record<PracticeType, readonly BuiltInTemplate[]>> = {
-  physio: [
-    {
-      name: "SOAP note",
-      description: "Subjective, objective, assessment and plan.",
-      isDefault: true,
-      position: 0,
-      sections: [
-        text("subjective", "Subjective"),
-        text("objective", "Objective"),
-        text("assessment", "Assessment"),
-        text("plan", "Plan"),
-      ],
-    },
-    {
-      name: "Treatment note",
-      description: "What you did and how it went.",
-      isDefault: false,
-      position: 1,
-      sections: [
-        text("treatment", "Treatment"),
-        text("response", "Response to treatment"),
-        text("next-steps", "Next steps"),
-      ],
-    },
-  ],
-  care_home: [
-    {
-      name: "Daily care note",
-      description: "How the day went for a resident.",
-      isDefault: true,
-      position: 0,
-      sections: [
-        {
-          id: "mood",
-          label: "Mood",
-          kind: "choice",
-          options: ["Settled", "Anxious", "Low", "Unsettled"],
-        },
-        { id: "meals", label: "Meals", kind: "choice", options: ["All", "Most", "Some", "None"] },
-        text("mobility", "Mobility"),
-        {
-          id: "care-tasks",
-          label: "Care tasks",
-          kind: "multi",
-          options: ["Bathing", "Dressing", "Medication", "Toileting", "Repositioning"],
-        },
-        text("notes", "Notes"),
-      ],
-    },
-    {
-      name: "Incident report",
-      description: "What happened and what was done.",
-      isDefault: false,
-      position: 1,
-      sections: [
-        text("what-happened", "What happened"),
-        text("action-taken", "Action taken"),
-        text("follow-up", "Follow-up"),
-      ],
-    },
-  ],
-  support_worker: [
-    {
-      name: "Shift note",
-      description: "What you did on a shift.",
-      isDefault: true,
-      position: 0,
-      sections: [
-        text("activities", "Activities"),
-        {
-          id: "mood",
-          label: "Mood",
-          kind: "choice",
-          options: ["Happy", "Calm", "Tired", "Upset"],
-        },
-        text("notes", "Notes"),
-        text("mileage", "Mileage", "Add kilometres as a line item"),
-      ],
-    },
-  ],
-};
+/** The note templates a new practice starts with. */
+export const BUILT_IN_TEMPLATES: readonly BuiltInTemplate[] = [
+  {
+    name: "SOAP note",
+    description: "Subjective, objective, assessment and plan.",
+    isDefault: true,
+    position: 0,
+    sections: [
+      text("subjective", "Subjective"),
+      text("objective", "Objective"),
+      text("assessment", "Assessment"),
+      text("plan", "Plan"),
+    ],
+  },
+  {
+    name: "Treatment note",
+    description: "What you did and how it went.",
+    isDefault: false,
+    position: 1,
+    sections: [
+      text("treatment", "Treatment"),
+      text("response", "Response to treatment"),
+      text("next-steps", "Next steps"),
+    ],
+  },
+];
 
 /**
  * A plain-text version of a sectioned note, "Label: value" per line, so the visit's

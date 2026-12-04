@@ -340,8 +340,8 @@ describe("Patient", () => {
       note_templates: [CHECK],
       practice_settings: [
         settingsRow({
-          practice_type: "care_home",
           person_term: "resident",
+          patient_field_groups: JSON.stringify(["room", "stay_dates", "contacts"]),
           invoice_frequency: "monthly",
           draft_day: 1,
         }),
@@ -392,13 +392,11 @@ describe("Patient", () => {
       expect(mockRouter.navigate).toHaveBeenLastCalledWith("/ready-to-invoice");
     });
 
-    it("lists care notes by template, with New care note pinned alone", async () => {
+    it("lists notes by template, with New note pinned alone", async () => {
       await renderPatient(CARE);
-      expect(screen.getByRole("tab", { name: "Care notes" })).toBeTruthy();
-      expect(screen.getByRole("header", { name: "Care notes" })).toBeTruthy();
-      const notes = within(screen.getByLabelText("Care notes"));
-      expect(notes.getByText("Daily care")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "New care note" })).toBeTruthy();
+      expect(screen.getByRole("tab", { name: "Visits" })).toBeTruthy();
+      expect(screen.getByText("Daily care")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "New note" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: /^Create invoice/ })).toBeNull();
     });
 

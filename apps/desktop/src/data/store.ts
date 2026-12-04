@@ -1,5 +1,6 @@
 import {
   BUILT_IN_TEMPLATES,
+  followPracticeFields,
   FundingRuleError,
   InvoiceRuleError,
   NoteRuleError,
@@ -317,8 +318,8 @@ export class DemoStore {
   ): Patient {
     const normalised = normalisePatientDetails(input);
     const profileDetails = this.checkedProfileDetails(input.profileDetails);
-    // As on the server: only a physio practice needs email and phone.
-    const required = this.state.settings.practiceType === "physio";
+    // As on the server: email and phone are needed only while those fields are shown.
+    const required = this.state.settings.patientFieldGroups?.includes("contact") ?? true;
     const [problem] = Object.values(patientDetailsErrors(normalised, { required }));
     if (problem !== undefined) throw new StoreError(problem);
     const now = this.env.now();
@@ -1370,7 +1371,7 @@ export class DemoStore {
     const noteTemplates =
       this.state.noteTemplates.length > 0
         ? this.state.noteTemplates
-        : BUILT_IN_TEMPLATES[parsed.data.practiceType].map((template): NoteTemplate => ({
+        : BUILT_IN_TEMPLATES.map((template): NoteTemplate => ({
             ...template,
             sections: [...template.sections],
             id: this.env.newId(),
@@ -1402,10 +1403,32 @@ export class DemoStore {
             ? "Choose between one and four different payers."
             : field === "patientFieldGroups"
               ? "Choose each patient field only once."
-              : "Choose one of the listed options.",
+              : field === "customFields"
+                ? "Give each of your own fields its own name."
+                : "Choose one of the listed options.",
       );
     }
-    this.commit({ ...this.state, settings: parsed.data });
+    if (input.customFields === undefined) {
+      this.commit({ ...this.state, settings: parsed.data });
+      return parsed.data;
+    }
+    // As in the data layer: values filled in for a field follow its name and invoice switch.
+    const now = parsed.data.updatedAt;
+    const changed = new Map<string, Patient>();
+    const patients = this.state.patients.map((patient) => {
+      const customDetails = followPracticeFields(patient.customDetails, parsed.data.customFields);
+      if (JSON.stringify(customDetails) === JSON.stringify(patient.customDetails)) return patient;
+      const next = { ...patient, customDetails, updatedAt: now };
+      changed.set(next.id, next);
+      return next;
+    });
+    const invoices = this.state.invoices.map((invoice) => {
+      const patient = changed.get(invoice.patientId);
+      return invoice.status === "draft" && patient
+        ? { ...invoice, patientDetails: invoicePatientDetails(patient), updatedAt: now }
+        : invoice;
+    });
+    this.commit({ ...this.state, settings: parsed.data, patients, invoices });
     return parsed.data;
   }
 

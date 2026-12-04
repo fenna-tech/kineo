@@ -199,9 +199,8 @@ const STAYS: readonly { value: StayKind | ""; label: string }[] = [
 ];
 
 /**
- * The field groups beyond name, reason and contact info: room and wing (with care
- * level), stay dates (with date of birth), funding source and family or POA
- * contacts. Only the groups the practice uses show. `errors` come from
+ * The field groups beyond name, reason and contact info: date of birth, room and
+ * wing, stay dates, care level, funding source and family or POA contacts. Only the groups the practice uses show. `errors` come from
  * `profileDetailsErrors`.
  */
 export function ProfileDetailsFields({
@@ -234,73 +233,85 @@ export function ProfileDetailsFields({
 
   return (
     <>
-      {groups.includes("room") ? (
+      {(["date_of_birth", "room", "stay_dates", "care_level"] as const).some((group) =>
+        groups.includes(group),
+      ) ? (
         <div className="grid grid-cols-2 gap-4">
-          <Text
-            label="Room"
-            value={value.room}
-            onChange={(room) => set("room", room)}
-            error={errors["room"]}
-            placeholder="18"
-          />
-          <Text
-            label="Wing"
-            value={value.wing}
-            onChange={(wing) => set("wing", wing)}
-            error={errors["wing"]}
-            placeholder="West"
-          />
-          <Text
-            label="Care level"
-            value={value.careLevel}
-            onChange={(careLevel) => set("careLevel", careLevel)}
-            error={errors["careLevel"]}
-          />
-        </div>
-      ) : null}
-
-      {groups.includes("stay_dates") ? (
-        <div className="grid grid-cols-2 gap-4">
-          <Text
-            label="Admission date"
-            type="date"
-            value={value.admittedOn}
-            onChange={(admittedOn) => set("admittedOn", admittedOn)}
-            error={errors["admittedOn"]}
-          />
-          <Text
-            label="Discharge date"
-            type="date"
-            value={value.dischargedOn}
-            onChange={(dischargedOn) => set("dischargedOn", dischargedOn)}
-            error={errors["dischargedOn"]}
-          />
-          <div className="flex flex-col gap-1">
-            <label htmlFor="profile-stay" className={LABEL}>
-              Stay
-            </label>
-            <select
-              id="profile-stay"
-              className={CONTROL}
-              value={value.stay}
-              onChange={(event) =>
-                set("stay", STAYS.find((o) => o.value === event.currentTarget.value)?.value ?? "")
-              }
-            >
-              {STAYS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Text
-            label="Date of birth"
-            type="date"
-            value={value.dateOfBirth}
-            onChange={(dateOfBirth) => set("dateOfBirth", dateOfBirth)}
-            error={errors["dateOfBirth"]}
-          />
+          {groups.includes("date_of_birth") ? (
+            <Text
+              label="Date of birth"
+              type="date"
+              value={value.dateOfBirth}
+              onChange={(dateOfBirth) => set("dateOfBirth", dateOfBirth)}
+              error={errors["dateOfBirth"]}
+            />
+          ) : null}
+          {groups.includes("room") ? (
+            <>
+              <Text
+                label="Room"
+                value={value.room}
+                onChange={(room) => set("room", room)}
+                error={errors["room"]}
+                placeholder="18"
+              />
+              <Text
+                label="Wing"
+                value={value.wing}
+                onChange={(wing) => set("wing", wing)}
+                error={errors["wing"]}
+                placeholder="West"
+              />
+            </>
+          ) : null}
+          {groups.includes("stay_dates") ? (
+            <>
+              <Text
+                label="Admission date"
+                type="date"
+                value={value.admittedOn}
+                onChange={(admittedOn) => set("admittedOn", admittedOn)}
+                error={errors["admittedOn"]}
+              />
+              <Text
+                label="Discharge date"
+                type="date"
+                value={value.dischargedOn}
+                onChange={(dischargedOn) => set("dischargedOn", dischargedOn)}
+                error={errors["dischargedOn"]}
+              />
+              <div className="flex flex-col gap-1">
+                <label htmlFor="profile-stay" className={LABEL}>
+                  Stay
+                </label>
+                <select
+                  id="profile-stay"
+                  className={CONTROL}
+                  value={value.stay}
+                  onChange={(event) =>
+                    set(
+                      "stay",
+                      STAYS.find((o) => o.value === event.currentTarget.value)?.value ?? "",
+                    )
+                  }
+                >
+                  {STAYS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          ) : null}
+          {groups.includes("care_level") ? (
+            <Text
+              label="Care level"
+              value={value.careLevel}
+              onChange={(careLevel) => set("careLevel", careLevel)}
+              error={errors["careLevel"]}
+            />
+          ) : null}
         </div>
       ) : null}
 

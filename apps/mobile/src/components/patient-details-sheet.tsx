@@ -1,11 +1,17 @@
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
-import { patientDetailsErrors, type Patient, type PatientDetailsErrors } from "@kineo/shared";
+import {
+  patientDetailsErrors,
+  withPracticeFields,
+  withoutEmptyPracticeFields,
+  type Patient,
+  type PatientDetailsErrors,
+} from "@kineo/shared";
 import { BottomSheet, Button, FieldError, Label, TextField } from "heroui-native";
 import { useToast } from "./toast";
 import { useState } from "react";
 import { Keyboard, View } from "react-native";
 import { Text } from "@/components/text";
-import { usePracticeWriter } from "@/data/practice-data";
+import { usePracticeData, usePracticeWriter } from "@/data/practice-data";
 import { userMessage } from "@/utils/user-message";
 import {
   PatientInfoFields,
@@ -34,7 +40,14 @@ export function PatientDetailsSheet({
   const { toast } = useToast();
   const [fullName, setFullName] = useState(patient.fullName);
   const [reason, setReason] = useState(patient.reasonForVisit ?? "");
-  const [info, setInfo] = useState<PatientInfo>(() => patientInfoOf(patient));
+  const { settings } = usePracticeData();
+  const [info, setInfo] = useState<PatientInfo>(() => {
+    const current = patientInfoOf(patient);
+    return {
+      ...current,
+      customDetails: withPracticeFields(current.customDetails, settings.customFields),
+    };
+  });
   const [errors, setErrors] = useState<PatientDetailsErrors>({});
   const [saving, setSaving] = useState(false);
 
@@ -46,7 +59,12 @@ export function PatientDetailsSheet({
 
   async function save() {
     if (saving) return;
-    const input = { fullName, reasonForVisit: reason, ...info };
+    const input = {
+      fullName,
+      reasonForVisit: reason,
+      ...info,
+      customDetails: withoutEmptyPracticeFields(info.customDetails, settings.customFields),
+    };
     const problems = patientDetailsErrors(input, { required: patient.detailsRequired });
     setErrors(problems);
     if (Object.keys(problems).length > 0) return;

@@ -6,6 +6,7 @@ import {
   personWords,
   resolvedFieldGroups,
   resolvedPersonTerm,
+  withPracticeFields,
   type FundingType,
   type Patient,
   type PatientFunding,
@@ -66,8 +67,7 @@ function Fact({ label, value }: { label: string; value: string | null | undefine
 }
 
 /**
- * The Details tab: what the practice keeps about a person (the groups its kind of
- * practice uses), their contacts, who they're billed through, and custom fields.
+ * The Details tab: what the practice keeps about a person (the fields it picked), their contacts, who they're billed through, and custom fields.
  */
 export function PatientDetails({
   patient,
@@ -88,6 +88,8 @@ export function PatientDetails({
 }) {
   const colors = useThemeColors();
   const groups = resolvedFieldGroups(settings);
+  // The practice's own fields show on everyone, empty until filled in.
+  const customDetails = withPracticeFields(patient.customDetails, settings.customFields);
   const words = personWords(resolvedPersonTerm(settings));
   const has = (group: (typeof groups)[number]) => groups.includes(group);
   const details = patient.profileDetails;
@@ -112,13 +114,13 @@ export function PatientDetails({
         {has("stay_dates") && details.admittedOn ? (
           <Fact label="Admitted" value={formatDayMonthYear(details.admittedOn)} />
         ) : null}
-        {details.dateOfBirth ? (
+        {has("date_of_birth") && details.dateOfBirth ? (
           <Fact
             label="Date of birth"
             value={`${formatDayMonthYear(details.dateOfBirth)} · ${ageOn(details.dateOfBirth, today)}`}
           />
         ) : null}
-        {has("room") && details.careLevel ? (
+        {has("care_level") && details.careLevel ? (
           <Fact label="Care level" value={details.careLevel} />
         ) : null}
         {has("reason") ? <Fact label="Reason for visit" value={patient.reasonForVisit} /> : null}
@@ -236,9 +238,9 @@ export function PatientDetails({
         </View>
       </Card>
 
-      {has("custom") && patient.customDetails.length > 0 ? (
+      {customDetails.length > 0 ? (
         <Card title="Custom fields">
-          {patient.customDetails.map((detail) => (
+          {customDetails.map((detail) => (
             <Fact key={detail.id} label={detail.label} value={detail.value} />
           ))}
         </Card>

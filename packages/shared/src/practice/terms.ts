@@ -1,4 +1,4 @@
-import type { PersonTerm, PracticeType } from "./profiles";
+import type { PersonTerm } from "./profiles";
 
 export interface PersonWords {
   readonly singular: string;
@@ -43,23 +43,14 @@ export interface NoteWords {
   readonly Plural: string;
 }
 
-const NOTE_WORDS: Readonly<Record<PracticeType, NoteWords>> = {
-  physio: { singular: "note", plural: "notes", Singular: "Note", Plural: "Notes" },
-  care_home: {
-    singular: "care note",
-    plural: "care notes",
-    Singular: "Care note",
-    Plural: "Care notes",
-  },
-  support_worker: {
-    singular: "shift note",
-    plural: "shift notes",
-    Singular: "Shift note",
-    Plural: "Shift notes",
-  },
+const NOTE_WORDS: NoteWords = {
+  singular: "note",
+  plural: "notes",
+  Singular: "Note",
+  Plural: "Notes",
 };
 
-/** What a practice calls a visit note: note, care note or shift note. */
-export function noteWords(practiceType: PracticeType): NoteWords {
-  return NOTE_WORDS[practiceType];
+/** What a visit note is called. */
+export function noteWords(): NoteWords {
+  return NOTE_WORDS;
 }

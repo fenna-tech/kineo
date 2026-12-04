@@ -4,6 +4,7 @@ import {
   personWords,
   resolvedFieldGroups,
   resolvedPersonTerm,
+  withPracticeFields,
   type FundingType,
   type Patient,
   type PatientFunding,
@@ -131,6 +132,9 @@ export function PatientFacts({
       ? recipient
       : patient.fullName;
 
+  // The practice's own fields show on everyone, empty until filled in.
+  const customDetails = withPracticeFields(patient.customDetails, settings.customFields);
+
   return (
     <div className="flex flex-col gap-4">
       <Card title="Details">
@@ -143,8 +147,10 @@ export function PatientFacts({
               onAdd={onEdit}
             />
           ) : null}
-          <Fact label="Date of birth" value={dateOfBirth} onAdd={onEdit} />
-          {has("room") ? (
+          {has("date_of_birth") ? (
+            <Fact label="Date of birth" value={dateOfBirth} onAdd={onEdit} />
+          ) : null}
+          {has("care_level") ? (
             <Fact label="Care level" value={details.careLevel} onAdd={onEdit} />
           ) : null}
           {has("reason") ? (
@@ -228,11 +234,11 @@ export function PatientFacts({
         </dl>
       </Card>
 
-      {has("custom") && patient.customDetails.length > 0 ? (
+      {customDetails.length > 0 ? (
         <Card title="Custom fields">
           <dl className="flex flex-col gap-3">
-            {patient.customDetails.map((detail) => (
-              <Fact key={detail.id} label={detail.label} value={detail.value} />
+            {customDetails.map((detail) => (
+              <Fact key={detail.id} label={detail.label} value={detail.value} onAdd={onEdit} />
             ))}
           </dl>
         </Card>

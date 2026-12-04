@@ -94,7 +94,7 @@ function NoteScreen({ patientId, chosen }: { patientId: string; chosen: Visit | 
   if (!patient) return <Navigate to="/" replace />;
 
   const today = localDateString(new Date());
-  const words = noteWords(settings.practiceType);
+  const words = noteWords();
   const patientVisits = visits
     .filter((visit) => visit.patientId === patient.id)
     .toSorted(newestFirst);
