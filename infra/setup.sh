@@ -114,8 +114,8 @@ ask() {
 }
 
 say "Checking your settings"
-ask API_PUBLIC_URL "Public URL of the API" "https://api.getkineo.work"
-ask SYNC_PUBLIC_URL "Public URL of PowerSync" "https://sync.getkineo.work"
+ask API_PUBLIC_URL "Public URL of the API" "https://kineo.fenna.tech"
+ask SYNC_PUBLIC_URL "Public URL of PowerSync" "https://sync.kineo.fenna.tech"
 ask CLERK_DOMAIN "Clerk Frontend API domain, without https://"
 ask POWERSYNC_JWT_AUDIENCE "Audience (aud) for PowerSync tokens" "getkineo-sync"
 ask KINEO_DATA_DIR "Folder for all Kineō data (database and uploads)" "/mnt/nvme/kineo"

@@ -121,7 +121,7 @@ fn is_uuid(id: &str) -> bool {
 }
 
 impl Uploader {
-    /// `api_url` is PostgREST's base, e.g. `https://api.getkineo.work/rest/v1`.
+    /// `api_url` is PostgREST's base, e.g. `https://kineo.fenna.tech/rest/v1`.
     /// `booleans` lists each table's boolean columns (0/1 locally).
     pub fn new(
         client: reqwest::Client,

@@ -1,7 +1,7 @@
 import { MAX_LOGO_BYTES } from "@kineo/shared";
 
 /** Fixed here, so tokens only ever go to Kineō's server (as on desktop). */
-export const STORAGE_URL = "https://api.getkineo.work/storage/v1";
+export const STORAGE_URL = "https://kineo.fenna.tech/storage/v1";
 const BUCKET = "logos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

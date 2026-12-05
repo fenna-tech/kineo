@@ -1,14 +1,14 @@
 # Kineō server
 
-Everything Kineō's apps talk to, running on the ZimaBoard (Ubuntu LTS, headless) next to the containers already there:
+Everything Kineō's apps talk to, running on one Ubuntu LTS server (an Oracle Cloud VM; first set up on a ZimaBoard):
 
-| Service   | Does                                                     | Listens on (local only) | Public through Caddy             |
-| --------- | -------------------------------------------------------- | ----------------------- | -------------------------------- |
-| Postgres  | The database (Supabase's image, with row-level security) | `127.0.0.1:55324`       | never                            |
-| PostgREST | The REST API the apps read and write through             | `127.0.0.1:55321`       | `api.getkineo.work/rest/v1/*`    |
-| Storage   | Logos and invoice PDFs                                   | `127.0.0.1:55322`       | `api.getkineo.work/storage/v1/*` |
-| PowerSync | Offline sync to each practitioner's devices              | `127.0.0.1:55325`       | `sync.getkineo.work`             |
-| Studio    | Admin dashboard (with postgres-meta)                     | `127.0.0.1:55323`       | never (SSH tunnel only)          |
+| Service   | Does                                                     | Listens on (local only) | Public through Caddy            |
+| --------- | -------------------------------------------------------- | ----------------------- | ------------------------------- |
+| Postgres  | The database (Supabase's image, with row-level security) | `127.0.0.1:55324`       | never                           |
+| PostgREST | The REST API the apps read and write through             | `127.0.0.1:55321`       | `kineo.fenna.tech/rest/v1/*`    |
+| Storage   | Logos and invoice PDFs                                   | `127.0.0.1:55322`       | `kineo.fenna.tech/storage/v1/*` |
+| PowerSync | Offline sync to each practitioner's devices              | `127.0.0.1:55325`       | `sync.kineo.fenna.tech`         |
+| Studio    | Admin dashboard (with postgres-meta)                     | `127.0.0.1:55323`       | never (SSH tunnel only)         |
 
 Sign-in is Clerk: every request carries the user's Clerk token, and PostgREST, Storage and PowerSync each check it. Row-level security and PowerSync's sync streams both key on the Clerk user ID, so a practitioner only ever reaches their own data. Supabase Auth, its API gateway, Realtime and Edge Functions are not used.
 
@@ -37,7 +37,7 @@ Database changes live in `supabase/migrations/` at the repo root; `setup.sh` app
 ### 1. Before you start
 
 - **Packages:** Docker with Compose v2 (already there), plus `sudo apt install age` for backups. `curl`, `openssl` and `python3` come with Ubuntu.
-- **DNS:** `A` records (and `AAAA` if you use IPv6) for `api.getkineo.work` and `sync.getkineo.work` pointing at the home IP, and ports 80 and 443 reaching the ZimaBoard, as for your other sites. Direct, not through the Cloudflare tunnel.
+- **DNS:** `A` records (and `AAAA` if you use IPv6) for `kineo.fenna.tech` and `sync.kineo.fenna.tech` pointing at the server's public IP, and ports 80 and 443 reaching it. Direct, not through a tunnel.
 - **Clerk** (dashboard):
   - Turn on the **Supabase integration** (Configure → Integrations → Supabase, or <https://clerk.com/setup/supabase>). It adds `role: "authenticated"` to session tokens, which PostgREST and Storage need. Note the **Frontend API domain** it shows (e.g. `clerk.getkineo.work` or `your-app.clerk.accounts.dev`).
   - Sign-in, sign-up and Google: the settings in "Clerk dashboard settings" in `docs/tech-stack.md`.
@@ -86,8 +86,8 @@ sudo systemctl reload caddy
 
 **Authelia:** nothing to change. Neither block imports `authelia`, on purpose: there's no web UI on these hosts, only APIs the apps call with Clerk tokens (an interactive login would break them). Only these paths are served; everything else is a 404:
 
-- `api.getkineo.work`: `/rest/v1/*`, `/storage/v1/*`
-- `sync.getkineo.work`: `/sync/*`, `/write-checkpoint*`
+- `kineo.fenna.tech`: `/rest/v1/*`, `/storage/v1/*`
+- `sync.kineo.fenna.tech`: `/sync/*`, `/write-checkpoint*`
 
 ### 4. Check
 
@@ -166,14 +166,14 @@ The folder is `drwx------` (root only). `setup.sh` refuses to create it on the s
 
 ## Troubleshooting
 
-| Symptom                                                | Likely cause and fix                                                                                                                                       |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup.sh`: port already used                          | Something else on the machine uses that port. Pick a free one for that `KINEO_*_PORT` in `kineo.env`, and match it in `caddy/kineo.caddy`.                 |
-| `setup.sh`: database exists but no `POSTGRES_PASSWORD` | `kineo.env` was lost or replaced. Restore your saved copy. (Only to wipe everything: `docker volume rm kineo_db-data`.)                                    |
-| `setup.sh`: data folder would be on the system disk    | The SSD isn't mounted (`findmnt /mnt/nvme`). Mount it and run again. To deliberately use the system disk: `sudo KINEO_ALLOW_SYSTEM_DISK=1 infra/setup.sh`. |
-| Database container won't start after a reboot          | The data folder is missing: the SSD didn't mount. Fix the mount, then `sudo systemctl restart kineo`.                                                      |
-| `setup.sh`: couldn't fetch Clerk's keys                | Check `CLERK_DOMAIN` (no `https://`) and the server's internet access.                                                                                     |
-| Apps get 401 from the API                              | The Clerk Supabase integration is off (no `role` claim), or Clerk rotated keys: run `sudo infra/setup.sh`.                                                 |
-| Apps can't sync (PowerSync 401)                        | The PowerSync JWT template's `aud` doesn't match `POWERSYNC_JWT_AUDIENCE`, or its lifetime is over 60 minutes.                                             |
-| `migration … changed after it was applied`             | An applied migration file was edited. Put changes in a new migration instead.                                                                              |
-| Backup failed                                          | `journalctl -u kineo-backup`. Usually `age` not installed, `BACKUP_DIR` not mounted or writable, or `BACKUP_AGE_RECIPIENT` not set.                        |
+| Symptom                                                | Likely cause and fix                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup.sh`: port already used                          | Something else on the machine uses that port. Pick a free one for that `KINEO_*_PORT` in `kineo.env`, and match it in `caddy/kineo.caddy`.                                                                                                                                      |
+| `setup.sh`: database exists but no `POSTGRES_PASSWORD` | `kineo.env` was lost or replaced. Restore your saved copy. (Only to wipe everything: `docker volume rm kineo_db-data`.)                                                                                                                                                         |
+| `setup.sh`: data folder would be on the system disk    | The SSD isn't mounted (`findmnt /mnt/nvme`). Mount it and run again. On a server with only a boot disk (such as a cloud VM), use the system disk on purpose: `sudo KINEO_ALLOW_SYSTEM_DISK=1 infra/setup.sh`, and `sudo KINEO_ALLOW_SYSTEM_DISK=1 infra/update.sh` for updates. |
+| Database container won't start after a reboot          | The data folder is missing: the SSD didn't mount. Fix the mount, then `sudo systemctl restart kineo`.                                                                                                                                                                           |
+| `setup.sh`: couldn't fetch Clerk's keys                | Check `CLERK_DOMAIN` (no `https://`) and the server's internet access.                                                                                                                                                                                                          |
+| Apps get 401 from the API                              | The Clerk Supabase integration is off (no `role` claim), or Clerk rotated keys: run `sudo infra/setup.sh`.                                                                                                                                                                      |
+| Apps can't sync (PowerSync 401)                        | The PowerSync JWT template's `aud` doesn't match `POWERSYNC_JWT_AUDIENCE`, or its lifetime is over 60 minutes.                                                                                                                                                                  |
+| `migration … changed after it was applied`             | An applied migration file was edited. Put changes in a new migration instead.                                                                                                                                                                                                   |
+| Backup failed                                          | `journalctl -u kineo-backup`. Usually `age` not installed, `BACKUP_DIR` not mounted or writable, or `BACKUP_AGE_RECIPIENT` not set.                                                                                                                                             |

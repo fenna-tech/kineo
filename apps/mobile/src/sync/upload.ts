@@ -63,7 +63,7 @@ export class Uploader {
   private readonly apiUrl: string;
 
   /**
-   * `apiUrl` is PostgREST's base, e.g. `https://api.getkineo.work/rest/v1`.
+   * `apiUrl` is PostgREST's base, e.g. `https://kineo.fenna.tech/rest/v1`.
    * `booleans` lists each table's boolean columns (0/1 locally).
    */
   constructor(

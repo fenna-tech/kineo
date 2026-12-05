@@ -44,7 +44,7 @@
 }
 
 # REST API (PostgREST) and file storage, at the paths the Supabase clients use.
-api.getkineo.work {
+kineo.fenna.tech {
 	import kineo_common
 
 	# App API: no SSO; every request is checked by PostgREST against the Clerk token.
@@ -73,7 +73,7 @@ api.getkineo.work {
 }
 
 # PowerSync: the apps' offline sync.
-sync.getkineo.work {
+sync.kineo.fenna.tech {
 	import kineo_common
 
 	# Sync endpoints the PowerSync client SDKs call (HTTP streaming and WebSocket on
