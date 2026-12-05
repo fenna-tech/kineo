@@ -33,8 +33,11 @@ command -v age >/dev/null 2>&1 || fail "age isn't installed (sudo apt install ag
 [[ -f "$ENV_FILE" ]] || fail "$ENV_FILE doesn't exist. Run infra/setup.sh first."
 
 decrypt() { age --decrypt --identity "$identity" "$backup/$1"; }
-# Check the key works before changing anything.
-decrypt database.dump.age 2>/dev/null | head -c 5 | grep -q PGDMP || fail "That key can't decrypt this backup."
+# Check the key works before changing anything. Readers that stop early (head, tar)
+# drain the rest with cat: otherwise age is killed by SIGPIPE on any dump over the
+# 64 KB pipe buffer, and pipefail turns that into a false failure.
+[[ "$(decrypt database.dump.age 2>/dev/null | { head -c 5; cat >/dev/null; })" == PGDMP ]] ||
+  fail "That key can't decrypt this backup."
 
 db="$(compose ps -q db)"
 [[ -n "$db" ]] || fail "The database container isn't running. Run infra/setup.sh first."
@@ -45,7 +48,7 @@ for part in database.dump.age storage.dump.age; do
   decrypt "$part" | docker exec -i "$db" pg_restore --list >/dev/null 2>&1 ||
     fail "$part is damaged or unreadable. Nothing was changed."
 done
-decrypt files.tar.age | tar -tf - >/dev/null 2>&1 || fail "files.tar.age is damaged or unreadable. Nothing was changed."
+decrypt files.tar.age | { tar -tf - >/dev/null 2>&1 && cat >/dev/null; } || fail "files.tar.age is damaged or unreadable. Nothing was changed."
 
 # If a part still fails while streaming, end the transaction with an error so the
 # database rolls back instead of committing a partial restore.
