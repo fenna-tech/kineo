@@ -19,8 +19,8 @@ use tokens::{TokenBroker, TokenKind, TokenSource};
 use upload::{Rejection, Retry, TABLES, Uploader};
 
 /// Fixed here, not passed by the page, so tokens only ever go to Kineō's servers.
-pub const SYNC_URL: &str = "https://sync.getkineo.work";
-pub const API_URL: &str = "https://api.getkineo.work/rest/v1";
+pub const SYNC_URL: &str = "https://sync.kineo.fenna.tech";
+pub const API_URL: &str = "https://kineo.fenna.tech/rest/v1";
 
 /// How many consecutive 401s before uploads are marked refused.
 pub const UPLOAD_REFUSED_AFTER: u32 = 3;

@@ -10,7 +10,7 @@ use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, Runtime, State};
 
 /// Fixed here, not passed by the page, so tokens only ever go to Kineō's server.
-pub const STORAGE_URL: &str = "https://api.getkineo.work/storage/v1";
+pub const STORAGE_URL: &str = "https://kineo.fenna.tech/storage/v1";
 const BUCKET: &str = "logos";
 /// The same limit as the bucket and @kineo/shared's MAX_LOGO_BYTES.
 pub const MAX_LOGO_BYTES: usize = 1024 * 1024;

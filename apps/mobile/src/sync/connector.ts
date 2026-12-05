@@ -2,8 +2,8 @@ import type { UploadRejection } from "@kineo/shared";
 import { RetryLater, type Change, type Uploader } from "./upload";
 
 /** Fixed here, so tokens only ever go to Kineō's servers (as on desktop). */
-export const SYNC_URL = "https://sync.getkineo.work";
-export const API_URL = "https://api.getkineo.work/rest/v1";
+export const SYNC_URL = "https://sync.kineo.fenna.tech";
+export const API_URL = "https://kineo.fenna.tech/rest/v1";
 
 /** Clerk's tokens: the session's for PostgREST, the `powersync` template's for PowerSync. */
 export type TokenSource = (kind: "session" | "powersync") => Promise<string | null>;
