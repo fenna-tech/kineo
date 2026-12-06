@@ -47,7 +47,9 @@ pub struct Rejection {
     pub status: u16,
     /// Postgres error code from PostgREST, e.g. `23514` (a check, such as a locked invoice).
     pub code: Option<String>,
-    /// The database's own message (our triggers write readable ones).
+    /// Kineō's own trigger message for a refused check (`23514`), written for people.
+    /// `None` for anything else: Postgres's own messages, `details`, `hint` and
+    /// `context` can quote row data, so they're never kept.
     pub message: Option<String>,
 }
 
@@ -295,23 +297,42 @@ impl Uploader {
                 return Err(Retry::new(format!("The server answered {code}.")));
             }
             // Any other refusal won't succeed on retry: report it and move on.
+            // Only `code` and, for Kineō's own trigger messages, `message` are kept.
+            // PostgREST's `details`, `hint` and `context` (and Postgres's own messages)
+            // can quote the failing row, so they're never read.
             let error: Value = response.json_text().await;
+            let error_code = error
+                .get("code")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let message = safe_message(
+                error_code.as_deref(),
+                error.get("message").and_then(Value::as_str),
+            );
             return Ok(Some(Rejection {
                 table: entry.table.clone(),
                 operation: operation(&entry.update_type).to_string(),
                 status: code,
-                code: error
-                    .get("code")
-                    .and_then(Value::as_str)
-                    .map(str::to_string),
-                message: error
-                    .get("message")
-                    .and_then(Value::as_str)
-                    .map(str::to_string),
+                code: error_code,
+                message,
             }));
         }
         Ok(None)
     }
+}
+
+/// The server's message, only when it is one of Kineō's own trigger messages (a
+/// check violation that doesn't come from a named constraint). Postgres's own
+/// messages can include values from the row, so anything else is dropped.
+fn safe_message(code: Option<&str>, message: Option<&str>) -> Option<String> {
+    let message = message.unwrap_or_default().trim();
+    if code != Some("23514") || message.is_empty() {
+        return None;
+    }
+    if message.starts_with("new row ") || message.contains("Failing row") {
+        return None;
+    }
+    Some(message.to_string())
 }
 
 /// Reads a JSON error body, or `null` if there isn't one.
@@ -817,6 +838,49 @@ mod tests {
             (rejection.status, rejection.code, rejection.message),
             (403, None, None)
         );
+    }
+
+    #[tokio::test]
+    async fn postgres_messages_details_hints_and_context_are_never_kept() {
+        let bodies = [
+            json!({
+                "code": "23514",
+                "message": "new row for relation \"patients\" violates check constraint \"x\"",
+                "details": "Failing row contains (made-up row data)",
+                "hint": null,
+            }),
+            json!({
+                "code": "22P02",
+                "message": "invalid input syntax for type json",
+                "details": "Token \"Sky\" is invalid.",
+                "hint": "Made-up hint",
+                "context": "JSON data, line 1: Sky...",
+            }),
+            json!({ "code": "23505", "message": "duplicate key value", "details": "Key (id)=(x)" }),
+        ];
+        for body in bodies {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .respond_with(ResponseTemplate::new(400).set_body_json(body.clone()))
+                .mount(&server)
+                .await;
+            let change = entry(
+                UpdateType::Put,
+                "patients",
+                ID,
+                json!({ "full_name": "Sky Example" }),
+            );
+            let rejection = uploader(&server)
+                .upload("t", &[change])
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(rejection.message, None, "{body}");
+            let sent = serde_json::to_string(&rejection).unwrap();
+            for word in ["Failing row", "Sky", "hint", "context", "details"] {
+                assert!(!sent.contains(word), "{sent}");
+            }
+        }
     }
 
     #[tokio::test]
