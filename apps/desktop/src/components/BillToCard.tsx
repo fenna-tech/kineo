@@ -15,7 +15,7 @@ import { useNavigate } from "react-router";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
 import { FundingChip } from "./FundingChip";
 import { notify, notifyError } from "./Toasts";
-import { userMessage } from "./userMessage";
+import { attempt, userMessage } from "./userMessage";
 
 const DATE_MESSAGE = "Enter a date like 1 Apr 2026.";
 
@@ -27,15 +27,6 @@ function Problem({ id, message }: { id?: string; message: string }) {
       {message}
     </p>
   );
-}
-
-/** Runs a store change, showing a refused one as an error toast. */
-function attempt(change: () => Promise<unknown>): void {
-  change().catch((caught: unknown) => {
-    const message = userMessage(caught);
-    if (message === null) throw caught;
-    notifyError(message);
-  });
 }
 
 /**

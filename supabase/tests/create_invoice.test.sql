@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(26);
+select plan(27);
 
 -- User A: two patients, four visits (three for patient 1, one for patient 2), and
 -- invoice 1 already on the server. User B: one patient with one visit.
@@ -128,14 +128,9 @@ select is(
   'refuses another practitioner''s visit'
 );
 select is(
-  pg_temp.create('00000000-0000-4000-8000-0000000002a7', 4, '{}'),
-  '23514: Choose at least one visit to invoice.',
-  'refuses an invoice with no visits'
-);
-select is(
   (select count(*)::int from public.invoices
     where id in ('00000000-0000-4000-8000-0000000002a4', '00000000-0000-4000-8000-0000000002a5',
-                 '00000000-0000-4000-8000-0000000002a6', '00000000-0000-4000-8000-0000000002a7')),
+                 '00000000-0000-4000-8000-0000000002a6')),
   0, 'none of the refused invoices were saved'
 );
 select is(
@@ -253,6 +248,17 @@ select is(
   pg_temp.call_as('user_test_b', $$select public.create_invoice('00000000-0000-4000-8000-0000000002b2',
     '00000000-0000-4000-8000-0000000000b1', 1, 0, '{00000000-0000-4000-8000-0000000001b1}', now())$$),
   '1', 'another practitioner counts from their own numbers'
+);
+
+-- No visits (a monthly-rate draft) ------------------------------------------------------
+
+select matches(
+  pg_temp.create('00000000-0000-4000-8000-0000000002a7', 99, '{}'),
+  '^[0-9]+$', 'creates an invoice with no visits'
+);
+select is(
+  (select count(*)::int from public.invoices where id = '00000000-0000-4000-8000-0000000002a7'),
+  1, 'and saves it'
 );
 
 select * from finish();

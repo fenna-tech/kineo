@@ -13,7 +13,7 @@ import {
   resolvedBillTo,
   sendProblems,
   sentenceLabel,
-  type Visit,
+  newestVisitFirst,
 } from "@kineo/shared";
 import { useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
@@ -37,11 +37,6 @@ const NEW_ITEM = "new-price-list-item";
 /** 500 → "5%", 1250 → "12.5%". Display only. */
 function formatRate(basisPoints: number): string {
   return `${basisPoints / 100}%`;
-}
-
-function newestFirst(a: Visit, b: Visit): number {
-  if (a.visitDate !== b.visitDate) return a.visitDate < b.visitDate ? 1 : -1;
-  return Date.parse(b.createdAt) - Date.parse(a.createdAt);
 }
 
 /** Runs a change, turning a refused one into an error toast that says what to do. */
@@ -157,7 +152,7 @@ function DraftEditor({ invoiceId }: { invoiceId: string }) {
         visit.patientId === invoice.patientId &&
         (visit.invoiceId === invoice.id || visit.invoiceId === null),
     )
-    .toSorted(newestFirst);
+    .toSorted(newestVisitFirst);
 
   /** The label of one of the invoice's Bill to details. */
   const detailLabel = (id: string): string =>

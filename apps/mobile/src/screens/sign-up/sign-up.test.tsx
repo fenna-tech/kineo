@@ -4,7 +4,7 @@ import { HeroUINativeProvider } from "heroui-native";
 import { Linking, Text, TextInput } from "react-native";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthGate } from "@/auth/auth-gate";
-import { takeSignUpName } from "@/auth/sign-up-name";
+import { takeSignUpName } from "@kineo/shared";
 
 type Result = Promise<{ error: unknown }>;
 

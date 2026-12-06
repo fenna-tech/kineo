@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDemoPractice } from "@kineo/data/demo";
 import { PracticeStoreProvider } from "../data/PracticeStoreProvider";
-import { rememberSignUpName, takeSignUpName } from "./signUpName";
+import { rememberSignUpName, takeSignUpName } from "@kineo/shared";
 import { SignUpProfileName } from "./SignUpProfileName";
 import { TestStore } from "../test/testStore";
 

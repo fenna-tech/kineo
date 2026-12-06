@@ -17,7 +17,8 @@ import {
   type Visit,
   type VisitItem,
   type VisitItemDraft,
-  type VisitSections,
+  writtenSections,
+  type SectionValues,
 } from "@kineo/shared";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
@@ -27,9 +28,6 @@ import { notify } from "./Toasts";
 import { userMessage } from "./userMessage";
 import { VisitDateDialog } from "./VisitDateDialog";
 import { VisitItemsField } from "./VisitItemsField";
-
-/** What a section holds while it's being written: text, one choice, or several. */
-type SectionValues = Record<string, string | string[]>;
 
 /** The key in the template menu for a plain note. */
 export const BLANK_TEMPLATE_KEY = "blank";
@@ -50,23 +48,6 @@ function draftsFor(items: readonly VisitItem[], visitId: string): VisitItemDraft
       unitPriceCents,
       quantity,
     }));
-}
-
-/** The sections worth saving: text that isn't empty, a choice made, or ticked boxes. */
-function writtenSections(
-  template: Pick<NoteTemplate, "sections">,
-  values: SectionValues,
-): NonNullable<VisitSections> {
-  const written: NonNullable<VisitSections> = {};
-  for (const section of template.sections) {
-    const value = values[section.id];
-    if (typeof value === "string") {
-      if (value.trim() !== "") written[section.id] = value;
-    } else if (Array.isArray(value) && value.length > 0) {
-      written[section.id] = value;
-    }
-  }
-  return written;
 }
 
 const fieldClass =

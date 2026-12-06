@@ -21,7 +21,7 @@ import { userMessage } from "./userMessage";
 const DATE_PLACEHOLDER = "e.g. 1 Apr 2026";
 
 /** A label with its hint ("Required", "Optional") beside it, in the placeholder colour. */
-function LabelWithHint({ label, hint }: { label: string; hint: string }) {
+export function LabelWithHint({ label, hint }: { label: string; hint: string }) {
   return (
     <span className="flex items-baseline">
       <Label>{label}</Label>
@@ -31,7 +31,7 @@ function LabelWithHint({ label, hint }: { label: string; hint: string }) {
 }
 
 /** A problem with a field, in the error colour with an alert icon. */
-function Problem({ message }: { message: string | null }) {
+export function Problem({ message }: { message: string | null }) {
   return (
     <FieldError>
       {message === null ? null : (

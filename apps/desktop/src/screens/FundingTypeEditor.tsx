@@ -1,14 +1,5 @@
 import { CircleExclamation, Plus, TrashBin } from "@gravity-ui/icons";
-import {
-  Button,
-  FieldError,
-  Input,
-  Label,
-  Modal,
-  Switch,
-  TextArea,
-  TextField,
-} from "@heroui/react";
+import { Button, Input, Label, Modal, Switch, TextArea, TextField } from "@heroui/react";
 import {
   FUNDING_PRESETS,
   fundingEndedOn,
@@ -29,33 +20,10 @@ import { Screen } from "../components/Screen";
 import { notify, notifyError } from "../components/Toasts";
 import { userMessage } from "../components/userMessage";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
+import { LabelWithHint, Problem } from "../components/FundingDialog";
 
 const MAX_DETAILS = 20;
 const LIST_PATH = "/settings/funding-types";
-
-/** The hint beside a label ("Required", "Optional"), in the placeholder colour. */
-function LabelWithHint({ label, hint }: { label: string; hint: string }) {
-  return (
-    <span className="flex items-baseline">
-      <Label>{label}</Label>
-      <span className="ml-1.5 text-[13px] text-field-placeholder">{hint}</span>
-    </span>
-  );
-}
-
-/** A problem with a field, in the error colour with an alert icon. */
-function Problem({ message }: { message: string | null }) {
-  return (
-    <FieldError>
-      {message === null ? null : (
-        <span className="inline-flex items-center gap-1">
-          <CircleExclamation width={14} height={14} aria-hidden />
-          {message}
-        </span>
-      )}
-    </FieldError>
-  );
-}
 
 const EMPTY: FundingTypeDraft = { name: "", recipientName: "", recipientAddress: "", details: [] };
 

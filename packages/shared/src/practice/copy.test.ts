@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ordinal, payerLabel } from "./copy";
 
-describe("onboarding copy", () => {
+describe("practice copy", () => {
   it("calls the patient payer by the practice's word", () => {
     expect(payerLabel("patient", "resident")).toBe("Resident");
     expect(payerLabel("patient", "patient")).toBe("Patient");

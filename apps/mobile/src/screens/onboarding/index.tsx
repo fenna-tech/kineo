@@ -15,6 +15,11 @@ import {
   type PersonTerm,
   type ProfileFieldKey,
   type ProfileFields,
+  FREQUENCIES,
+  FREQUENCY_LABELS,
+  PAYERS,
+  ordinal,
+  payerLabel,
 } from "@kineo/shared";
 import { BottomSheet, Button, Checkbox } from "heroui-native";
 import { useToast } from "@/components/toast";
@@ -27,7 +32,6 @@ import { ScreenLayout } from "@/components/screen";
 import { Text } from "@/components/text";
 import { usePracticeData, usePracticeStore, usePracticeWriter } from "@/data/practice-data";
 import { userMessage } from "@/utils/user-message";
-import { FREQUENCIES, FREQUENCY_LABELS, PAYERS, ordinal, payerLabel } from "./copy";
 
 const STEPS = 3;
 const DRAFT_DAYS = Array.from(

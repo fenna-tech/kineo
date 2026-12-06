@@ -1,21 +1,19 @@
 import { Button, FieldError, Input, Label, TextField } from "@heroui/react";
 import {
+  emptyPatientInfo,
   patientDetailsErrors,
   personWords,
   resolvedFieldGroups,
   resolvedPersonTerm,
   withPracticeFields,
   withoutEmptyPracticeFields,
+  withoutError,
   type PatientDetailsErrors,
+  type PatientInfo,
 } from "@kineo/shared";
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
-import {
-  PatientInfoFields,
-  emptyPatientInfo,
-  withoutError,
-  type PatientInfo,
-} from "../components/PatientInfoFields";
+import { PatientInfoFields } from "../components/PatientInfoFields";
 import {
   ProfileDetailsFields,
   emptyProfileDetails,

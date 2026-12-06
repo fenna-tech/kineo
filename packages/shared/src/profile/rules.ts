@@ -20,6 +20,17 @@ export const PROFILE_FIELD_LABELS: Record<ProfileFieldKey, string> = {
 
 export type ProfileFields = Pick<Profile, ProfileFieldKey>;
 
+/** Just the profile fields of a profile, for a form to edit. */
+export function profileFieldsOf(profile: ProfileFields): ProfileFields {
+  return {
+    fullName: profile.fullName,
+    title: profile.title,
+    clinicName: profile.clinicName,
+    address: profile.address,
+    phone: profile.phone,
+  };
+}
+
 /** An inline error for one field, ready to show under it. */
 export interface ProfileFieldError {
   field: ProfileFieldKey;

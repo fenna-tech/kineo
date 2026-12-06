@@ -112,6 +112,26 @@ export type NoteTemplateSection = z.infer<typeof noteTemplateSectionSchema>;
 export type NoteTemplate = z.infer<typeof noteTemplateSchema>;
 export type VisitSections = z.infer<typeof visitSectionsSchema>;
 
+/** A note form's values, keyed by section id: text, the choice made, or ticked options. */
+export type SectionValues = Record<string, string | string[]>;
+
+/** The sections worth saving: text that isn't empty, a choice made, or ticked options. */
+export function writtenSections(
+  template: Pick<NoteTemplate, "sections">,
+  values: SectionValues,
+): NonNullable<VisitSections> {
+  const written: NonNullable<VisitSections> = {};
+  for (const section of template.sections) {
+    const value = values[section.id];
+    if (typeof value === "string") {
+      if (value.trim() !== "") written[section.id] = value;
+    } else if (Array.isArray(value) && value.length > 0) {
+      written[section.id] = value;
+    }
+  }
+  return written;
+}
+
 /** A built-in template as it is offered before it is saved as a row. */
 export interface BuiltInTemplate {
   readonly name: string;

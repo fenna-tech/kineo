@@ -20,6 +20,11 @@ import {
   type PersonTerm,
   type ProfileFieldKey,
   type ProfileFields,
+  FREQUENCY_LABELS,
+  ordinal,
+  payerLabel,
+  PAYERS,
+  FREQUENCIES,
 } from "@kineo/shared";
 import { useRef, useState, type ReactNode } from "react";
 import { PendingButton } from "../components/PendingButton";
@@ -30,12 +35,6 @@ import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
 import { useLogoSrc } from "../data/useLogoSrc";
 
 const STEPS = 3;
-
-const FREQUENCY_LABELS: Record<InvoiceFrequency, string> = {
-  per_visit: "Per visit",
-  monthly: "Monthly",
-  fortnightly: "Fortnightly",
-};
 
 const FREQUENCY_TEXT: Record<InvoiceFrequency, string> = {
   per_visit: "Each visit gets its own invoice.",
@@ -51,20 +50,6 @@ const PROFILE_ROWS: readonly { key: ProfileFieldKey; wide: boolean }[] = [
   { key: "address", wide: true },
 ];
 
-function ordinal(day: number): string {
-  const last = day % 10;
-  const teen = day % 100 >= 11 && day % 100 <= 13;
-  const suffix = teen ? "th" : last === 1 ? "st" : last === 2 ? "nd" : last === 3 ? "rd" : "th";
-  return `${day}${suffix}`;
-}
-
-function payerLabel(payer: BillingPayer, term: PersonTerm): string {
-  if (payer === "patient") return personWords(term).Singular;
-  if (payer === "family") return "Family or POA";
-  if (payer === "funder") return "Agency or funder";
-  return "Facility";
-}
-
 function payerDescription(payer: BillingPayer, term: PersonTerm): string {
   const singular = personWords(term).singular;
   if (payer === "patient") return `Billed to the ${singular}'s own address.`;
@@ -73,8 +58,6 @@ function payerDescription(payer: BillingPayer, term: PersonTerm): string {
   return "Bill another facility, for example for respite or transfers.";
 }
 
-const PAYERS: readonly BillingPayer[] = ["patient", "family", "funder", "facility"];
-const FREQUENCIES: readonly InvoiceFrequency[] = ["per_visit", "monthly", "fortnightly"];
 const DRAFT_DAYS = Array.from(
   { length: MAX_DRAFT_DAY - MIN_DRAFT_DAY + 1 },
   (_, index) => MIN_DRAFT_DAY + index,
