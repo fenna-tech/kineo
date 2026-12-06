@@ -42,7 +42,8 @@ Prompts may arrive either interactively or via the Slack Socket Mode bridge (`br
 
 These apply to every session (interactive and Slack/Linear):
 
-- **Never commit or push directly to `main`, and NEVER merge any branch or PR.** The user reviews and merges every PR manually.
+- **Never commit or push directly to `main`.** Every change goes through a PR. An agent (Claude PM or Gemini PM) may merge its own PR once all CI checks pass and the review gate below has passed; no need to ask each time.
+- **Never deploy.** Merging is not deploying: never deploy to, run migrations on, or change the ZimaBoard or production server without the user's explicit go-ahead.
 - **Branch from `origin/main`:** Before creating a new feature/phase branch in either worktree, run `git fetch origin` and branch from `origin/main` (not stale local `main`) so merged GitHub PRs are always included without manual pulls on the server.
 - **Branch nomenclature (required globally):**
   - Bug fix or related issue: `fix/<short-hyphenated-description>`
@@ -52,7 +53,7 @@ These apply to every session (interactive and Slack/Linear):
 - **Subagents keep Git read-only** (`git status`, `git diff`, `git log`, `git show`). Only the orchestrator (Claude PM or Gemini PM) checks out branches, stages, commits, pushes, and opens PRs.
 - **Share branches within a worktree (no branch sprawl):** Multiple subagents and related tickets/phases executing in the **same worktree** (`~/kineo-claude` or `~/kineo-gemini`) should share one feature/phase branch rather than creating a new branch per small ticket (keep parallel subagent file paths non-overlapping).
 - **Co-authored commits only:** Include an explicit `Co-authored-by:` trailer on every commit (using env-configured trailers if set, or standard Anthropic/Google co-author trailers alongside the user's Git author).
-- **Open a Pull Request** (`gh pr create`) when work is ready for review, post the PR link and branch name to Linear + Slack, and leave merging strictly to the user.
+- **Open a Pull Request** (`gh pr create`) when work is ready for review, post the PR link and branch name to Linear + Slack, and merge it once all CI checks pass.
 
 ## Subagent Roster & Delegation Protocol
 
@@ -87,7 +88,7 @@ These apply to every session (interactive and Slack/Linear):
   1. When Gemini PM finishes a PR, it moves the Linear ticket to `In Review`, runs `gemini-reviewer` (plus `privacy-rls-auditor` when PII/auth/DB/RLS is touched), posts the review result on Linear, and tags Claude PM in Slack.
   2. Claude PM **must** always run its mandatory `reviewer` subagent (and `ui-verifier` for UI tickets) on every `In Review` ticket/PR before clearing it for the user—never skip it, even if `gemini-reviewer` already passed.
   3. If `reviewer` or `ui-verifier` fails: comment findings on Linear, set status back to `In Progress`, and route fixes back to whichever PM owns the branch.
-  4. Only after **both** sides' review subagents pass: comment `[CLEARED FOR HUMAN REVIEW]` on the Linear ticket, run final checks if needed, and notify the user in Slack with the PR link and branch name (never merge).
+  4. Only after **both** sides' review subagents pass: comment `[CLEARED TO MERGE]` on the Linear ticket, merge the PR once all CI checks pass, and notify the user in Slack with the PR link and branch name.
 - **Phase-end conflict & deferred-item resolution:** If any ticket or edit is set aside during a phase due to file/branch conflicts, cross-worktree overlap, or conflicting specs (marked `Blocked`/deferred on Linear), keep moving on unblocked items. Once the phase completes, **Claude PM and Gemini PM must collaborate via Slack (`#agent-handoffs`) and Linear** to jointly decide how to resolve every deferred item (reconciling branches, sequencing follow-up tickets, or escalating genuine product choices to the user in `#general` with `:one:` / `:two:` reaction options) before starting the next phase.
 
 ## Definition of done
@@ -98,7 +99,7 @@ A task is done only when:
 2. Type-check passes, lint passes, formatting passes (`pnpm format:check`), and tests pass.
 3. New logic in `packages/shared` has tests.
 4. UI follows the design rules below on both phone and desktop, where the screen exists on both.
-5. Both sides' review subagents passed (`gemini-reviewer` + `reviewer`, plus `ui-verifier` for UI), an unmerged PR is open from a properly named branch with co-authored commits, and the Linear ticket is updated.
+5. Both sides' review subagents passed (`gemini-reviewer` + `reviewer`, plus `ui-verifier` for UI), the PR from a properly named branch is merged with all CI checks passing with co-authored commits, and the Linear ticket is updated.
 
 ---
 
@@ -157,7 +158,7 @@ The visual source of truth is the root `DESIGN.md` (from the Figma redesign, 2 D
 - **Palette** (source of truth: `DESIGN.md`, in code `@kineo/tokens`): light and dark, picked by the Appearance setting (Match system by default, stored per device). Warm neutrals and one teal accent, used only for the primary action, focus and selection. Light: accent `#007A6B` (hover `#006255`, white text), accent text `#006255` on tint `#E7FAF6`, page `#FBFAF8`, surface `#FFFFFF`, subtle `#F4F2EF`, text `#191713`, secondary text `#5B5752`, placeholders `#6B6761`, borders `#E3DFDA`, input border `#A29E98`, error `#B02B27`. Dark (`darkColors`): page `#141311`, surface `#1C1B18`, teal `#2BB39F` buttons with dark ink `#062A24`. Never hard-code colours; invoices and their previews stay on white in both modes.
 - **Status tags** use `statusTags` / `darkStatusTags`, each with an icon and a word.
 - **Navigation:**
-  - Desktop: **a 240px left sidebar, no top bar** (see `DESIGN.md` section 5). It holds the practice name and profile, Search (⌘K), Home, Patients (in the practice's word: Residents, Clients), Invoices, Ready to invoice with a count, Funding, and at the bottom Settings and the sync status. The current item is marked. Content has a header band: a back link on every screen but Home, the title, and at most one primary action at the top right. Terms and Privacy links sit at the bottom of Settings.
+  - Desktop: **a 240px left sidebar, no top bar** (see `DESIGN.md` section 5). It holds the practice name and profile, Search (⌘K), Home, Patients (in the practice's word: Residents, Clients), Invoices, Ready to invoice with a count, Funding, and at the bottom Settings and the sync status. The current item is marked. Content has a header band: a back link (named for the screen it returns to) on every screen except the ones the sidebar opens directly (Home, Patients, Invoices, Ready to invoice, Funding), the title, and at most one primary action at the top right. Terms and Privacy links sit at the bottom of Settings.
   - Phone: a bottom tab bar (Home, Patients, Invoices, Settings). Detail screens show a back arrow. Leave generous top padding for the status bar and notch. 16px side margins; the primary button is pinned at the bottom.
 - **Home:** "Who are you seeing?" with patient search and Recent patients as list rows ("Last visit 4 Nov"), then **To do** count cards: Ready to invoice (N visits), Waiting on payment (N invoices).
 - **States are required, not optional:** loading skeletons shaped like the screen (after 300ms, at least 400ms), pending text in buttons ("Saving…", "Sending…"), friendly empty states ("You're all caught up"), inline errors that say what to do, and toasts for confirmations ("Note saved", "Invoice sent", "Marked paid" with Undo, which stays until dismissed).

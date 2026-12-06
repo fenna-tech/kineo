@@ -29,7 +29,8 @@ Kineō is a desktop and phone app for **solo physiotherapists in British Columbi
 
 ## Git & PR Rules (Strict, Global)
 
-- **Never commit or push directly to `main`, and NEVER merge any branch or PR.** The user reviews and merges every PR manually.
+- **Never commit or push directly to `main`.** Every change goes through a PR, merged once all CI checks pass and both sides' reviews have passed (see the hand-off below).
+- **Never deploy.** Merging is not deploying: never deploy to, run migrations on, or change the ZimaBoard or production server without the user's explicit go-ahead.
 - **Branch from `origin/main`:** Before creating a new branch in `~/kineo-gemini`, run `git fetch origin` and branch from `origin/main` (not stale local `main`), and diff against `origin/main...HEAD` for reviews so GitHub-merged PRs are always included without manual server pulls.
 - **Branch nomenclature (required globally):**
   - Bug fix or related issue: `fix/<short-hyphenated-description>`
@@ -70,13 +71,13 @@ Know these so you understand what belongs on Claude's side:
 
 1. **Pick up ticket:** Check Linear issue status/comments, dependencies (`blockedBy`), and `git status`. Run `git fetch origin`, create (from `origin/main`) or reuse the matching shared branch in `~/kineo-gemini` (`fix/...`, `feature/...`, `backend/...`, or `misc/...`) so related tickets in the same worktree share one branch, and move the Linear issue to `In Progress`.
 2. **Delegate to subagents:** Send scoped implementation to `gemini-worker` and contract tests to `gemini-test-writer` (in parallel on the shared branch only when their file paths do not overlap). Do not attempt macOS/iOS-only `ios/` simulator builds on Linux.
-3. **Commit & open PR:** Verify changes, stage/commit with `Co-authored-by:` trailers, push the branch, and open a PR (`gh pr create`) — **never merge**.
+3. **Commit & open PR:** Verify changes, stage/commit with `Co-authored-by:` trailers, push the branch, and open a PR (`gh pr create`) — don't merge yet: Claude PM merges it after both sides' reviews and all CI checks pass.
 4. **Gemini-side `In Review` Gate (mandatory):**
    - Move the Linear issue to `In Review`.
    - Run `gemini-reviewer` on the full branch diff (`git diff origin/main...HEAD`) + targeted checks.
    - If the change touches patient notes, auth, errors/logging, or `supabase/` migrations/RLS, also run `privacy-rls-auditor`.
    - If either finds defects, fix via `gemini-worker` / `gemini-test-writer` and re-run `gemini-reviewer` until it passes.
-5. **Hand off to Claude PM:** Post the `gemini-reviewer` verdict, checks run, branch name, and PR link on the Linear issue, then tag `@Anthropic PM Agent` (Claude PM) in Slack so Claude runs its mandatory `reviewer` (and `ui-verifier` for UI) before clearing `[CLEARED FOR HUMAN REVIEW]` for the user.
+5. **Hand off to Claude PM:** Post the `gemini-reviewer` verdict, checks run, branch name, and PR link on the Linear issue, then tag `@Anthropic PM Agent` (Claude PM) in Slack so Claude runs its mandatory `reviewer` (and `ui-verifier` for UI) before clearing it with `[CLEARED TO MERGE]` and merging.
 6. **Phase-end conflict resolution with Claude PM:** If any ticket or change was put aside during a phase due to a file/branch conflict or conflicting assumption (noted on Linear as `Blocked`/deferred), once the phase wraps up, collaborate with **Claude PM** in Slack (`#agent-handoffs`) and Linear to agree on the clean resolution plan and execute your assigned cleanup/reconciliation tickets (or escalate product ambiguities via reaction choices) before starting the next phase.
 
 ---
