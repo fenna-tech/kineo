@@ -150,7 +150,7 @@ describe("Onboarding steps", () => {
       draftDay: 5,
     });
     expect(
-      await screen.findByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)/ }),
+      await screen.findByRole("heading", { level: 1, name: "Who are you seeing?" }),
     ).toBeTruthy();
     expect(screen.queryByText(/Step \d of 3/)).toBeNull();
     expect(within(document.body).getByText("You're all set")).toBeTruthy();

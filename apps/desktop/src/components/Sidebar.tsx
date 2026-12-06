@@ -26,7 +26,7 @@ interface NavItem {
 }
 
 const itemClass =
-  "flex h-8 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-muted hover:bg-(--muted-fill) focus-visible:outline-2 focus-visible:outline-focus aria-[current=page]:bg-surface aria-[current=page]:text-foreground aria-[current=page]:hover:bg-surface";
+  "flex h-8 items-center gap-2 rounded-md px-2 text-sm text-muted hover:bg-(--muted-fill) focus-visible:outline-2 focus-visible:outline-focus aria-[current=page]:bg-surface aria-[current=page]:text-foreground aria-[current=page]:hover:bg-surface";
 
 /** What the sync line says. Without a report (offline demo, tests) it says only what's true. */
 export function syncLabel(status: SyncStatusSummary | null): string {
@@ -129,7 +129,7 @@ export function Sidebar() {
       aria-label="Sidebar"
       className="sticky top-0 flex h-screen w-60 flex-none flex-col gap-1 border-r border-border bg-(--sidebar) p-3"
     >
-      <div className="flex items-center gap-2.5 px-1.5 pt-1.5 pb-2.5">
+      <div className="flex items-center gap-2 px-2 pt-1 pb-2">
         <span
           aria-hidden
           className="flex size-7 flex-none items-center justify-center rounded-md bg-accent text-sm font-medium text-accent-foreground"
@@ -147,13 +147,16 @@ export function Sidebar() {
         type="button"
         onClick={search}
         aria-keyshortcuts="Control+K Meta+K"
-        className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-left text-sm text-muted focus-visible:outline-2 focus-visible:outline-focus"
+        className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-surface px-2 text-left text-sm text-muted focus-visible:outline-2 focus-visible:outline-focus"
       >
         <SearchIcon />
         <span className="flex-1 truncate">Search {words.plural}</span>
-        <span aria-hidden className="text-xs leading-4">
+        <kbd
+          aria-hidden
+          className="rounded border border-border bg-default px-1 font-sans text-[11px] leading-4"
+        >
           ⌘K
-        </span>
+        </kbd>
       </button>
 
       <nav aria-label="Main" className="mt-3 flex flex-col gap-1">
@@ -173,11 +176,9 @@ export function Sidebar() {
         />
         <p
           data-sync-tone={syncTone(status)}
-          className={`flex items-center gap-2 px-2.5 py-1.5 text-xs leading-4 ${syncToneClass[syncTone(status)]}`}
+          className={`flex items-center gap-2 px-2 py-2 text-xs leading-4 ${syncToneClass[syncTone(status)]}`}
         >
-          <span className={syncTone(status) === "quiet" ? "text-accent" : undefined}>
-            <SyncIcon />
-          </span>
+          <SyncIcon />
           {syncLabel(status)}
         </p>
       </div>

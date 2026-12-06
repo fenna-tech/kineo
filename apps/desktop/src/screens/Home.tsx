@@ -30,17 +30,6 @@ const longDate = new Intl.DateTimeFormat("en-CA", {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** "Good morning", "Good afternoon" or "Good evening" for the hour of the day. */
-function greeting(hour: number): string {
-  if (hour < 12) return "Good morning";
-  return hour < 18 ? "Good afternoon" : "Good evening";
-}
-
-/** The first word of a full name, skipping a title such as "Dr."; "" when there is none. */
-function firstName(fullName: string): string {
-  return fullName.split(/\s+/).find((word) => word !== "" && !word.endsWith(".")) ?? "";
-}
-
 /** "9:12": the time of day an instant falls on, in the device's time zone. */
 function timeOfDay(isoTimestamp: string): string {
   const at = new Date(isoTimestamp);
@@ -106,13 +95,10 @@ export function Home() {
       : []),
   ];
 
-  const name = firstName(profile.fullName.value);
-  const header = `${greeting(now.getHours())}${name ? `, ${name}` : ""}`;
-
   return (
     <Screen
       wide
-      title={header}
+      title="Who are you seeing?"
       subtitle={longDate.format(now)}
       action={
         noPatients ? null : (
@@ -130,10 +116,7 @@ export function Home() {
       >
         <SearchField.Group className="h-11">
           <SearchField.SearchIcon />
-          <SearchField.Input
-            ref={searchRef}
-            placeholder={`Who are you seeing today? Search ${words.plural}`}
-          />
+          <SearchField.Input ref={searchRef} placeholder={`Search ${words.plural}`} />
           <SearchField.ClearButton aria-label="Clear search" />
         </SearchField.Group>
       </SearchField>
@@ -162,10 +145,10 @@ export function Home() {
               aria-hidden
               className="flex size-10 items-center justify-center rounded-full bg-default text-muted"
             >
-              <Magnifier width={18} height={18} />
+              <Magnifier width={16} height={16} />
             </span>
             <p className="font-medium">
-              No {words.plural} match “{query.trim()}”.
+              No {words.plural} match “{query.trim()}”
             </p>
             <p className="text-sm text-muted">
               Check the spelling, or add them now if they're new.
@@ -197,10 +180,10 @@ export function Home() {
             aria-hidden
             className="flex size-10 items-center justify-center rounded-full bg-accent-soft text-accent-soft-foreground"
           >
-            <Person width={20} height={20} />
+            <Person width={16} height={16} />
           </span>
           <div className="flex flex-col gap-1">
-            <h2 className="text-[15px] font-semibold">No {words.plural} yet</h2>
+            <h2 className="text-[15px] font-medium">No {words.plural} yet</h2>
             <p className="text-sm text-muted">Add your first {words.singular} to start a note.</p>
           </div>
           <Button variant="primary" className="h-9" onPress={addPatient}>
@@ -265,7 +248,7 @@ export function Home() {
                         >
                           <span
                             aria-hidden
-                            className="flex size-6 flex-none items-center justify-center rounded-full bg-default text-[10px] font-medium text-muted"
+                            className="flex size-6 flex-none items-center justify-center rounded-full bg-default text-[11px] font-medium text-muted"
                           >
                             {initials(patient.fullName)}
                           </span>
@@ -281,7 +264,17 @@ export function Home() {
                       </td>
                       <td className={`${cell} text-muted`}>{patient.reasonForVisit || "—"}</td>
                       <td className={`${cell} text-muted tabular-nums`}>
-                        {todays ? `Saved ${timeOfDay(todays.noteEditedAt)}` : "—"}
+                        {todays ? (
+                          <span className="flex items-center gap-2">
+                            <span
+                              aria-hidden
+                              className="size-1.5 flex-none rounded-full bg-accent"
+                            />
+                            Saved {timeOfDay(todays.noteEditedAt)}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                     </tr>
                   );
@@ -300,7 +293,7 @@ export function Home() {
                   aria-hidden
                   className="mb-2 flex size-10 items-center justify-center rounded-full bg-accent-soft text-accent-soft-foreground"
                 >
-                  <Check width={18} height={18} />
+                  <Check width={16} height={16} />
                 </span>
                 <p className="font-medium">You're all caught up</p>
                 <p className="text-sm text-muted">Nothing to invoice or chase right now.</p>
@@ -371,9 +364,9 @@ function TodoCard({
         className="flex items-center justify-between text-sm font-medium after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-focus"
       >
         {label}
-        <ChevronRight width={14} height={14} aria-hidden className="text-muted" />
+        <ChevronRight width={16} height={16} aria-hidden className="text-muted" />
       </Link>
-      <p className="text-[28px] leading-9 font-semibold tabular-nums">{value}</p>
+      <p className="text-[28px] leading-9 font-medium tabular-nums">{value}</p>
       <p className="text-sm text-muted">{detail}</p>
       {extra}
     </div>

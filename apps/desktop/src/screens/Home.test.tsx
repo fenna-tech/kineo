@@ -29,25 +29,14 @@ function emptyStore(overrides: Partial<ReturnType<typeof createDemoPractice>> = 
 }
 
 describe("Home", () => {
-  it("greets by first name with today's date and a quiet New patient button", () => {
+  it("asks who you're seeing, with today's date and a quiet New patient button", () => {
     renderApp();
-    const name = createDemoPractice().profile.fullName.value.split(" ")[0];
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(`Good morning, ${name}`);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Who are you seeing?");
     expect(screen.getByText("Thursday, November 12")).toBeTruthy();
     expect(screen.getByRole("button", { name: "New patient" })).toBeTruthy();
     expect(
       screen.getByRole("searchbox", { name: "Search patients" }).getAttribute("placeholder"),
-    ).toBe("Who are you seeing today? Search patients");
-  });
-
-  it("greets by the hour", () => {
-    vi.setSystemTime(new Date(2026, 10, 12, 14, 0));
-    const first = renderApp();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Good afternoon/);
-    first.unmount();
-    vi.setSystemTime(new Date(2026, 10, 12, 20, 0));
-    renderApp();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Good evening/);
+    ).toBe("Search patients");
   });
 
   it("lists recent patients in a table, most recently seen first", () => {
@@ -134,9 +123,9 @@ describe("Home", () => {
   it("says when no patient matches", async () => {
     const { user } = renderApp();
     await user.type(screen.getByRole("searchbox", { name: "Search patients" }), "  zed ");
-    expect(screen.getByText("No patients match “zed”.")).toBeTruthy();
+    expect(screen.getByText("No patients match “zed”")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Show all patients" }));
-    expect(screen.queryByText("No patients match “zed”.")).toBeNull();
+    expect(screen.queryByText("No patients match “zed”")).toBeNull();
   });
 
   it("brings the recent table back when the search is cleared", async () => {

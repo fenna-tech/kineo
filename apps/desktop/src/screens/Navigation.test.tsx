@@ -5,9 +5,7 @@ import { renderApp } from "../test/render";
 describe("navigation", () => {
   it("opens Settings from the sidebar and goes Home from the sidebar", async () => {
     const { user } = renderApp();
-    expect(
-      screen.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)/ }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Who are you seeing?" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
 
     await user.click(screen.getByRole("link", { name: "Settings" }));
@@ -19,18 +17,14 @@ describe("navigation", () => {
     expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
 
     await user.click(screen.getByRole("link", { name: "Home" }));
-    expect(
-      screen.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)/ }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Who are you seeing?" })).toBeTruthy();
   });
 
   it("goes Home from the back link when there's no screen to go back to", async () => {
     const { user, router } = renderApp("/patients/new");
     await user.click(screen.getByRole("button", { name: "Back to Patients" }));
     expect(router.state.location.pathname).toBe("/");
-    expect(
-      screen.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)/ }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Who are you seeing?" })).toBeTruthy();
   });
 
   it("sends an unknown screen Home", () => {
