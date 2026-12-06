@@ -28,6 +28,19 @@ services:
       - config_file=/etc/postgresql/postgresql.conf
       - -c
       - log_min_messages=fatal
+      # A failed check or bad JSON can carry the whole row (patient details) in the
+      # statement, DETAIL and CONTEXT lines. Never log the statement, and keep only
+      # the one-line message even if log_min_messages is lowered for debugging.
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_error_verbosity=terse
+    # Keep container logs short-lived: at most 3 × 10 MB per service.
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     environment:
       POSTGRES_HOST: /var/run/postgresql
       PGPORT: 5432
@@ -58,6 +71,7 @@ services:
   rest:
     image: postgrest/postgrest:v14.18
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy

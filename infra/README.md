@@ -163,6 +163,7 @@ The folder is `drwx------` (root only). `setup.sh` refuses to create it on the s
 - PowerSync's health probes and admin API, and PostgREST's API description, return 404 publicly.
 - `SERVICE_ROLE_KEY` bypasses row-level security. It stays in `kineo.env` on this server and is never put in an app; the apps only ever use the user's Clerk token.
 - The Caddy access log (in Caddy's journal: `sudo journalctl -u caddy | grep getkineo.work`) never records `Authorization` headers, API keys or cookies.
+- Postgres never logs the statement or the DETAIL, HINT and CONTEXT lines of an error (`log_min_error_statement=panic`, `log_error_verbosity=terse`), because a failed check can quote the whole row. The database and PostgREST container logs keep at most 3 × 10 MB each.
 
 ## Troubleshooting
 
