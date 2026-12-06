@@ -66,6 +66,21 @@ describe("Home", () => {
     expect(recent.getByRole("button", { name: "Jordan Sample, Last visit 4 Nov" })).toBeTruthy();
   });
 
+  it("marks only a person seen today with a dot", async () => {
+    const practice = createDemoPractice();
+    const jordan = practice.patients.find((patient) => patient.fullName === "Jordan Sample");
+    const visit = practice.visits.find((v) => v.patientId === jordan?.id);
+    await renderHome({
+      ...practice,
+      visits: practice.visits.map((v) =>
+        v.id === visit?.id ? { ...v, visitDate: "2026-11-12" } : v,
+      ),
+    });
+    const recent = within(screen.getByLabelText("Recent patients"));
+    expect(recent.getAllByTestId("seen-today", { includeHiddenElements: true })).toHaveLength(1);
+    expect(recent.getByText(/^Today/)).toBeTruthy();
+  });
+
   it("counts what's ready to invoice and what's waiting on payment", async () => {
     await renderHome();
     expect(screen.getByLabelText("To do")).toBeTruthy();
