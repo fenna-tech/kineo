@@ -1,8 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DemoPracticeStore } from "../data/demoPracticeStore";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 function fileInput(): HTMLInputElement {
   const input = document.querySelector('input[type="file"]');
@@ -182,8 +182,8 @@ describe("Invoice style", () => {
     });
 
     it("uses a made-up sample when there are no invoices", () => {
-      const state = createDemoState();
-      renderApp(PATH, new DemoStore({ ...state, invoices: [], lineItems: [] }));
+      const state = createDemoPractice();
+      renderApp(PATH, new TestStore({ ...state, invoices: [], lineItems: [] }));
       expect(screen.getByText("Preview with a sample invoice")).toBeTruthy();
       expect(previewHtml()).toContain("Sample Patient");
       expect(previewHtml()).toContain("Sample treatment");
@@ -251,8 +251,8 @@ describe("Invoice style", () => {
     });
 
     it("shows Uploading… while adding a logo", async () => {
-      const store = new DemoStore();
-      const practice = new DemoPracticeStore(store);
+      const store = new TestStore();
+      const practice = store;
       let resolveUpload: ((value: string) => void) | undefined;
       vi.spyOn(practice, "uploadLogo").mockImplementation(
         () =>
@@ -273,15 +273,15 @@ describe("Invoice style", () => {
     });
 
     it("shows Uploading… while replacing an existing logo", async () => {
-      const state = createDemoState();
-      const store = new DemoStore({
+      const state = createDemoPractice();
+      const store = new TestStore({
         ...state,
         invoiceStyle: {
           ...state.invoiceStyle,
           logoPath: "data:image/png;base64,AAAA",
         },
       });
-      const practice = new DemoPracticeStore(store);
+      const practice = store;
       let resolveUpload: ((value: string) => void) | undefined;
       vi.spyOn(practice, "uploadLogo").mockImplementation(
         () =>
@@ -320,8 +320,8 @@ describe("Invoice style", () => {
     });
 
     it("hides the + when both logos are set, and shows the hint once", async () => {
-      const state = createDemoState();
-      const store = new DemoStore({
+      const state = createDemoPractice();
+      const store = new TestStore({
         ...state,
         invoiceStyle: {
           ...state.invoiceStyle,
@@ -335,8 +335,8 @@ describe("Invoice style", () => {
     });
 
     it("removes a logo slot", async () => {
-      const state = createDemoState();
-      const store = new DemoStore({
+      const state = createDemoPractice();
+      const store = new TestStore({
         ...state,
         invoiceStyle: {
           ...state.invoiceStyle,

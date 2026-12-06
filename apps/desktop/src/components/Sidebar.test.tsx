@@ -2,13 +2,13 @@ import { render, screen, within } from "@testing-library/react";
 import { todoCounts } from "@kineo/shared";
 import { describe, expect, it } from "vitest";
 import { RouterProvider } from "react-router";
-import { DemoPracticeStore } from "../data/demoPracticeStore";
+import { createDemoPractice } from "@kineo/data/demo";
 import { PracticeStoreProvider } from "../data/PracticeStoreProvider";
-import { createDemoState, DemoStore } from "../data/store";
 import { createAppRouter } from "../router";
 import { SyncStatusProvider } from "../data/syncStatus";
 import { renderApp } from "../test/render";
 import { syncLabel, syncTone } from "./Sidebar";
+import { TestStore } from "../test/testStore";
 
 function mainNav() {
   return within(screen.getByRole("navigation", { name: "Main" }));
@@ -35,7 +35,7 @@ describe("sidebar", () => {
   it("shows the practice name and its initial, with no practice type under it", () => {
     renderApp();
     const sidebar = within(screen.getByRole("complementary", { name: "Sidebar" }));
-    const state = createDemoState();
+    const state = createDemoPractice();
     const name = state.profile.clinicName.value || state.profile.fullName.value;
     expect(sidebar.getByText(name)).toBeTruthy();
     expect(sidebar.queryByText("Physio or rehab clinic")).toBeNull();
@@ -68,8 +68,8 @@ describe("sidebar", () => {
   });
 
   it("calls the people residents when the practice chose that word", () => {
-    const state = createDemoState();
-    const store = new DemoStore({
+    const state = createDemoPractice();
+    const store = new TestStore({
       ...state,
       settings: { ...state.settings, personTerm: "resident" },
     });
@@ -79,7 +79,7 @@ describe("sidebar", () => {
   });
 
   it("counts the visits ready to invoice, as Home's To do card does", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const { readyVisits } = todoCounts(state.visits, state.invoices);
     expect(readyVisits).toBeGreaterThan(0);
     renderApp();
@@ -165,7 +165,7 @@ describe("sidebar", () => {
   ] as const)("shows %j on the sync line", (status, label, tone) => {
     render(
       <SyncStatusProvider value={status}>
-        <PracticeStoreProvider store={new DemoPracticeStore(new DemoStore())}>
+        <PracticeStoreProvider store={new TestStore()}>
           <RouterProvider router={createAppRouter(["/"])} />
         </PracticeStoreProvider>
       </SyncStatusProvider>,
@@ -176,7 +176,7 @@ describe("sidebar", () => {
   it("shows the sync status reported to the app", () => {
     render(
       <SyncStatusProvider value={{ hasSynced: true, connected: true }}>
-        <PracticeStoreProvider store={new DemoPracticeStore(new DemoStore())}>
+        <PracticeStoreProvider store={new TestStore()}>
           <RouterProvider router={createAppRouter(["/"])} />
         </PracticeStoreProvider>
       </SyncStatusProvider>,

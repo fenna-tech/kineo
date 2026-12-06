@@ -1,27 +1,22 @@
 import { InvoiceRuleError } from "@kineo/shared";
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DemoPracticeStore } from "../data/demoPracticeStore";
-import { createDemoState, DemoStore, type DemoState } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
+import type { PracticeData } from "@kineo/data";
 import { renderApp } from "../test/render";
+import { TestStore, withChanges } from "../test/testStore";
 
 const morgan = "5eed0000-0000-4000-8000-000000000201";
 const casey = "5eed0000-0000-4000-8000-000000000202";
 const jordan = "5eed0000-0000-4000-8000-000000000203";
 
 /** Pretends one invoice hasn't reached the server, so it can't be sent yet. */
-class PendingPracticeStore extends DemoPracticeStore {
-  constructor(
-    demo: DemoStore,
-    private readonly pendingFor: (invoiceId: string) => boolean,
-  ) {
-    super(demo);
-  }
-  override isInvoicePending = (invoiceId: string) => this.pendingFor(invoiceId);
+function pendingPracticeStore(demo: TestStore, pendingFor: (invoiceId: string) => boolean) {
+  return withChanges(demo, { isInvoicePending: pendingFor });
 }
 
-function careHome(frequency: "monthly" | "per_visit" = "monthly"): DemoState {
-  const state = createDemoState();
+function careHome(frequency: "monthly" | "per_visit" = "monthly"): PracticeData {
+  const state = createDemoPractice();
   return {
     ...state,
     settings: { ...state.settings, invoiceFrequency: frequency, draftDay: 1 },
@@ -43,11 +38,9 @@ function careHome(frequency: "monthly" | "per_visit" = "monthly"): DemoState {
   };
 }
 
-function open(state = careHome(), blocked?: (store: DemoStore) => (id: string) => boolean) {
-  const demo = new DemoStore(state);
-  const practice = blocked
-    ? new PendingPracticeStore(demo, blocked(demo))
-    : new DemoPracticeStore(demo);
+function open(state = careHome(), blocked?: (store: TestStore) => (id: string) => boolean) {
+  const demo = new TestStore(state);
+  const practice = blocked ? pendingPracticeStore(demo, blocked(demo)) : demo;
   const run = vi.spyOn(practice, "runMonthlyInvoices");
   return { ...renderApp("/invoices/monthly", demo, null, practice), run, demo };
 }

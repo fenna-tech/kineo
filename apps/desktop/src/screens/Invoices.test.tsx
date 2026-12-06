@@ -1,7 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 const tab = (name: RegExp) => screen.getByRole("button", { name });
 const rowLabels = (group: string) =>
@@ -46,9 +47,9 @@ describe("Invoices list", () => {
     ]);
   });
 
-  it("keeps a cancelled invoice in its own Cancelled group, with its number", () => {
-    const store = new DemoStore(createDemoState());
-    store.cancelInvoice("5eed0000-0000-4000-8000-000000000302");
+  it("keeps a cancelled invoice in its own Cancelled group, with its number", async () => {
+    const store = new TestStore();
+    await store.cancelInvoice("5eed0000-0000-4000-8000-000000000302");
     renderApp("/invoices?group=cancelled", store);
     expect(tab(/^Cancelled/).textContent).toBe("Cancelled · 1");
     expect(tab(/^Waiting on payment/).textContent).toBe("Waiting · 0");
@@ -80,10 +81,10 @@ describe("Invoices list", () => {
   it("shows Monthly invoices only for monthly invoicing, and opens it", async () => {
     renderApp("/invoices");
     expect(screen.queryByRole("button", { name: "Monthly invoices" })).toBeNull();
-    const state = createDemoState();
+    const state = createDemoPractice();
     const { user, router } = renderApp(
       "/invoices",
-      new DemoStore({ ...state, settings: { ...state.settings, invoiceFrequency: "monthly" } }),
+      new TestStore({ ...state, settings: { ...state.settings, invoiceFrequency: "monthly" } }),
     );
     await user.click(screen.getByRole("button", { name: "Monthly invoices" }));
     expect(router.state.location.pathname).toBe("/invoices/monthly");
@@ -108,9 +109,9 @@ describe("Invoices list", () => {
     expect(screen.getByRole("heading", { level: 1, name: "INV-0002" })).toBeTruthy();
   });
 
-  it("shows a newly created invoice first in Not sent yet", () => {
-    const store = new DemoStore(createDemoState());
-    store.createInvoice("5eed0000-0000-4000-8000-000000000203", [
+  it("shows a newly created invoice first in Not sent yet", async () => {
+    const store = new TestStore();
+    await store.createInvoice("5eed0000-0000-4000-8000-000000000203", [
       "5eed0000-0000-4000-8000-000000000405",
     ]);
     renderApp("/invoices", store);
@@ -118,10 +119,10 @@ describe("Invoices list", () => {
   });
 
   it("says so when a group is empty", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     renderApp(
       "/invoices?group=waiting",
-      new DemoStore({
+      new TestStore({
         ...state,
         invoices: state.invoices.filter((invoice) => invoice.status !== "sent"),
       }),
@@ -132,25 +133,25 @@ describe("Invoices list", () => {
   });
 
   it("says when there are no invoices yet, without pills", () => {
-    const state = createDemoState();
-    renderApp("/invoices", new DemoStore({ ...state, invoices: [], lineItems: [] }));
+    const state = createDemoPractice();
+    renderApp("/invoices", new TestStore({ ...state, invoices: [], lineItems: [] }));
     expect(screen.getByText("No invoices yet")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Show invoices" })).toBeNull();
   });
 
   it("offers Open Ready to invoice when visits are ready and there are no invoices", async () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const { user, router } = renderApp(
       "/invoices",
-      new DemoStore({ ...state, invoices: [], lineItems: [] }),
+      new TestStore({ ...state, invoices: [], lineItems: [] }),
     );
     await user.click(screen.getByRole("button", { name: "Open Ready to invoice" }));
     expect(router.state.location.pathname).toBe("/ready-to-invoice");
   });
 
   it("leaves out that button when no visits are ready", () => {
-    const state = createDemoState();
-    renderApp("/invoices", new DemoStore({ ...state, invoices: [], lineItems: [], visits: [] }));
+    const state = createDemoPractice();
+    renderApp("/invoices", new TestStore({ ...state, invoices: [], lineItems: [], visits: [] }));
     expect(screen.getByText("No invoices yet")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open Ready to invoice" })).toBeNull();
   });

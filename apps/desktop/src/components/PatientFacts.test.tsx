@@ -1,8 +1,8 @@
 import type { Patient, PracticeSettings } from "@kineo/shared";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
 import { PatientFacts } from "./PatientFacts";
+import { TestStore } from "../test/testStore";
 
 const contactId = "5eed0000-0000-4000-8000-000000000901";
 
@@ -11,7 +11,7 @@ function setup(
   patient: Partial<Patient>,
   onEdit = vi.fn<() => void>(),
 ): { onEdit: () => void } {
-  const store = new DemoStore(createDemoState());
+  const store = new TestStore();
   const state = store.getState();
   const base = state.patients[0];
   if (!base) throw new Error("Demo store has no patients.");

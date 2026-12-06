@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RouterProvider } from "react-router";
 import type { SyncStatusSummary } from "@kineo/shared";
 import { InvoiceRuleError } from "@kineo/shared";
+import { createDemoPractice } from "@kineo/data/demo";
 import { ToastHost } from "../components/Toasts";
-import { DemoPracticeStore } from "../data/demoPracticeStore";
 import { PracticeStoreProvider } from "../data/PracticeStoreProvider";
-import { createDemoState, DemoStore } from "../data/store";
 import { SyncStatusProvider } from "../data/syncStatus";
 import { createAppRouter } from "../router";
 import { renderApp } from "../test/render";
+import type { PracticeStore } from "../data/practiceStore";
+import { TestStore, withChanges } from "../test/testStore";
 
 // Made-up demo IDs.
 const paidInvoice = "5eed0000-0000-4000-8000-000000000301";
@@ -22,9 +23,9 @@ function totals() {
 }
 
 /** A draft for Jordan with both visits, no lines. */
-function jordanDraft() {
-  const store = new DemoStore(createDemoState());
-  const invoice = store.createInvoice(jordan, [
+async function jordanDraft() {
+  const store = new TestStore();
+  const invoice = await store.createInvoice(jordan, [
     "5eed0000-0000-4000-8000-000000000405",
     "5eed0000-0000-4000-8000-000000000406",
   ]);
@@ -70,7 +71,7 @@ describe("Invoice editor", () => {
     await user.click(dialog.getByRole("button", { name: "Save item" }));
 
     expect(await screen.findByText("Item added")).toBeTruthy();
-    expect(store.getState().priceItems.at(-1)).toMatchObject({
+    expect(store.getState().priceItems.find((item) => item.name === "Dry needling")).toMatchObject({
       name: "Dry needling",
       unitPriceCents: 8000,
     });
@@ -80,10 +81,10 @@ describe("Invoice editor", () => {
   });
 
   it("offers a new price list item even when the price list is empty", async () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const { user } = renderApp(
       `/invoices/${draftInvoice}`,
-      new DemoStore({ ...state, priceItems: [] }),
+      new TestStore({ ...state, priceItems: [] }),
     );
     await user.click(await screen.findByRole("button", { name: "+ Add from price list" }));
     expect(await screen.findByRole("menuitem", { name: "+ New price list item" })).toBeTruthy();
@@ -114,7 +115,7 @@ describe("Invoice editor", () => {
   });
 
   it("puts the patient's visits on and off a draft", async () => {
-    const { store, invoice } = jordanDraft();
+    const { store, invoice } = await jordanDraft();
     const { user } = renderApp(`/invoices/${invoice.id}`, store);
     const boxes = screen.getAllByRole("checkbox");
     expect(boxes).toHaveLength(2);
@@ -157,12 +158,12 @@ describe("Delete draft and send errors", () => {
   });
 
   it("keeps the dialog open and says what happened when the delete is refused", async () => {
-    class RefusesDelete extends DemoPracticeStore {
-      override deleteDraftInvoice = () =>
-        Promise.reject(new InvoiceRuleError("Only a draft invoice can be deleted."));
-    }
-    const demo = new DemoStore();
-    const { user } = renderApp(`/invoices/${draftInvoice}`, demo, null, new RefusesDelete(demo));
+    const demo = new TestStore();
+    const refusesDelete = withChanges(demo, {
+      deleteDraftInvoice: () =>
+        Promise.reject(new InvoiceRuleError("Only a draft invoice can be deleted.")),
+    });
+    const { user } = renderApp(`/invoices/${draftInvoice}`, demo, null, refusesDelete);
     await user.click(screen.getByRole("button", { name: "Delete draft" }));
     const dialog = within(await screen.findByRole("alertdialog", { name: "Delete this draft?" }));
     await user.click(dialog.getByRole("button", { name: "Delete draft" }));
@@ -181,7 +182,7 @@ describe("Delete draft and send errors", () => {
     const dialog = within(await screen.findByRole("alertdialog", { name: "Send INV-0003?" }));
     // Something else removed the lines first.
     for (const line of store.getState().lineItems.filter((l) => l.invoiceId === draftInvoice)) {
-      store.removeLine(line.id);
+      await store.removeLine(line.id);
     }
     await user.click(dialog.getByRole("button", { name: "Mark as sent" }));
     expect(await dialog.findByRole("alert")).toBeTruthy();
@@ -249,7 +250,7 @@ describe("Invoice detail", () => {
     await user.click(screen.getByRole("button", { name: "Record payment" }));
     await screen.findByText("Marked paid");
     // Something else already moved it back (e.g. a second Undo).
-    store.undoPayment(sentInvoice);
+    await store.undoPayment(sentInvoice);
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(
       await screen.findByText("Only a paid invoice can be moved back to unpaid."),
@@ -306,7 +307,7 @@ describe("Invoice detail", () => {
     await user.click(screen.getByRole("button", { name: "Cancel invoice" }));
     const dialog = within(await screen.findByRole("alertdialog", { name: "Cancel INV-0002?" }));
     // Something else got there first.
-    store.recordPayment(sentInvoice);
+    await store.recordPayment(sentInvoice);
     await user.click(dialog.getByRole("button", { name: "Cancel invoice" }));
     expect(
       await screen.findByText("Undo the payment before cancelling this invoice."),
@@ -322,43 +323,36 @@ describe("Invoice detail", () => {
   });
 });
 
-/** The demo store, with some invoices still waiting to reach the server. */
-class WithPendingInvoices extends DemoPracticeStore {
-  private readonly pendingListeners = new Set<() => void>();
-
-  constructor(
-    demo: DemoStore,
-    private pending: Set<string> | ReadonlySet<string>,
-  ) {
-    super(demo);
-  }
-
-  override isInvoicePending = (invoiceId: string) => this.pending.has(invoiceId);
-
-  setPending(invoiceId: string, isPending: boolean) {
-    const next = new Set(this.pending);
-    if (isPending) {
-      next.add(invoiceId);
-    } else {
-      next.delete(invoiceId);
-    }
-    this.pending = next;
-    for (const listener of this.pendingListeners) listener();
-  }
-
-  override subscribe: DemoPracticeStore["subscribe"] = (listener) => {
-    this.pendingListeners.add(listener);
-    const unsubDemo = this.demo.subscribe(listener);
-    return () => {
-      this.pendingListeners.delete(listener);
-      unsubDemo();
-    };
-  };
+/** The test store, with some invoices still waiting to reach the server. */
+function withPendingInvoices(demo: TestStore, initial: ReadonlySet<string>) {
+  let pending = initial;
+  const pendingListeners = new Set<() => void>();
+  return withChanges(demo, {
+    isInvoicePending: (invoiceId: string) => pending.has(invoiceId),
+    setPending(invoiceId: string, isPending: boolean) {
+      const next = new Set(pending);
+      if (isPending) {
+        next.add(invoiceId);
+      } else {
+        next.delete(invoiceId);
+      }
+      pending = next;
+      for (const listener of pendingListeners) listener();
+    },
+    subscribe: (listener: () => void) => {
+      pendingListeners.add(listener);
+      const unsubDemo = demo.subscribe(listener);
+      return () => {
+        pendingListeners.delete(listener);
+        unsubDemo();
+      };
+    },
+  });
 }
 
 function renderAppWithSyncStatus(
   path: string,
-  practice: DemoPracticeStore,
+  practice: PracticeStore,
   syncStatus: SyncStatusSummary | null,
 ) {
   const router = createAppRouter([path]);
@@ -374,12 +368,12 @@ function renderAppWithSyncStatus(
 
 describe("A new invoice not yet on the server", () => {
   it("shows the normal saved status when sync status is unknown, but still hides the number and send button", () => {
-    const demo = new DemoStore();
+    const demo = new TestStore();
     renderApp(
       `/invoices/${draftInvoice}`,
       demo,
       null,
-      new WithPendingInvoices(demo, new Set([draftInvoice])),
+      withPendingInvoices(demo, new Set([draftInvoice])),
     );
     expect(screen.getByRole("heading", { level: 1, name: "New invoice" })).toBeTruthy();
     expect(screen.queryByText(/INV-0003/)).toBeNull();
@@ -405,10 +399,10 @@ describe("A new invoice not yet on the server", () => {
   });
 
   it("shows the normal saved status while online and uploading", () => {
-    const demo = new DemoStore();
+    const demo = new TestStore();
     renderAppWithSyncStatus(
       `/invoices/${draftInvoice}`,
-      new WithPendingInvoices(demo, new Set([draftInvoice])),
+      withPendingInvoices(demo, new Set([draftInvoice])),
       { hasSynced: true, connected: true },
     );
     expect(screen.getByRole("heading", { level: 1, name: "New invoice" })).toBeTruthy();
@@ -430,10 +424,10 @@ describe("A new invoice not yet on the server", () => {
   });
 
   it("shows the offline label only when disconnected from the server", () => {
-    const demo = new DemoStore();
+    const demo = new TestStore();
     renderAppWithSyncStatus(
       `/invoices/${draftInvoice}`,
-      new WithPendingInvoices(demo, new Set([draftInvoice])),
+      withPendingInvoices(demo, new Set([draftInvoice])),
       { hasSynced: true, connected: false },
     );
     expect(screen.getByRole("heading", { level: 1, name: "New invoice" })).toBeTruthy();
@@ -461,7 +455,7 @@ describe("A new invoice not yet on the server", () => {
   });
 
   it("shows the number and an enabled Send invoice once it has synced", () => {
-    const demo = new DemoStore();
+    const demo = new TestStore();
     renderApp(`/invoices/${draftInvoice}`, demo);
     expect(screen.getByRole("heading", { level: 1, name: "INV-0003" })).toBeTruthy();
     expect(screen.queryByText("Offline · saved on this computer")).toBeNull();
@@ -473,8 +467,8 @@ describe("A new invoice not yet on the server", () => {
   });
 
   it("updates the preview iframe to show the number when pending flips from true to false", () => {
-    const demo = new DemoStore();
-    const practice = new WithPendingInvoices(demo, new Set([draftInvoice]));
+    const demo = new TestStore();
+    const practice = withPendingInvoices(demo, new Set([draftInvoice]));
     renderApp(`/invoices/${draftInvoice}`, demo, null, practice);
 
     const initialIframe = screen.getByTitle("New invoice as the patient sees it");
@@ -492,12 +486,12 @@ describe("A new invoice not yet on the server", () => {
   });
 
   it("doesn't block an invoice that's already been sent", () => {
-    const demo = new DemoStore();
+    const demo = new TestStore();
     renderApp(
       `/invoices/${sentInvoice}`,
       demo,
       null,
-      new WithPendingInvoices(demo, new Set([sentInvoice])),
+      withPendingInvoices(demo, new Set([sentInvoice])),
     );
     expect(screen.queryByText(/Offline/)).toBeNull();
     expect(screen.getByRole("button", { name: "Download PDF" })).toHaveProperty("disabled", false);
@@ -507,7 +501,7 @@ describe("A new invoice not yet on the server", () => {
 const billCard = () =>
   within(screen.getByRole("heading", { name: "Bill to" }).closest("section") ?? document.body);
 
-const billTo = (store: DemoStore, id: string) =>
+const billTo = (store: TestStore, id: string) =>
   store.getState().invoices.find((i) => i.id === id)?.billTo;
 
 describe("Invoice editor: Bill to", () => {
@@ -518,28 +512,30 @@ describe("Invoice editor: Bill to", () => {
   const caseyDraft = "5eed0000-0000-4000-8000-000000000303";
 
   /** Jordan billed through Autism Funding, with an invoice on both of their visits and a line. */
-  function fundedDraft(configure: (store: DemoStore, fundingId: string) => void = () => {}) {
-    const store = new DemoStore(createDemoState());
-    const funding = store.addPatientFunding({
+  async function fundedDraft(
+    configure: (store: TestStore, fundingId: string) => Promise<void> | void = () => {},
+  ) {
+    const store = new TestStore();
+    const funding = await store.addPatientFunding({
       patientId: jordan,
       fundingTypeId: autism,
       detailValues: { [autismNumber]: "4821" },
       periodStart: null,
       periodEnd: "2027-03-31",
     });
-    configure(store, funding.id);
+    await configure(store, funding.id);
     // These cases are about lines added on the invoice, so the visit brings none of its own.
-    store.setVisitItems("5eed0000-0000-4000-8000-000000000405", []);
-    const invoice = store.createInvoice(jordan, [
+    await store.setVisitItems("5eed0000-0000-4000-8000-000000000405", []);
+    const invoice = await store.createInvoice(jordan, [
       "5eed0000-0000-4000-8000-000000000405",
       "5eed0000-0000-4000-8000-000000000406",
     ]);
-    store.addLine(invoice.id, followUp);
+    await store.addLine(invoice.id, followUp);
     return { store, invoice };
   }
 
-  it("shows a funded draft's funding, recipient and a required detail with its value", () => {
-    const { store, invoice } = fundedDraft();
+  it("shows a funded draft's funding, recipient and a required detail with its value", async () => {
+    const { store, invoice } = await fundedDraft();
     renderApp(`/invoices/${invoice.id}`, store);
     expect(screen.getByRole("heading", { level: 2, name: "Bill to" })).toBeTruthy();
     const card = billCard();
@@ -557,7 +553,7 @@ describe("Invoice editor: Bill to", () => {
   });
 
   it("saves a detail on leaving the field", async () => {
-    const { store, invoice } = fundedDraft();
+    const { store, invoice } = await fundedDraft();
     const { user } = renderApp(`/invoices/${invoice.id}`, store);
     const input = billCard().getByRole("textbox", { name: "Billing number" });
     await user.clear(input);
@@ -569,7 +565,7 @@ describe("Invoice editor: Bill to", () => {
   });
 
   it("says what's missing under the detail and in the alert, and blocks sending until it's filled in", async () => {
-    const { store, invoice } = fundedDraft();
+    const { store, invoice } = await fundedDraft();
     const { user } = renderApp(`/invoices/${invoice.id}`, store);
     const input = billCard().getByRole("textbox", { name: "Billing number" });
     await user.clear(input);
@@ -592,8 +588,8 @@ describe("Invoice editor: Bill to", () => {
   });
 
   it("refuses a date it can't read in a date detail", async () => {
-    const { store, invoice } = fundedDraft((s, fundingId) => {
-      s.saveFundingType({
+    const { store, invoice } = await fundedDraft(async (s, fundingId) => {
+      await s.saveFundingType({
         id: autism,
         name: "Autism Funding",
         recipientName: "Example Branch",
@@ -602,7 +598,7 @@ describe("Invoice editor: Bill to", () => {
           { id: autismNumber, label: "Authorization date", kind: "date", showOnInvoice: true },
         ],
       });
-      s.updatePatientFunding(fundingId, {
+      await s.updatePatientFunding(fundingId, {
         detailValues: { [autismNumber]: "1 Apr 2026" },
         periodStart: null,
         periodEnd: null,
@@ -618,7 +614,7 @@ describe("Invoice editor: Bill to", () => {
   });
 
   it("lists the choices in Change and switches to self-pay", async () => {
-    const { store, invoice } = fundedDraft();
+    const { store, invoice } = await fundedDraft();
     const { user } = renderApp(`/invoices/${invoice.id}`, store);
     await user.click(billCard().getByRole("button", { name: "Change" }));
     const group = within(await screen.findByRole("radiogroup", { name: "Bill to" }));
@@ -642,7 +638,7 @@ describe("Invoice editor: Bill to", () => {
   });
 
   it("names each choice by who it bills, with a chip and one muted line", async () => {
-    const { store, invoice } = fundedDraft();
+    const { store, invoice } = await fundedDraft();
     const { user } = renderApp(`/invoices/${invoice.id}`, store);
     await user.click(billCard().getByRole("button", { name: "Change" }));
     const group = within(await screen.findByRole("radiogroup", { name: "Bill to" }));
@@ -656,7 +652,7 @@ describe("Invoice editor: Bill to", () => {
   });
 
   it("closes the choices on Escape and gives focus back to Change", async () => {
-    const { store, invoice } = fundedDraft();
+    const { store, invoice } = await fundedDraft();
     const { user } = renderApp(`/invoices/${invoice.id}`, store);
     const change = billCard().getByRole("button", { name: "Change" });
     await user.click(change);
@@ -688,15 +684,15 @@ describe("Invoice editor: Bill to", () => {
     expect(billCard().getByRole("button", { name: "Edit address" })).toBeTruthy();
   });
 
-  it("has no Change on a self-pay draft for a patient with no funding", () => {
-    const store = new DemoStore(createDemoState());
-    const invoice = store.createInvoice(jordan, ["5eed0000-0000-4000-8000-000000000405"]);
+  it("has no Change on a self-pay draft for a patient with no funding", async () => {
+    const store = new TestStore();
+    const invoice = await store.createInvoice(jordan, ["5eed0000-0000-4000-8000-000000000405"]);
     renderApp(`/invoices/${invoice.id}`, store);
     expect(billCard().queryByRole("button", { name: "Change" })).toBeNull();
   });
 
   it("puts a date choice on each line of a funded draft, and saves the choice", async () => {
-    const { store, invoice } = fundedDraft();
+    const { store, invoice } = await fundedDraft();
     const { user } = renderApp(`/invoices/${invoice.id}`, store);
     const selects = screen.getAllByLabelText("Visit date for Follow-up treatment");
     expect(selects).toHaveLength(2);
@@ -721,10 +717,10 @@ describe("Invoice editor: Bill to", () => {
   });
 
   it("says when a line has no date, and the alert takes you to it", async () => {
-    const { store, invoice } = fundedDraft();
+    const { store, invoice } = await fundedDraft();
     const [line] = store.getState().lineItems.filter((l) => l.invoiceId === invoice.id);
     if (!line) throw new Error("No line.");
-    store.setLineServiceDate(line.id, null);
+    await store.setLineServiceDate(line.id, null);
     const { user } = renderApp(`/invoices/${invoice.id}`, store);
     expect(
       screen.getByText("Pick a visit date for each line item before sending.", { exact: false }),
@@ -735,8 +731,8 @@ describe("Invoice editor: Bill to", () => {
   });
 
   it("raises an alert with a link when the funding has no recipient yet", async () => {
-    const { store, invoice } = fundedDraft((s) => {
-      s.saveFundingType({
+    const { store, invoice } = await fundedDraft(async (s) => {
+      await s.saveFundingType({
         id: autism,
         name: "Autism Funding",
         recipientName: "",

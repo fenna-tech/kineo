@@ -2,15 +2,14 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DemoPracticeStore } from "../data/demoPracticeStore";
 import { PracticeStoreProvider, usePracticeData } from "../data/PracticeStoreProvider";
-import { DemoStore } from "../data/store";
 import { NoteEditor } from "./NoteEditor";
 import {
   NoteSuggestionProvider,
   SUGGESTION_DELAY_MS,
   type SuggestionSource,
 } from "./NoteSuggestion";
+import { TestStore } from "../test/testStore";
 
 const morgan = "5eed0000-0000-4000-8000-000000000201";
 
@@ -46,7 +45,7 @@ function setup(source: SuggestionSource | null) {
   const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
   render(
     <MemoryRouter>
-      <PracticeStoreProvider store={new DemoPracticeStore(new DemoStore())}>
+      <PracticeStoreProvider store={new TestStore()}>
         <NoteSuggestionProvider source={source}>
           <Editor />
         </NoteSuggestionProvider>

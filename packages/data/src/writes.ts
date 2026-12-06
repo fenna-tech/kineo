@@ -183,8 +183,7 @@ export interface WriteEnvironment {
 }
 
 /**
- * Writes to the local database, following the same rules as the screens' demo
- * store (`@kineo/shared`). Each write is one transaction: it reads the current
+ * Writes to the local database, following the rules in `@kineo/shared`. Each write is one transaction: it reads the current
  * rows, applies the rule, then writes, so a sync arriving in between can't slip
  * past a lock. PowerSync uploads the change afterwards.
  */

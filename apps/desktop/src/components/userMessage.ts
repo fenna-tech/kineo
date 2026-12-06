@@ -1,7 +1,7 @@
-import { WriteError } from "@kineo/data";
 import { FundingRuleError, InvoiceRuleError, NoteRuleError } from "@kineo/shared";
+import { WriteError } from "@kineo/data";
 import { LogoError } from "../data/logos";
-import { StoreError } from "../data/store";
+import { StoreError } from "../data/storeError";
 
 /**
  * The message to show for an error a rule raised (a refused change), or null for

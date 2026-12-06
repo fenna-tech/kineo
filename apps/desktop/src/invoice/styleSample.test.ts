@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createDemoState } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { stylePreviewInput } from "./styleSample";
 
 describe("stylePreviewInput", () => {
-  const state = createDemoState();
+  const state = createDemoPractice();
 
   it("passes the footer logo for the latest invoice", () => {
     const input = stylePreviewInput(state, state.invoiceStyle, null, "data:footer");

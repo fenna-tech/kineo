@@ -3,23 +3,22 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router";
 import { AccountContext, type Account } from "../auth/account";
 import { ToastHost } from "../components/Toasts";
-import { DemoPracticeStore } from "../data/demoPracticeStore";
 import type { PracticeStore } from "../data/practiceStore";
 import { PracticeStoreProvider } from "../data/PracticeStoreProvider";
-import { DemoStore } from "../data/store";
 import { createAppRouter } from "../router";
+import { TestStore } from "./testStore";
 
 /**
- * Renders the whole app starting at `path`, with a fresh demo store (or the one
- * given) and a user-event instance for clicks and typing. Pass `account` to render
- * as a signed-in practitioner (Settings then shows Sign out). Pass `practice` to
- * wrap the demo store differently (e.g. with invoices still waiting to sync).
+ * Renders the whole app starting at `path`, with a fresh test store over the demo
+ * practice (or the one given) and a user-event instance for clicks and typing. Pass
+ * `account` to render as a signed-in practitioner (Settings then shows Sign out).
+ * Pass `practice` to give the screens a different store than the one returned.
  */
 export function renderApp(
   path = "/",
-  store = new DemoStore(),
+  store = new TestStore(),
   account: Account | null = null,
-  practice: PracticeStore = new DemoPracticeStore(store),
+  practice: PracticeStore = store,
 ) {
   const router = createAppRouter([path]);
   const user = userEvent.setup();

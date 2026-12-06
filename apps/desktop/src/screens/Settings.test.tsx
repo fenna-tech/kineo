@@ -1,10 +1,11 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { accountRequestMailto } from "@kineo/shared";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { SETTINGS_SECTIONS } from "../components/SettingsScreen";
 import { renderApp } from "../test/render";
 import { APPEARANCE_STORAGE_KEY } from "../theme/appearance";
+import { TestStore } from "../test/testStore";
 
 const { openUrl } = vi.hoisted(() => ({ openUrl: vi.fn<(url: string) => Promise<void>>() }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: () => Promise.resolve("0.1.0") }));
@@ -141,8 +142,8 @@ describe("Settings", () => {
   });
 
   it("flags Your profile when a field shown on invoices is empty", () => {
-    const state = createDemoState();
-    const store = new DemoStore({
+    const state = createDemoPractice();
+    const store = new TestStore({
       ...state,
       profile: { ...state.profile, phone: { value: "", showOnInvoice: true } },
     });

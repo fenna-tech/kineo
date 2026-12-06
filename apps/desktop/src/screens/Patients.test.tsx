@@ -1,17 +1,18 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 const careHomeStore = () => {
-  const state = createDemoState();
+  const state = createDemoPractice();
   const [first, second, third, ...rest] = state.patients;
   if (!first || !second || !third) throw new Error("Demo needs three patients.");
   const withDetails = (patient: typeof first, profileDetails: typeof first.profileDetails) => ({
     ...patient,
     profileDetails,
   });
-  return new DemoStore({
+  return new TestStore({
     ...state,
     settings: {
       ...state.settings,
@@ -94,8 +95,8 @@ describe("Patients list", () => {
   });
 
   it("shows an empty state with the New button when there are no patients", () => {
-    const state = createDemoState();
-    renderApp("/patients", new DemoStore({ ...state, patients: [], visits: [], invoices: [] }));
+    const state = createDemoPractice();
+    renderApp("/patients", new TestStore({ ...state, patients: [], visits: [], invoices: [] }));
     expect(screen.getByRole("heading", { name: "No patients yet" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "New patient" })).toHaveLength(1);
   });
