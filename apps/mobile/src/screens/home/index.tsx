@@ -85,7 +85,7 @@ function NoPatients({
 function TrayIcon() {
   const colors = useThemeColors();
   return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
       <Path
         d="M4 13l2.5-7h11L20 13v6H4v-6zM4 13h5l1 2h4l1-2h5"
         stroke={colors.primaryStrong}
@@ -100,7 +100,7 @@ function TrayIcon() {
 function ClockIcon() {
   const tags = useThemeStatusTags();
   return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
       <Circle cx={12} cy={12} r={8.5} stroke={tags.sent.text} strokeWidth={2} />
       <Path d="M12 7.5V12l3 2" stroke={tags.sent.text} strokeWidth={2} strokeLinecap="round" />
     </Svg>
@@ -258,8 +258,9 @@ function HomeScreen({ today = new Date() }: { today?: Date }) {
               >
                 {recent.map((row, index) => {
                   const last = lastVisit(visits, row.patient.id);
+                  const seenToday = last?.visitDate === todayDate;
                   const when = last
-                    ? last.visitDate === todayDate
+                    ? seenToday
                       ? "Today"
                       : formatDayMonth(last.visitDate, todayDate)
                     : "No visits yet";
@@ -274,7 +275,16 @@ function HomeScreen({ today = new Date() }: { today?: Date }) {
                       first={index === 0}
                       label={`${row.patient.fullName}, ${row.lastVisit}`}
                       leading={<InitialsAvatar fullName={row.patient.fullName} />}
-                      trailing={<Chevron />}
+                      trailing={
+                        seenToday ? (
+                          <View className="flex-row items-center gap-2">
+                            <View testID="seen-today" className="size-1.5 rounded-full bg-accent" />
+                            <Chevron />
+                          </View>
+                        ) : (
+                          <Chevron />
+                        )
+                      }
                     />
                   );
                 })}
@@ -310,7 +320,7 @@ function TodoCard({
         {icon}
         <Text className="shrink text-[13px] text-muted">{label}</Text>
       </View>
-      <Text className="font-semibold text-[22px] text-foreground tabular-nums">{value}</Text>
+      <Text className="font-medium text-[22px] text-foreground tabular-nums">{value}</Text>
       <Text className="text-[13px] text-muted tabular-nums">{detail}</Text>
     </>
   );
