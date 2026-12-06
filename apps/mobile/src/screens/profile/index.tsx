@@ -5,6 +5,7 @@ import {
   profileFieldHint,
   type ProfileFieldKey,
   type ProfileFields,
+  profileFieldsOf,
 } from "@kineo/shared";
 import { Switch } from "heroui-native";
 import { useState } from "react";
@@ -37,22 +38,12 @@ const EMPTY_PROMPTS: Record<ProfileFieldKey, string> = {
   phone: "Add a phone number",
 };
 
-function pickFields(profile: ProfileFields): ProfileFields {
-  return {
-    fullName: profile.fullName,
-    title: profile.title,
-    clinicName: profile.clinicName,
-    address: profile.address,
-    phone: profile.phone,
-  };
-}
-
 /** Your profile: five details, each with whether it appears on invoices. */
 function ProfileScreen() {
   const writer = usePracticeWriter();
   const { profile } = usePracticeData();
   const { toast } = useToast();
-  const [fields, setFields] = useState<ProfileFields>(() => pickFields(profile));
+  const [fields, setFields] = useState<ProfileFields>(() => profileFieldsOf(profile));
   const [saving, setSaving] = useState(false);
   // Errors appear after the first save attempt, then update as you type.
   const [showErrors, setShowErrors] = useState(false);
@@ -71,7 +62,7 @@ function ProfileScreen() {
     setSaving(true);
     try {
       const saved = await writer.saveProfile(fields);
-      setFields(pickFields(saved));
+      setFields(profileFieldsOf(saved));
       setShowErrors(false);
       toast.show("Profile saved");
     } catch (caught) {

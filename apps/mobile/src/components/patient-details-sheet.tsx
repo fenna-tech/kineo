@@ -1,10 +1,13 @@
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import {
+  patientInfoOf,
   patientDetailsErrors,
   withPracticeFields,
   withoutEmptyPracticeFields,
+  withoutError,
   type Patient,
   type PatientDetailsErrors,
+  type PatientInfo,
 } from "@kineo/shared";
 import { BottomSheet, Button, FieldError, Label, TextField } from "heroui-native";
 import { useToast } from "./toast";
@@ -13,12 +16,7 @@ import { Keyboard, View } from "react-native";
 import { Text } from "@/components/text";
 import { usePracticeData, usePracticeWriter } from "@/data/practice-data";
 import { userMessage } from "@/utils/user-message";
-import {
-  PatientInfoFields,
-  patientInfoOf,
-  withoutError,
-  type PatientInfo,
-} from "./patient-info-fields";
+import { PatientInfoFields } from "./patient-info-fields";
 import { PendingButton } from "./pending-button";
 import { SheetInput } from "./sheet-input";
 

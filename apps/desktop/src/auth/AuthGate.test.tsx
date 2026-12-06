@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthGate } from "./AuthGate";
-import { takeSignUpName } from "./signUpName";
+import { takeSignUpName } from "@kineo/shared";
 
 // A stand-in for Clerk: no network, and each test sets the state it needs.
 type Result = { error: unknown };

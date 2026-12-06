@@ -11,6 +11,7 @@ import {
   type Patient,
   type PatientFunding,
   type PracticeSettings,
+  ageOn,
 } from "@kineo/shared";
 import { Button } from "heroui-native";
 import type { ReactNode } from "react";
@@ -20,14 +21,6 @@ import { FundingChip } from "@/components/funding-chip";
 import { openPatientFunding } from "@/components/open-funding";
 import { Text } from "@/components/text";
 import { useThemeColors } from "@/theme/theme-colors";
-
-/** Whole years between a date of birth and today (both YYYY-MM-DD). */
-export function ageOn(dateOfBirth: string, today: string): number {
-  const [by = 0, bm = 0, bd = 0] = dateOfBirth.split("-").map(Number);
-  const [ty = 0, tm = 0, td = 0] = today.split("-").map(Number);
-  const hadBirthday = tm > bm || (tm === bm && td >= bd);
-  return ty - by - (hadBirthday ? 0 : 1);
-}
 
 function Card({
   title,

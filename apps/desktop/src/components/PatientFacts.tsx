@@ -9,24 +9,11 @@ import {
   type Patient,
   type PatientFunding,
   type PracticeSettings,
+  ageOn,
+  ordinal,
 } from "@kineo/shared";
 import type { ReactNode } from "react";
 import { FundingChip } from "./FundingChip";
-
-/** Whole years between a date of birth and today (both YYYY-MM-DD). */
-export function ageOn(dateOfBirth: string, today: string): number {
-  const [by = 0, bm = 0, bd = 0] = dateOfBirth.split("-").map(Number);
-  const [ty = 0, tm = 0, td = 0] = today.split("-").map(Number);
-  const hadBirthday = tm > bm || (tm === bm && td >= bd);
-  return ty - by - (hadBirthday ? 0 : 1);
-}
-
-function ordinal(day: number): string {
-  const tens = day % 100;
-  if (tens >= 11 && tens <= 13) return `${day}th`;
-  const suffix = ({ 1: "st", 2: "nd", 3: "rd" } as const)[(day % 10) as 1 | 2 | 3] ?? "th";
-  return `${day}${suffix}`;
-}
 
 /** "Monthly · draft on the 1st", "Per visit" or "Every two weeks". */
 export function scheduleLabel(settings: PracticeSettings): string {

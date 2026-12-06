@@ -30,6 +30,7 @@ import {
   type InvoiceStatus,
   type PatientFunding,
   type Visit,
+  newestVisitFirst,
 } from "@kineo/shared";
 import { useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
@@ -57,12 +58,6 @@ function monthYear(year: number, month: number): string {
 
 /** What is being done, so only that action's button shows it. */
 type Action = "invoice";
-
-/** Newest visit first; same-day visits by when they were created. */
-function newestFirst(a: Visit, b: Visit): number {
-  if (a.visitDate !== b.visitDate) return a.visitDate < b.visitDate ? 1 : -1;
-  return Date.parse(b.createdAt) - Date.parse(a.createdAt);
-}
 
 /**
  * Patient: who they are on the left; on the right, tabs for their visits (each with
@@ -108,7 +103,7 @@ export function Patient() {
 
   const patient = patients.find((candidate) => candidate.id === patientId);
   const patientVisits = useMemo(
-    () => visits.filter((visit) => visit.patientId === patientId).toSorted(newestFirst),
+    () => visits.filter((visit) => visit.patientId === patientId).toSorted(newestVisitFirst),
     [visits, patientId],
   );
 

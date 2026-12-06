@@ -5,12 +5,12 @@ import {
   signUpProblems,
   type SignUpError,
   type SignUpErrorField,
+  rememberSignUpName,
 } from "@kineo/shared";
 import { Button, FieldError, Input, type InputRef, Label, TextField } from "heroui-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { ContinueWithGoogle } from "@/auth/continue-with-google";
-import { rememberSignUpName } from "@/auth/sign-up-name";
 import { ScreenLayout } from "@/components/screen";
 import { TermsAgreement } from "@/components/terms-agreement";
 import { Text } from "@/components/text";

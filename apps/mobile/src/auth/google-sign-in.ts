@@ -1,8 +1,7 @@
 import { useSignUp } from "@clerk/expo";
 import { useSSO } from "@clerk/expo/experimental";
-import { fullNameFrom, ssoOutcome, type SsoOutcome } from "@kineo/shared";
+import { fullNameFrom, ssoOutcome, type SsoOutcome, rememberSignUpName } from "@kineo/shared";
 import * as WebBrowser from "expo-web-browser";
-import { rememberSignUpName } from "./sign-up-name";
 
 // Closes the browser sheet's session when the app is opened back through the link.
 WebBrowser.maybeCompleteAuthSession();

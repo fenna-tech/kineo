@@ -9,7 +9,7 @@ import {
   SSO_REDIRECT,
   type GoogleClerk,
 } from "./googleSignIn";
-import { takeSignUpName } from "./signUpName";
+import { takeSignUpName } from "@kineo/shared";
 
 const invoke = vi.hoisted(() => vi.fn<(command: string, args: unknown) => Promise<void>>());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));

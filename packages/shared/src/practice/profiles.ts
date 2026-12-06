@@ -155,3 +155,48 @@ export function needsOnboarding(input: {
 }): boolean {
   return input.onboardedAt === null && input.patientCount === 0;
 }
+
+/** What the Practice profile settings page edits. Words and fields are always shown as chosen, never as "default". */
+export interface PracticeProfileDraft {
+  personTerm: PersonTerm;
+  fieldGroups: readonly PatientFieldGroup[];
+  customFields: readonly PracticeCustomField[];
+  billingPayers: readonly BillingPayer[];
+  invoiceFrequency: InvoiceFrequency;
+}
+
+/** The page's starting values from the saved settings. */
+export function practiceProfileDraftOf(
+  settings: ProfileSettingsInput & {
+    readonly customFields: readonly PracticeCustomField[];
+    readonly billingPayers: readonly BillingPayer[];
+    readonly invoiceFrequency: InvoiceFrequency;
+  },
+): PracticeProfileDraft {
+  return {
+    personTerm: resolvedPersonTerm(settings),
+    // One-off details always show, so "custom" isn't a choice here.
+    fieldGroups: resolvedFieldGroups(settings).filter((group) => group !== "custom"),
+    customFields: settings.customFields,
+    billingPayers: settings.billingPayers,
+    invoiceFrequency: settings.invoiceFrequency,
+  };
+}
+
+function sameItems(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((item) => b.includes(item));
+}
+
+/** Whether two drafts would save the same settings (order of groups and payers aside). */
+export function samePracticeProfileDraft(
+  a: PracticeProfileDraft,
+  b: PracticeProfileDraft,
+): boolean {
+  return (
+    a.personTerm === b.personTerm &&
+    sameItems(a.fieldGroups, b.fieldGroups) &&
+    JSON.stringify(a.customFields) === JSON.stringify(b.customFields) &&
+    sameItems(a.billingPayers, b.billingPayers) &&
+    a.invoiceFrequency === b.invoiceFrequency
+  );
+}

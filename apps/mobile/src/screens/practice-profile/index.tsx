@@ -4,14 +4,14 @@ import {
   patientFieldGroupSchema,
   personTermSchema,
   personWords,
-  resolvedFieldGroups,
-  resolvedPersonTerm,
-  type BillingPayer,
   type InvoiceFrequency,
   type PatientFieldGroup,
-  type PersonTerm,
   type PracticeCustomField,
-  type PracticeSettings,
+  practiceProfileDraftOf,
+  samePracticeProfileDraft,
+  type PracticeProfileDraft,
+  FREQUENCIES,
+  FREQUENCY_LABELS,
 } from "@kineo/shared";
 import { randomUUID } from "expo-crypto";
 import { Button, TextField } from "heroui-native";
@@ -32,46 +32,6 @@ const FIELD_HINTS: Partial<Record<PatientFieldGroup, string>> = {
   reason: "Never on invoices",
 };
 
-const FREQUENCIES: readonly { key: InvoiceFrequency; label: string }[] = [
-  { key: "per_visit", label: "Per visit" },
-  { key: "monthly", label: "Monthly" },
-  { key: "fortnightly", label: "Fortnightly" },
-];
-
-/** What the page edits. Words and fields are always shown as chosen, never as "default". */
-interface ProfileDraft {
-  personTerm: PersonTerm;
-  fieldGroups: readonly PatientFieldGroup[];
-  customFields: readonly PracticeCustomField[];
-  billingPayers: readonly BillingPayer[];
-  invoiceFrequency: InvoiceFrequency;
-}
-
-function draftFrom(settings: PracticeSettings): ProfileDraft {
-  return {
-    personTerm: resolvedPersonTerm(settings),
-    // One-off details always show, so "custom" isn't a choice here.
-    fieldGroups: resolvedFieldGroups(settings).filter((group) => group !== "custom"),
-    customFields: settings.customFields,
-    billingPayers: settings.billingPayers,
-    invoiceFrequency: settings.invoiceFrequency,
-  };
-}
-
-function sameGroups(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((item) => b.includes(item));
-}
-
-function sameDraft(a: ProfileDraft, b: ProfileDraft): boolean {
-  return (
-    a.personTerm === b.personTerm &&
-    sameGroups(a.fieldGroups, b.fieldGroups) &&
-    JSON.stringify(a.customFields) === JSON.stringify(b.customFields) &&
-    sameGroups(a.billingPayers, b.billingPayers) &&
-    a.invoiceFrequency === b.invoiceFrequency
-  );
-}
-
 /** How each invoice default works, in the practice's words. */
 function frequencyHint(frequency: InvoiceFrequency, singular: string, draftDay: number): string {
   if (frequency === "monthly") return `A draft per ${singular} on day ${draftDay} of each month`;
@@ -88,9 +48,9 @@ function PracticeProfileScreen() {
   const writer = usePracticeWriter();
   const { settings } = usePracticeData();
   const { toast } = useToast();
-  const [saved, setSaved] = useState<ProfileDraft>(() => draftFrom(settings));
-  const [draft, setDraft] = useState<ProfileDraft>(saved);
-  const isDirty = !sameDraft(draft, saved);
+  const [saved, setSaved] = useState<PracticeProfileDraft>(() => practiceProfileDraftOf(settings));
+  const [draft, setDraft] = useState<PracticeProfileDraft>(saved);
+  const isDirty = !samePracticeProfileDraft(draft, saved);
   const [saving, setSaving] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const words = personWords(draft.personTerm);
@@ -142,7 +102,7 @@ function PracticeProfileScreen() {
         invoiceFrequency: draft.invoiceFrequency,
         draftDay: settings.draftDay,
       });
-      const next = draftFrom(result);
+      const next = practiceProfileDraftOf(result);
       setSaved(next);
       setDraft(next);
       toast.show("Practice profile saved");
@@ -274,11 +234,11 @@ function PracticeProfileScreen() {
       <View className="gap-2">
         <GroupLabel>Invoice default</GroupLabel>
         <ListCard label="Invoice default" role="radiogroup">
-          {FREQUENCIES.map(({ key, label }, index) => (
+          {FREQUENCIES.map((key, index) => (
             <ChoiceRow
               key={key}
               first={index === 0}
-              label={label}
+              label={FREQUENCY_LABELS[key]}
               caption={frequencyHint(key, words.singular, settings.draftDay)}
               selected={key === draft.invoiceFrequency}
               onPress={() => setDraft((current) => ({ ...current, invoiceFrequency: key }))}

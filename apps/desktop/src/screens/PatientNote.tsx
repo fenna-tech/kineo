@@ -18,6 +18,7 @@ import {
   type InvoiceStatus,
   type NoteTemplate,
   type Visit,
+  newestVisitFirst,
 } from "@kineo/shared";
 import { useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
@@ -29,12 +30,6 @@ import { StatusTag } from "../components/StatusTag";
 import { notifyError } from "../components/Toasts";
 import { userMessage } from "../components/userMessage";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
-
-/** Newest visit first; same-day visits by when they were created. */
-function newestFirst(a: Visit, b: Visit): number {
-  if (a.visitDate !== b.visitDate) return a.visitDate < b.visitDate ? 1 : -1;
-  return Date.parse(b.createdAt) - Date.parse(a.createdAt);
-}
 
 /** The template a new note starts in: the default, else the first, else none (a plain note). */
 function startingTemplate(templates: readonly NoteTemplate[]): string | null {
@@ -97,7 +92,7 @@ function NoteScreen({ patientId, chosen }: { patientId: string; chosen: Visit | 
   const words = noteWords();
   const patientVisits = visits
     .filter((visit) => visit.patientId === patient.id)
-    .toSorted(newestFirst);
+    .toSorted(newestVisitFirst);
   const toInvoice = uninvoicedVisits(patientVisits);
   const isNew = chosen === null && !visitOnDate(visits, patient.id, today);
   const showTemplates = menuOpen || (isNew && templates.length > 1);

@@ -1,4 +1,4 @@
-import { CircleExclamation, Plus, TrashBin } from "@gravity-ui/icons";
+import { Plus, TrashBin } from "@gravity-ui/icons";
 import { Button, FieldError, Input, Label, TextField } from "@heroui/react";
 import {
   MAX_CONTACTS,
@@ -7,6 +7,7 @@ import {
   type ProfileDetails,
   type StayKind,
 } from "@kineo/shared";
+import { GroupError } from "./PatientInfoFields";
 
 /** One family or POA contact as the form holds it: every field is text or a flag. */
 export interface ProfileContactDraft {
@@ -179,16 +180,6 @@ function Text({
       />
       <FieldError>{error}</FieldError>
     </TextField>
-  );
-}
-
-function GroupError({ message }: { message: string | undefined }) {
-  if (message === undefined) return null;
-  return (
-    <p role="alert" className="inline-flex items-center gap-1 text-sm text-danger">
-      <CircleExclamation width={14} height={14} aria-hidden />
-      {message}
-    </p>
   );
 }
 
