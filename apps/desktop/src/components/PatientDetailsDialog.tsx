@@ -1,20 +1,18 @@
 import { Button, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
 import {
+  patientInfoOf,
   patientDetailsErrors,
   resolvedFieldGroups,
   withPracticeFields,
   withoutEmptyPracticeFields,
+  withoutError,
   type Patient,
   type PatientDetailsErrors,
+  type PatientInfo,
 } from "@kineo/shared";
 import { useState, type FormEvent } from "react";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
-import {
-  PatientInfoFields,
-  patientInfoOf,
-  withoutError,
-  type PatientInfo,
-} from "./PatientInfoFields";
+import { PatientInfoFields } from "./PatientInfoFields";
 import {
   ProfileDetailsFields,
   profileDetailsDraftOf,

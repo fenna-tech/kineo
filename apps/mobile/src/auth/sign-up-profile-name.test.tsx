@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { waitFor } from "@testing-library/react-native";
 import { renderScreen, TEST_NOW, TEST_OWNER } from "@/test/render-screen";
-import { rememberSignUpName, takeSignUpName } from "./sign-up-name";
+import { rememberSignUpName, takeSignUpName } from "@kineo/shared";
 import { SignUpProfileName } from "./sign-up-profile-name";
 
 jest.mock("expo-router", () => ({ router: {}, useIsFocused: () => true }));

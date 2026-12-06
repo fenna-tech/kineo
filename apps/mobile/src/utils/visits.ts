@@ -1,4 +1,4 @@
-import type { Invoice, InvoiceStatus, Visit } from "@kineo/shared";
+import { newestVisitFirst, type Invoice, type InvoiceStatus, type Visit } from "@kineo/shared";
 
 const longDate = new Intl.DateTimeFormat("en-CA", {
   weekday: "short",
@@ -18,12 +18,7 @@ export function patientVisits<V extends Pick<Visit, "patientId" | "visitDate" | 
   visits: readonly V[],
   patientId: string,
 ): V[] {
-  return visits
-    .filter((visit) => visit.patientId === patientId)
-    .toSorted((a, b) => {
-      if (a.visitDate !== b.visitDate) return a.visitDate < b.visitDate ? 1 : -1;
-      return Date.parse(b.createdAt) - Date.parse(a.createdAt);
-    });
+  return visits.filter((visit) => visit.patientId === patientId).toSorted(newestVisitFirst);
 }
 
 /** Where a visit stands: not on an invoice yet, or its invoice's status. */

@@ -15,14 +15,15 @@ import {
   patientFieldGroupSchema,
   personTermSchema,
   personWords,
-  resolvedFieldGroups,
-  resolvedPersonTerm,
-  type BillingPayer,
   type InvoiceFrequency,
   type PatientFieldGroup,
   type PersonTerm,
   type PracticeCustomField,
-  type PracticeSettings,
+  practiceProfileDraftOf,
+  samePracticeProfileDraft,
+  type PracticeProfileDraft,
+  FREQUENCIES,
+  FREQUENCY_LABELS,
 } from "@kineo/shared";
 import { useState, type FormEvent } from "react";
 import { PendingButton } from "../components/PendingButton";
@@ -36,46 +37,6 @@ const FIELD_HINTS: Partial<Record<PatientFieldGroup, string>> = {
   reason: "Never on invoices",
 };
 
-const FREQUENCIES: readonly { key: InvoiceFrequency; label: string }[] = [
-  { key: "per_visit", label: "Per visit" },
-  { key: "monthly", label: "Monthly" },
-  { key: "fortnightly", label: "Fortnightly" },
-];
-
-/** What the page edits. Words and fields are always shown as chosen, never as "default". */
-interface ProfileDraft {
-  personTerm: PersonTerm;
-  fieldGroups: readonly PatientFieldGroup[];
-  customFields: readonly PracticeCustomField[];
-  billingPayers: readonly BillingPayer[];
-  invoiceFrequency: InvoiceFrequency;
-}
-
-function draftFrom(settings: PracticeSettings): ProfileDraft {
-  return {
-    personTerm: resolvedPersonTerm(settings),
-    // One-off details always show, so "custom" isn't a choice here.
-    fieldGroups: resolvedFieldGroups(settings).filter((group) => group !== "custom"),
-    customFields: settings.customFields,
-    billingPayers: settings.billingPayers,
-    invoiceFrequency: settings.invoiceFrequency,
-  };
-}
-
-function sameGroups(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((item) => b.includes(item));
-}
-
-function sameDraft(a: ProfileDraft, b: ProfileDraft): boolean {
-  return (
-    a.personTerm === b.personTerm &&
-    sameGroups(a.fieldGroups, b.fieldGroups) &&
-    JSON.stringify(a.customFields) === JSON.stringify(b.customFields) &&
-    sameGroups(a.billingPayers, b.billingPayers) &&
-    a.invoiceFrequency === b.invoiceFrequency
-  );
-}
-
 /**
  * Settings › Practice profile: what people are called, which fields each person has,
  * the practice's own fields and how invoices are made by default. Turning a field off
@@ -84,11 +45,11 @@ function sameDraft(a: ProfileDraft, b: ProfileDraft): boolean {
 export function PracticeProfile() {
   const store = useStore();
   const { settings } = usePracticeData();
-  const [saved, setSaved] = useState<ProfileDraft>(() => draftFrom(settings));
-  const [draft, setDraft] = useState<ProfileDraft>(saved);
+  const [saved, setSaved] = useState<PracticeProfileDraft>(() => practiceProfileDraftOf(settings));
+  const [draft, setDraft] = useState<PracticeProfileDraft>(saved);
   const [saving, setSaving] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
-  const isDirty = !sameDraft(draft, saved);
+  const isDirty = !samePracticeProfileDraft(draft, saved);
   const words = personWords(draft.personTerm);
 
   function toggleGroup(group: PatientFieldGroup, on: boolean) {
@@ -139,7 +100,7 @@ export function PracticeProfile() {
         invoiceFrequency: draft.invoiceFrequency,
         draftDay: settings.draftDay,
       });
-      const next = draftFrom(result);
+      const next = practiceProfileDraftOf(result);
       setSaved(next);
       setDraft(next);
       notify("Practice profile saved");
@@ -334,13 +295,13 @@ export function PracticeProfile() {
             disallowEmptySelection
             selectedKeys={new Set<InvoiceFrequency>([draft.invoiceFrequency])}
             onSelectionChange={(keys) => {
-              const chosen = FREQUENCIES.find(({ key }) => key === [...keys][0]);
-              if (chosen) setDraft((current) => ({ ...current, invoiceFrequency: chosen.key }));
+              const chosen = FREQUENCIES.find((key) => key === [...keys][0]);
+              if (chosen) setDraft((current) => ({ ...current, invoiceFrequency: chosen }));
             }}
           >
-            {FREQUENCIES.map(({ key, label }) => (
+            {FREQUENCIES.map((key) => (
               <ToggleButton key={key} id={key} className="min-h-11">
-                {label}
+                {FREQUENCY_LABELS[key]}
               </ToggleButton>
             ))}
           </ToggleButtonGroup>

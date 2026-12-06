@@ -6,6 +6,7 @@ import {
   profileFieldHint,
   type ProfileFieldKey,
   type ProfileFields,
+  profileFieldsOf,
 } from "@kineo/shared";
 import { useState, type FormEvent } from "react";
 import { PendingButton } from "../components/PendingButton";
@@ -14,21 +15,11 @@ import { notify, notifyError } from "../components/Toasts";
 import { userMessage } from "../components/userMessage";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
 
-function pickFields(profile: ProfileFields): ProfileFields {
-  return {
-    fullName: profile.fullName,
-    title: profile.title,
-    clinicName: profile.clinicName,
-    address: profile.address,
-    phone: profile.phone,
-  };
-}
-
 /** Settings › Your profile: five details, each with whether it appears on invoices. */
 export function Profile() {
   const store = useStore();
   const { profile } = usePracticeData();
-  const [fields, setFields] = useState<ProfileFields>(() => pickFields(profile));
+  const [fields, setFields] = useState<ProfileFields>(() => profileFieldsOf(profile));
   const [saving, setSaving] = useState(false);
   // Errors appear after the first save attempt, then update as you type.
   const [showErrors, setShowErrors] = useState(false);
@@ -54,7 +45,7 @@ export function Profile() {
     setSaving(true);
     try {
       const saved = await store.saveProfile(fields);
-      setFields(pickFields(saved));
+      setFields(profileFieldsOf(saved));
       setShowErrors(false);
       notify("Profile saved");
     } catch (caught) {

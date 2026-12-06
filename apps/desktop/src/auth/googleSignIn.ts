@@ -1,6 +1,5 @@
-import { fullNameFrom, ssoOutcome, type SsoOutcome } from "@kineo/shared";
+import { fullNameFrom, ssoOutcome, type SsoOutcome, rememberSignUpName } from "@kineo/shared";
 import { invoke } from "@tauri-apps/api/core";
-import { rememberSignUpName } from "./signUpName";
 
 /**
  * Where Google (through Clerk) sends the browser back to: a page on Kineō's website

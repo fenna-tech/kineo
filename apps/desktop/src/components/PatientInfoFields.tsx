@@ -3,64 +3,13 @@ import { Button, FieldError, Input, Label, Switch, TextField } from "@heroui/rea
 import {
   MAX_PARENT_NAMES,
   MAX_PATIENT_CUSTOM_DETAILS,
-  type Patient,
+  patientDetailsErrorRow,
   type PatientFieldGroup,
   type PatientCustomDetailInput,
   type PatientDetailsErrorField,
   type PatientDetailsErrors,
+  type PatientInfo,
 } from "@kineo/shared";
-
-/** The patient information below the name and reason for visit, as the form holds it. */
-export interface PatientInfo {
-  isChild: boolean;
-  /** At least one entry, so a child always shows one parent field. */
-  parentNames: string[];
-  parentNamesOnInvoice: boolean;
-  email: string;
-  emailOnInvoice: boolean;
-  phone: string;
-  phoneOnInvoice: boolean;
-  customDetails: PatientCustomDetailInput[];
-}
-
-/** A new patient's information: nothing filled in, nothing shown on invoices. */
-export function emptyPatientInfo(): PatientInfo {
-  return {
-    isChild: false,
-    parentNames: [""],
-    parentNamesOnInvoice: false,
-    email: "",
-    emailOnInvoice: false,
-    phone: "",
-    phoneOnInvoice: false,
-    customDetails: [],
-  };
-}
-
-/** A saved patient's information, ready to edit. */
-export function patientInfoOf(patient: Patient): PatientInfo {
-  return {
-    isChild: patient.isChild,
-    parentNames: patient.parentNames.length > 0 ? [...patient.parentNames] : [""],
-    parentNamesOnInvoice: patient.parentNamesOnInvoice,
-    email: patient.email,
-    emailOnInvoice: patient.emailOnInvoice,
-    phone: patient.phone,
-    phoneOnInvoice: patient.phoneOnInvoice,
-    customDetails: patient.customDetails.map((detail) => ({ ...detail })),
-  };
-}
-
-/** The errors with `field`'s cleared, once it has been edited. */
-export function withoutError(
-  errors: PatientDetailsErrors,
-  field: PatientDetailsErrorField,
-): PatientDetailsErrors {
-  if (errors[field] === undefined) return errors;
-  const next = { ...errors };
-  delete next[field];
-  return next;
-}
 
 /** A small "Show on invoice" switch for a field's label row (the Profile pattern). */
 function ShowOnInvoice({
@@ -85,21 +34,7 @@ function ShowOnInvoice({
   );
 }
 
-/** Which row an error belongs under: the first blank one, or the first repeated label. */
-function errorRow(rows: readonly string[][], message: string | undefined): number | null {
-  if (message === undefined) return null;
-  const blank = rows.findIndex((values) => values.some((value) => value.trim() === ""));
-  if (blank !== -1) return blank;
-  const seen = new Set<string>();
-  for (const [index, values] of rows.entries()) {
-    const key = (values[0] ?? "").trim().toLowerCase();
-    if (seen.has(key)) return index;
-    seen.add(key);
-  }
-  return rows.length - 1;
-}
-
-function GroupError({ message }: { message: string | undefined }) {
+export function GroupError({ message }: { message: string | undefined }) {
   if (message === undefined) return null;
   return (
     <p role="alert" className="inline-flex items-center gap-1 text-sm text-danger">
@@ -137,11 +72,11 @@ export function PatientInfoFields({
   const emailLabel = `${value.isChild ? "Parent email" : "Email"}${optional}`;
   const phoneLabel = `${value.isChild ? "Parent phone" : "Phone"}${optional}`;
 
-  const parentErrorRow = errorRow(
+  const parentErrorRow = patientDetailsErrorRow(
     value.parentNames.map((name) => [name]),
     errors.parentNames,
   );
-  const detailErrorRow = errorRow(
+  const detailErrorRow = patientDetailsErrorRow(
     value.customDetails.map((detail) => [detail.label, detail.value]),
     errors.customDetails,
   );

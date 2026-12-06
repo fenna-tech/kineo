@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { renderHook } from "@testing-library/react-native";
 import { useGoogleSignIn } from "./google-sign-in";
-import { takeSignUpName } from "./sign-up-name";
+import { takeSignUpName } from "@kineo/shared";
 
 type SignUpLike = {
   id?: string;

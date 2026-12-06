@@ -1,9 +1,8 @@
-import { profileWithSignUpName } from "@kineo/shared";
+import { profileWithSignUpName, takeSignUpName } from "@kineo/shared";
 import { useToast } from "@/components/toast";
 import { useEffect } from "react";
 import { usePracticeDataIfReady, usePracticeWriter } from "@/data/practice-data";
 import { userMessage } from "@/utils/user-message";
-import { takeSignUpName } from "./sign-up-name";
 
 /**
  * After creating an account on this phone: once the practice has been read, the full

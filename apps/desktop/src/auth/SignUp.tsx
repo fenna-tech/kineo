@@ -6,10 +6,10 @@ import {
   signUpProblems,
   type SignUpError,
   type SignUpErrorField,
+  rememberSignUpName,
 } from "@kineo/shared";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AuthBack, AuthCard, AuthHeading, OrDivider } from "./AuthCard";
-import { rememberSignUpName } from "./signUpName";
 import { TermsAgreement } from "./TermsAgreement";
 
 type Step = "details" | "code";

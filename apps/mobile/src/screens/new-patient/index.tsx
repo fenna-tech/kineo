@@ -1,23 +1,21 @@
 import {
+  emptyPatientInfo,
   patientDetailsErrors,
   personWords,
   resolvedFieldGroups,
   resolvedPersonTerm,
   withPracticeFields,
   withoutEmptyPracticeFields,
+  withoutError,
   type PatientDetailsErrors,
+  type PatientInfo,
 } from "@kineo/shared";
 import { router } from "expo-router";
 import { FieldError, Input, type InputRef, Label, TextField } from "heroui-native";
 import { useToast } from "@/components/toast";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import {
-  PatientInfoFields,
-  emptyPatientInfo,
-  withoutError,
-  type PatientInfo,
-} from "@/components/patient-info-fields";
+import { PatientInfoFields } from "@/components/patient-info-fields";
 import { PendingButton } from "@/components/pending-button";
 import { Screen } from "@/components/screen";
 import { FormSkeleton } from "@/components/skeletons";

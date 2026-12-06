@@ -1,9 +1,11 @@
 import {
-  personWords,
+  billingPayerSchema,
+  invoiceFrequencySchema,
   type BillingPayer,
   type InvoiceFrequency,
   type PersonTerm,
-} from "@kineo/shared";
+} from "./profiles";
+import { personWords } from "./terms";
 
 export const FREQUENCY_LABELS: Record<InvoiceFrequency, string> = {
   per_visit: "Per visit",
@@ -11,8 +13,8 @@ export const FREQUENCY_LABELS: Record<InvoiceFrequency, string> = {
   fortnightly: "Fortnightly",
 };
 
-export const FREQUENCIES: readonly InvoiceFrequency[] = ["per_visit", "monthly", "fortnightly"];
-export const PAYERS: readonly BillingPayer[] = ["patient", "family", "funder", "facility"];
+export const FREQUENCIES: readonly InvoiceFrequency[] = invoiceFrequencySchema.options;
+export const PAYERS: readonly BillingPayer[] = billingPayerSchema.options;
 
 /** The payer's checkbox label; "patient" reads as the practice's own word for the person. */
 export function payerLabel(payer: BillingPayer, term: PersonTerm): string {

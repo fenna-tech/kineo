@@ -1,9 +1,8 @@
-import { profileWithSignUpName } from "@kineo/shared";
+import { profileWithSignUpName, takeSignUpName } from "@kineo/shared";
 import { useEffect, useSyncExternalStore } from "react";
 import { userMessage } from "../components/userMessage";
 import { notifyError } from "../components/Toasts";
 import { useStore } from "../data/PracticeStoreProvider";
-import { takeSignUpName } from "./signUpName";
 
 /**
  * After creating an account on this computer: once the practice has been read, the

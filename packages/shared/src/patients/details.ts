@@ -175,3 +175,62 @@ export function invoicePatientDetails(
 
   return details;
 }
+
+/** The patient information below the name and reason for visit, as a form holds it. */
+export type PatientInfo = Omit<NormalisedPatientDetails, "fullName">;
+
+/** A new patient's information: nothing filled in, nothing shown on invoices. */
+export function emptyPatientInfo(): PatientInfo {
+  return {
+    isChild: false,
+    parentNames: [""],
+    parentNamesOnInvoice: false,
+    email: "",
+    emailOnInvoice: false,
+    phone: "",
+    phoneOnInvoice: false,
+    customDetails: [],
+  };
+}
+
+/** A saved patient's information, ready to edit. At least one parent entry, so a child always shows one field. */
+export function patientInfoOf(patient: Patient): PatientInfo {
+  return {
+    isChild: patient.isChild,
+    parentNames: patient.parentNames.length > 0 ? [...patient.parentNames] : [""],
+    parentNamesOnInvoice: patient.parentNamesOnInvoice,
+    email: patient.email,
+    emailOnInvoice: patient.emailOnInvoice,
+    phone: patient.phone,
+    phoneOnInvoice: patient.phoneOnInvoice,
+    customDetails: patient.customDetails.map((detail) => ({ ...detail })),
+  };
+}
+
+/** The errors with `field`'s cleared, once it has been edited. */
+export function withoutError(
+  errors: PatientDetailsErrors,
+  field: PatientDetailsErrorField,
+): PatientDetailsErrors {
+  if (errors[field] === undefined) return errors;
+  const next = { ...errors };
+  delete next[field];
+  return next;
+}
+
+/** Which form row an error belongs under: the first blank one, or the first repeated label. */
+export function patientDetailsErrorRow(
+  rows: readonly string[][],
+  message: string | undefined,
+): number | null {
+  if (message === undefined) return null;
+  const blank = rows.findIndex((values) => values.some((value) => value.trim() === ""));
+  if (blank !== -1) return blank;
+  const seen = new Set<string>();
+  for (const [index, values] of rows.entries()) {
+    const key = (values[0] ?? "").trim().toLowerCase();
+    if (seen.has(key)) return index;
+    seen.add(key);
+  }
+  return rows.length - 1;
+}

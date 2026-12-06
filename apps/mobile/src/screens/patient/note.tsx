@@ -14,7 +14,8 @@ import {
   type NoteTemplateSection,
   type Visit,
   type VisitItemDraft,
-  type VisitSections,
+  writtenSections,
+  type SectionValues,
 } from "@kineo/shared";
 import { router } from "expo-router";
 import { BottomSheet, Button, FieldError, Input, Label, TextField } from "heroui-native";
@@ -34,9 +35,6 @@ import { userMessage } from "@/utils/user-message";
 import { visitStatus } from "@/utils/visits";
 import { AcceptSuggestion, GhostText, useNoteSuggestion } from "./note-suggestion";
 import { draftsFromItems, VisitItemsPicker } from "./visit-items";
-
-/** What a section holds while it's being written: text, one choice, or several. */
-type SectionValues = Record<string, string | string[]>;
 
 /** The key in the template sheet for a plain note. */
 export const BLANK_TEMPLATE_KEY = "blank";
@@ -59,23 +57,6 @@ export function startingTemplate(templates: readonly NoteTemplate[]): string | n
 /** The time of a saved timestamp, "09:12". */
 function timeOf(timestamp: string): string {
   return formatEdited(timestamp).replace(/^Edited /, "");
-}
-
-/** The sections worth saving: text that isn't empty, a choice made, or ticked options. */
-function writtenSections(
-  template: Pick<NoteTemplate, "sections">,
-  values: SectionValues,
-): NonNullable<VisitSections> {
-  const written: NonNullable<VisitSections> = {};
-  for (const section of template.sections) {
-    const value = values[section.id];
-    if (typeof value === "string") {
-      if (value.trim() !== "") written[section.id] = value;
-    } else if (Array.isArray(value) && value.length > 0) {
-      written[section.id] = value;
-    }
-  }
-  return written;
 }
 
 /** The suggestion showing in the focused section, and how to accept it. */

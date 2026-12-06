@@ -65,6 +65,7 @@ export {
 export type { InvoiceLocks } from "./invoices/status";
 export { addVisitToInvoice, removeVisitFromInvoice, uninvoicedVisits } from "./invoices/visits";
 export {
+  newestVisitFirst,
   continueLabel,
   pickedVisitIds,
   readyPatients,
@@ -95,6 +96,7 @@ export {
   isProfileComplete,
   profileErrors,
   profileFieldHint,
+  profileFieldsOf,
   profileWithSignUpName,
 } from "./profile/rules";
 export type { ProfileFieldError, ProfileFieldKey, ProfileFields } from "./profile/rules";
@@ -110,9 +112,13 @@ export {
   MAX_PATIENT_EMAIL_LENGTH,
   MAX_PATIENT_PHONE_LENGTH,
   PATIENT_EMAIL_PATTERN,
+  emptyPatientInfo,
   invoicePatientDetails,
   normalisePatientDetails,
+  patientDetailsErrorRow,
   patientDetailsErrors,
+  patientInfoOf,
+  withoutError,
 } from "./patients/details";
 export type {
   InvoicePatientDetailsSource,
@@ -121,8 +127,10 @@ export type {
   PatientDetailsErrorField,
   PatientDetailsErrors,
   PatientDetailsInput,
+  PatientInfo,
 } from "./patients/details";
 export {
+  ageOn,
   formatDayMonth,
   formatDayMonthYear,
   formatEdited,
@@ -137,6 +145,7 @@ export { countLabel, todoCounts } from "./home/todo";
 export type { TodoCounts } from "./home/todo";
 export { LOGO_TYPES, MAX_LOGO_BYTES, logoFileError } from "./style/logo";
 export { signInError } from "./auth/signInErrors";
+export { rememberSignUpName, takeSignUpName } from "./auth/signUpName";
 export { clerkErrorDetails } from "./auth/clerkErrorDetails";
 export { SIGN_IN_UNFINISHED, signInNextStep } from "./auth/signInNextStep";
 export type { SignInNextStep, SignInProgress } from "./auth/signInNextStep";
@@ -262,13 +271,16 @@ export {
   personTermSchema,
   practiceCustomFieldSchema,
   practiceCustomFieldsSchema,
+  practiceProfileDraftOf,
   resolvedFieldGroups,
   resolvedPersonTerm,
+  samePracticeProfileDraft,
   withPracticeFields,
   withoutEmptyPracticeFields,
 } from "./practice/profiles";
 export type {
   BillingPayer,
+  PracticeProfileDraft,
   InvoiceFrequency,
   PatientFieldGroup,
   PersonTerm,
@@ -276,6 +288,7 @@ export type {
   ProfileSettingsInput,
 } from "./practice/profiles";
 export { noteWords, personCopy, personWords } from "./practice/terms";
+export { FREQUENCIES, FREQUENCY_LABELS, PAYERS, ordinal, payerLabel } from "./practice/copy";
 export type { NoteWords, PersonWords } from "./practice/terms";
 export {
   MAX_CONTACTS,
@@ -297,9 +310,11 @@ export {
   noteTemplateSectionsSchema,
   sectionsToNoteText,
   visitSectionsSchema,
+  writtenSections,
 } from "./practice/templates";
 export type {
   BuiltInTemplate,
+  SectionValues,
   NoteSectionKind,
   NoteTemplate,
   NoteTemplateSection,

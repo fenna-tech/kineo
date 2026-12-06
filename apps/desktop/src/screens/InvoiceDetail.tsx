@@ -18,20 +18,11 @@ import { PendingButton } from "../components/PendingButton";
 import { Screen } from "../components/Screen";
 import { StatusTag } from "../components/StatusTag";
 import { notify, notifyError } from "../components/Toasts";
-import { userMessage } from "../components/userMessage";
+import { attempt, userMessage } from "../components/userMessage";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
 import { InvoiceFrame } from "../invoice/InvoiceFrame";
 import { downloadInvoicePdf, useClearPrintedInvoice } from "../invoice/printInvoice";
 import { useInvoiceHtml } from "../invoice/useInvoiceHtml";
-
-/** Runs a change, turning a refused one into an error toast that says what to do. */
-function attempt(change: () => Promise<unknown>): void {
-  change().catch((caught: unknown) => {
-    const message = userMessage(caught);
-    if (message === null) throw caught;
-    notifyError(message);
-  });
-}
 
 const DAY_MS = 86_400_000;
 

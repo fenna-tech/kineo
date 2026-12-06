@@ -18,10 +18,16 @@ export function uninvoicedVisitsFor<V extends PickerVisit>(
 ): V[] {
   return visits
     .filter((visit) => visit.patientId === patientId && visit.invoiceId === null)
-    .toSorted((a, b) => {
-      if (a.visitDate !== b.visitDate) return a.visitDate < b.visitDate ? 1 : -1;
-      return Date.parse(b.createdAt) - Date.parse(a.createdAt) || (a.id < b.id ? -1 : 1);
-    });
+    .toSorted((a, b) => newestVisitFirst(a, b) || (a.id < b.id ? -1 : 1));
+}
+
+/** Sorts visits newest first; same-day visits by when they were created, latest first. */
+export function newestVisitFirst(
+  a: Pick<PickerVisit, "visitDate" | "createdAt">,
+  b: Pick<PickerVisit, "visitDate" | "createdAt">,
+): number {
+  if (a.visitDate !== b.visitDate) return a.visitDate < b.visitDate ? 1 : -1;
+  return Date.parse(b.createdAt) - Date.parse(a.createdAt);
 }
 
 /**

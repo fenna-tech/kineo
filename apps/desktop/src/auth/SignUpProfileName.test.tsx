@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DemoPracticeStore } from "../data/demoPracticeStore";
 import { PracticeStoreProvider } from "../data/PracticeStoreProvider";
 import { createDemoState, DemoStore } from "../data/store";
-import { rememberSignUpName, takeSignUpName } from "./signUpName";
+import { rememberSignUpName, takeSignUpName } from "@kineo/shared";
 import { SignUpProfileName } from "./SignUpProfileName";
 
 /** A made-up practice whose profile has no full name yet, as a new account's hasn't. */
