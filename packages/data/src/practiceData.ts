@@ -43,7 +43,7 @@ import type {
   VisitRow,
 } from "./schema";
 
-/** Everything the screens show, in the same shape as the desktop demo store. */
+/** Everything the screens show. */
 export interface PracticeData {
   patients: Patient[];
   visits: Visit[];

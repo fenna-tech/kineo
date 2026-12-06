@@ -1,7 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 // Made-up demo patients.
 const morgan = "5eed0000-0000-4000-8000-000000000201";
@@ -23,9 +24,9 @@ afterEach(() => {
 const card = () => within(screen.getByRole("region", { name: /^(Today|Visit on)/ }));
 
 /** A store where `patientId` already has a note saved today. */
-function storeWithTodaysNote(patientId: string, note = "Morning session.") {
-  const store = new DemoStore(createDemoState());
-  const visit = store.saveVisit(patientId, note);
+async function storeWithTodaysNote(patientId: string, note = "Morning session.") {
+  const store = new TestStore();
+  const visit = await store.saveVisit(patientId, note);
   return { store, visit };
 }
 
@@ -115,7 +116,7 @@ describe("PatientNote: saving a new note", () => {
     await user.click(card().getByRole("button", { name: "Save note" }));
 
     expect(await screen.findByText("Note saved")).toBeTruthy();
-    const saved = store.getState().visits.at(-1);
+    const saved = store.getState().visits[0];
     expect(saved).toMatchObject({
       patientId: morgan,
       visitDate: "2026-11-12",
@@ -133,7 +134,7 @@ describe("PatientNote: saving a new note", () => {
     await user.type(card().getByRole("textbox", { name: "Note" }), "Made-up plain note.");
     await user.click(card().getByRole("button", { name: "Save note" }));
     await screen.findByText("Note saved");
-    expect(store.getState().visits.at(-1)).toMatchObject({
+    expect(store.getState().visits[0]).toMatchObject({
       note: "Made-up plain note.",
       templateId: null,
       sections: null,
@@ -178,7 +179,7 @@ describe("PatientNote: saving a new note", () => {
     await user.click(card().getByRole("button", { name: "Save note" }));
 
     expect(await screen.findByText("Note saved")).toBeTruthy();
-    expect(store.getState().visits.at(-1)?.visitDate).toBe("2026-11-11");
+    expect(store.getState().visits[0]?.visitDate).toBe("2026-11-11");
   });
 
   it("won't save a note dated after today, and says so at the date", async () => {
@@ -197,7 +198,7 @@ describe("PatientNote: saving a new note", () => {
 
 describe("PatientNote: choices", () => {
   it("saves a chip and ticked boxes from a care home template", async () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const care = {
       ...(state.noteTemplates[0] ??
         (() => {
@@ -217,7 +218,7 @@ describe("PatientNote: choices", () => {
         { id: "notes", label: "Notes", kind: "text" as const },
       ],
     };
-    const store = new DemoStore({ ...state, noteTemplates: [care] });
+    const store = new TestStore({ ...state, noteTemplates: [care] });
     const { user } = renderApp(`/patients/${morgan}/note`, store);
 
     const settled = card().getByRole("radio", { name: "Settled" });
@@ -231,17 +232,17 @@ describe("PatientNote: choices", () => {
     await user.click(card().getByRole("button", { name: "Save note" }));
 
     await screen.findByText("Note saved");
-    expect(store.getState().visits.at(-1)?.sections).toEqual({
+    expect(store.getState().visits[0]?.sections).toEqual({
       mood: "Anxious",
       care: ["Oral care"],
     });
   });
 
   it("calls it a note whatever people are called", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     renderApp(
       `/patients/${morgan}/note`,
-      new DemoStore({ ...state, settings: { ...state.settings, personTerm: "resident" } }),
+      new TestStore({ ...state, settings: { ...state.settings, personTerm: "resident" } }),
     );
     expect(card().getByRole("button", { name: "Save note" })).toBeTruthy();
   });
@@ -249,7 +250,7 @@ describe("PatientNote: choices", () => {
 
 describe("PatientNote: today already has a note", () => {
   it("shows the saved note, and Add to note appends without a second visit", async () => {
-    const { store, visit } = storeWithTodaysNote(morgan);
+    const { store, visit } = await storeWithTodaysNote(morgan);
     const { user, router } = renderApp(`/patients/${morgan}/note`, store);
     const before = store.getState().visits.length;
     expect(card().getByText("Morning session.")).toBeTruthy();
@@ -266,7 +267,7 @@ describe("PatientNote: today already has a note", () => {
   });
 
   it("replaces the note when Replace note is chosen", async () => {
-    const { store, visit } = storeWithTodaysNote(morgan);
+    const { store, visit } = await storeWithTodaysNote(morgan);
     const { user } = renderApp(`/patients/${morgan}/note`, store);
     await user.type(card().getByRole("textbox", { name: "Added now" }), "Rewritten.");
     await user.click(card().getByRole("radio", { name: "Replace note" }));
@@ -276,21 +277,21 @@ describe("PatientNote: today already has a note", () => {
   });
 
   it("asks for text before adding", async () => {
-    const { store } = storeWithTodaysNote(morgan);
+    const { store } = await storeWithTodaysNote(morgan);
     const { user } = renderApp(`/patients/${morgan}/note`, store);
     await user.click(card().getByRole("button", { name: "Add to note" }));
     expect((await screen.findByRole("alert")).textContent).toBeTruthy();
   });
 
-  it("doesn't offer templates or items there", () => {
-    const { store } = storeWithTodaysNote(morgan);
+  it("doesn't offer templates or items there", async () => {
+    const { store } = await storeWithTodaysNote(morgan);
     renderApp(`/patients/${morgan}/note`, store);
     expect(screen.queryByRole("button", { name: /^Template, / })).toBeNull();
     expect(card().queryByRole("button", { name: "Add item" })).toBeNull();
   });
 
   it("can still edit today's visit as a structured note from Earlier visits", async () => {
-    const { store, visit } = storeWithTodaysNote(morgan);
+    const { store, visit } = await storeWithTodaysNote(morgan);
     renderApp(`/patients/${morgan}/note?visit=${visit.id}`, store);
     expect(card().getByRole("button", { name: "Save note" })).toBeTruthy();
     expect(card().queryByRole("textbox", { name: "Added now" })).toBeNull();
@@ -368,7 +369,7 @@ describe("PatientNote: editing a visit", () => {
   });
 
   it("is read-only once the invoice is paid", () => {
-    const paid = createDemoState().visits.find(
+    const paid = createDemoPractice().visits.find(
       (v) => v.patientId === morgan && v.visitDate === "2026-10-01",
     );
     if (!paid) throw new Error("No paid demo visit");
@@ -390,7 +391,7 @@ describe("PatientNote: visit items", () => {
     expect(card().getByText("$120.00")).toBeTruthy();
     await user.click(card().getByRole("button", { name: "Save note" }));
     await screen.findByText("Note saved");
-    const saved = store.getState().visits.at(-1);
+    const saved = store.getState().visits[0];
     const items = store.getState().visitItems.filter((item) => item.visitId === saved?.id);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
@@ -416,7 +417,7 @@ describe("PatientNote: visit items", () => {
   });
 
   it("points to the price list when it is empty", () => {
-    const store = new DemoStore({ ...createDemoState(), priceItems: [] });
+    const store = new TestStore({ ...createDemoPractice(), priceItems: [] });
     renderApp(`/patients/${morgan}/note`, store);
     expect(
       card().getByText(/Add items to your price list to bill them with a note\./),
@@ -428,7 +429,7 @@ describe("PatientNote: visit items", () => {
   });
 
   it("leaves items alone when replacing today's note", async () => {
-    const { store, visit } = storeWithTodaysNote(morgan);
+    const { store, visit } = await storeWithTodaysNote(morgan);
     const { user } = renderApp(`/patients/${morgan}/note`, store);
     await user.type(card().getByRole("textbox", { name: "Added now" }), "Rewritten.");
     await user.click(card().getByRole("radio", { name: "Replace note" }));

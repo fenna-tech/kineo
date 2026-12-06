@@ -2,21 +2,20 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Visit } from "@kineo/shared";
 import { describe, expect, it, vi } from "vitest";
-import { DemoPracticeStore } from "../data/demoPracticeStore";
 import { PracticeStoreProvider } from "../data/PracticeStoreProvider";
-import { DemoStore, createDemoState } from "../data/store";
 import { ToastHost } from "./Toasts";
 import { VisitActions } from "./VisitActions";
+import { TestStore } from "../test/testStore";
 
-function setup(pick: (visits: Visit[], store: DemoStore) => Visit | undefined) {
-  const store = new DemoStore(createDemoState());
+function setup(pick: (visits: Visit[], store: TestStore) => Visit | undefined) {
+  const store = new TestStore();
   const visit = pick(store.getState().visits, store);
   if (!visit) throw new Error("No matching demo visit");
   const onEdit = vi.fn<() => void>();
   const onChangeDate = vi.fn<() => void>();
   const user = userEvent.setup();
   render(
-    <PracticeStoreProvider store={new DemoPracticeStore(store)}>
+    <PracticeStoreProvider store={store}>
       <VisitActions visit={visit} onEdit={onEdit} onChangeDate={onChangeDate} />
       <ToastHost />
     </PracticeStoreProvider>,
@@ -28,7 +27,7 @@ const open = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole("button", { name: "Visit actions" }));
 
 const uninvoiced = (visits: Visit[]) => visits.find((v) => v.invoiceId === null);
-const onInvoiceWithStatus = (status: string) => (visits: Visit[], store: DemoStore) =>
+const onInvoiceWithStatus = (status: string) => (visits: Visit[], store: TestStore) =>
   visits.find(
     (v) => store.getState().invoices.find((i) => i.id === v.invoiceId)?.status === status,
   );
@@ -58,7 +57,11 @@ describe("VisitActions", () => {
     expect(store.getState().visits).toHaveLength(count - 1);
     await user.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(store.getState().visits).toHaveLength(count));
-    expect(store.getState().visits.find((v) => v.id === visit.id)).toEqual(visit);
+    // Putting it back counts as a change, so it has a new updated time.
+    expect(store.getState().visits.find((v) => v.id === visit.id)).toEqual({
+      ...visit,
+      updatedAt: expect.any(String),
+    });
   });
 
   it("disables change date and delete, with a reason, on a sent invoice's visit", async () => {

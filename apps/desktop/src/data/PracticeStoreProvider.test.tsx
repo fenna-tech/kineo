@@ -1,8 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DemoPracticeStore } from "./demoPracticeStore";
 import { PracticeGate, PracticeStoreProvider, usePracticeData } from "./PracticeStoreProvider";
-import { DemoStore } from "./store";
+import type { PracticeStore } from "./practiceStore";
+import { TestStore, withChanges } from "../test/testStore";
 
 function PatientCount() {
   return <p>{usePracticeData().patients.length} patients</p>;
@@ -14,21 +14,21 @@ const skeleton = (showBlocks: boolean) => (
   </main>
 );
 
-/** The demo store, but with no data until `read()` is called. */
+/** The test store, but with no data until `read()` is called. */
 function storeNotReadYet() {
-  const demo = new DemoStore();
+  const demo = new TestStore();
   const listeners = new Set<() => void>();
   let ready = false;
-  class NotReadYet extends DemoPracticeStore {
-    override getState = () => (ready ? demo.getState() : null);
-    override subscribe = (listener: () => void) => {
+  const store: PracticeStore = withChanges(demo, {
+    getState: () => (ready ? demo.getState() : null),
+    subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
-    };
-  }
+    },
+  });
   return {
     demo,
-    store: new NotReadYet(demo),
+    store,
     read: () => {
       act(() => {
         ready = true;
@@ -94,9 +94,9 @@ describe("PracticeGate", () => {
   });
 
   it("shows the screen straight away when the data is already there", () => {
-    const demo = new DemoStore();
+    const demo = new TestStore();
     render(
-      <PracticeStoreProvider store={new DemoPracticeStore(demo)}>
+      <PracticeStoreProvider store={demo}>
         <PracticeGate skeleton={skeleton}>
           <PatientCount />
         </PracticeGate>

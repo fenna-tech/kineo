@@ -10,7 +10,7 @@ import { FEEDBACK_EMAIL } from "@kineo/shared";
 import { notifyError } from "../components/Toasts";
 import { deleteLogo, logoDataUrl, uploadLogo } from "./logos";
 import type { PracticeStore } from "./practiceStore";
-import { browserEnvironment } from "./store";
+import { browserEnvironment } from "./environment";
 
 /** The logo functions LiveStore uses, so tests can replace them. */
 export interface LogoFunctions {

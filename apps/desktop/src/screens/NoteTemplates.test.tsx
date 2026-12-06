@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 const PATH = "/settings/note-templates";
 
@@ -181,8 +182,8 @@ describe("Note templates", () => {
   });
 
   it("edits the choices of a choice section", async () => {
-    const state = createDemoState();
-    const store = new DemoStore({
+    const state = createDemoPractice();
+    const store = new TestStore({
       ...state,
       noteTemplates: state.noteTemplates.map((template, index) =>
         index === 0
@@ -210,7 +211,7 @@ describe("Note templates", () => {
   });
 
   it("says when there are no templates", () => {
-    renderApp(PATH, new DemoStore({ ...createDemoState(), noteTemplates: [] }));
+    renderApp(PATH, new TestStore({ ...createDemoPractice(), noteTemplates: [] }));
     expect(screen.getByText(/No templates yet\./)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save template" })).toBeNull();
   });

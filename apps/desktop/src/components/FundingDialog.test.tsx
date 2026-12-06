@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 // Made-up demo data: Casey has a funding (Autism Funding, 4821); Jordan has none.
 const casey = "5eed0000-0000-4000-8000-000000000202";
@@ -17,7 +18,7 @@ afterEach(() => {
 });
 
 /** Opens the dialog from a patient's Billing card. */
-async function openAdd(patientId = jordan, store = new DemoStore()) {
+async function openAdd(patientId = jordan, store = new TestStore()) {
   const ctx = renderApp(`/patients/${patientId}`, store);
   fireEvent.click(screen.getByRole("tab", { name: "Funding" }));
   const opener = screen.getByRole("button", { name: "Add funding" });
@@ -51,7 +52,7 @@ describe("Funding dialog", () => {
     await user.click(dialog.getByRole("button", { name: "Add funding" }));
 
     expect(await screen.findByText("Funding added")).toBeTruthy();
-    expect(store.getState().patientFundings.at(-1)).toMatchObject({
+    expect(store.getState().patientFundings.find((f) => f.patientId === jordan)).toMatchObject({
       patientId: jordan,
       detailValues: { "5eed0000-0000-4000-8000-000000000702": "4821" },
       periodStart: "2026-04-01",
@@ -115,7 +116,10 @@ describe("Funding dialog", () => {
     expect(await screen.findByText("Funding added")).toBeTruthy();
     const after = store.getState().patientFundings;
     expect(after.find((f) => f.id === before?.id)?.endedOn).toBe("2026-11-12");
-    expect(after.at(-1)).toMatchObject({ patientId: casey, endedOn: null });
+    expect(after.find((f) => f.id !== before?.id)).toMatchObject({
+      patientId: casey,
+      endedOn: null,
+    });
   });
 
   it("leaves the current funding alone when the tick is off", async () => {
@@ -165,7 +169,7 @@ describe("Funding dialog", () => {
   });
 
   it("says there are no funding types, with a link, and offers only Cancel", async () => {
-    const store = new DemoStore({ ...createDemoState(), fundingTypes: [], patientFundings: [] });
+    const store = new TestStore({ ...createDemoPractice(), fundingTypes: [], patientFundings: [] });
     const { user, router, dialog } = await openAdd(jordan, store);
     expect(
       dialog.getByText("You haven't made any funding types yet.", { exact: false }),

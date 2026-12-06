@@ -1,8 +1,9 @@
 import { formatDayMonth } from "@kineo/shared";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 // Made-up demo patients.
 const morgan = "5eed0000-0000-4000-8000-000000000201";
@@ -39,8 +40,8 @@ describe("Patient: header and notes", () => {
   });
 
   it("says when there are no visits yet", () => {
-    const state = createDemoState();
-    const store = new DemoStore({
+    const state = createDemoPractice();
+    const store = new TestStore({
       ...state,
       visits: state.visits.filter((v) => v.patientId !== jordan),
     });
@@ -120,16 +121,16 @@ describe("Patient: visits", () => {
     const longPaid =
       "Discharge summary:\nLumbar spine active range of motion fully restored without symptoms.\nIndependent home exercise program reviewed and cleared for full return to sports.";
 
-    const state = createDemoState();
+    const state = createDemoPractice();
     const sentInvoice = state.invoices.find((i) => i.status === "sent")?.id ?? null;
     const paidInvoice = state.invoices.find((i) => i.status === "paid")?.id ?? null;
 
-    const store = new DemoStore({
+    const store = new TestStore({
       ...state,
       visits: [
         {
           id: "5eed0000-0000-4000-8000-000000000491",
-          ownerId: "5eed0000-0000-4000-8000-000000000001",
+          ownerId: state.settings.ownerId,
           patientId: morgan,
           visitDate: "2026-11-04",
           note: longUninvoiced,
@@ -142,7 +143,7 @@ describe("Patient: visits", () => {
         },
         {
           id: "5eed0000-0000-4000-8000-000000000492",
-          ownerId: "5eed0000-0000-4000-8000-000000000001",
+          ownerId: state.settings.ownerId,
           patientId: morgan,
           visitDate: "2026-10-22",
           note: longSent,
@@ -155,7 +156,7 @@ describe("Patient: visits", () => {
         },
         {
           id: "5eed0000-0000-4000-8000-000000000493",
-          ownerId: "5eed0000-0000-4000-8000-000000000001",
+          ownerId: state.settings.ownerId,
           patientId: morgan,
           visitDate: "2026-10-01",
           note: longPaid,
@@ -235,7 +236,9 @@ describe("Patient: Create invoice", () => {
     // Creating the invoice is async; the screen moves on once it's done.
     expect(await screen.findByRole("heading", { level: 1, name: "INV-0004" })).toBeTruthy();
 
-    const invoice = store.getState().invoices.at(-1);
+    const invoice = store
+      .getState()
+      .invoices.find((i) => i.patientId === jordan && i.status === "draft");
     expect(invoice).toMatchObject({ patientId: jordan, status: "draft", number: 4 });
     const onIt = store.getState().visits.filter((v) => v.invoiceId === invoice?.id);
     expect(onIt).toHaveLength(2);
@@ -283,8 +286,8 @@ describe("Patient: Billing", () => {
   });
 
   it("starts the line with a capital when there's no period", () => {
-    const state = createDemoState();
-    const store = new DemoStore({
+    const state = createDemoPractice();
+    const store = new TestStore({
       ...state,
       patientFundings: state.patientFundings.map((f) => ({
         ...f,
@@ -327,10 +330,10 @@ describe("Patient: Billing", () => {
   });
 
   it("says you pick who to bill on each invoice when there are two fundings", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const [first] = state.patientFundings;
     if (!first) throw new Error("The demo has no patient funding.");
-    const store = new DemoStore({
+    const store = new TestStore({
       ...state,
       patientFundings: [
         first,
@@ -415,7 +418,7 @@ describe("Patient: Edit details", () => {
   });
 
   it("gives a draft billed to the patient the new name", async () => {
-    const store = new DemoStore(createDemoState());
+    const store = new TestStore();
     const draft = store.getState().invoices.find((invoice) => invoice.status === "draft");
     if (!draft) throw new Error("No demo draft");
     const { user } = renderApp(`/patients/${draft.patientId}`, store);
@@ -468,8 +471,8 @@ describe("Patient: Edit details, patient information", () => {
   });
 
   it("lets a patient added before these details existed save with them blank", async () => {
-    const demo = createDemoState();
-    const store = new DemoStore({
+    const demo = createDemoPractice();
+    const store = new TestStore({
       ...demo,
       patients: demo.patients.map((p) =>
         p.id === jordan ? { ...p, email: "", phone: "", detailsRequired: false } : p,
@@ -493,7 +496,7 @@ describe("Patient: Edit details, patient information", () => {
   });
 });
 
-function uninvoicedJordan(store: DemoStore) {
+function uninvoicedJordan(store: TestStore) {
   const visit = store.getState().visits.find((v) => v.patientId === jordan && v.invoiceId === null);
   if (!visit) throw new Error("No uninvoiced demo visit");
   return visit;
@@ -530,7 +533,11 @@ describe("Patient: correcting visits", () => {
 
     await user.click(screen.getByRole("button", { name: "Undo" }));
     await vi.waitFor(() => expect(store.getState().visits).toHaveLength(count));
-    expect(store.getState().visits.find((v) => v.id === visit.id)).toEqual(visit);
+    // Putting it back counts as a change, so it has a new updated time.
+    expect(store.getState().visits.find((v) => v.id === visit.id)).toEqual({
+      ...visit,
+      updatedAt: expect.any(String),
+    });
     expect(store.getState().visitItems.filter((item) => item.visitId === visit.id)).toHaveLength(
       itemCount,
     );

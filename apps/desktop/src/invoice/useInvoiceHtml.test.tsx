@@ -1,9 +1,9 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { createDemoState } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { useInvoiceHtml } from "./useInvoiceHtml";
 
-const state = createDemoState();
+const state = createDemoPractice();
 const data = {
   ...state,
   invoiceStyle: { ...state.invoiceStyle, footerLogoPath: "footer.png", logoPath: null },

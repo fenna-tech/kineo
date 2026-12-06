@@ -1,7 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 // Made-up demo data (see @kineo/data/demo): Autism Funding with one patient, and ICBC with no
 // recipient yet and no patients.
@@ -62,8 +63,8 @@ describe("Funding types", () => {
   });
 
   it("counts people with the practice's own word", () => {
-    const state = createDemoState();
-    const store = new DemoStore({
+    const state = createDemoPractice();
+    const store = new TestStore({
       ...state,
       settings: { ...state.settings, personTerm: "resident" },
     });
@@ -74,7 +75,7 @@ describe("Funding types", () => {
   });
 
   it("has an empty state when there are none, still offering the common types", () => {
-    const store = new DemoStore({ ...createDemoState(), fundingTypes: [], patientFundings: [] });
+    const store = new TestStore({ ...createDemoPractice(), fundingTypes: [], patientFundings: [] });
     renderApp("/settings/funding-types", store);
     expect(
       screen.getByText("No funding types yet. Add one, or start from a common type below."),
@@ -119,8 +120,8 @@ describe("Funding types", () => {
     expect(screen.queryByRole("note")).toBeNull();
 
     vi.setSystemTime(new Date(2026, 10, 12, 9, 0));
-    const state = createDemoState();
-    const store = new DemoStore({
+    const state = createDemoPractice();
+    const store = new TestStore({
       ...state,
       fundingTypes: state.fundingTypes.filter((type) => type.id !== AUTISM),
       patientFundings: [],

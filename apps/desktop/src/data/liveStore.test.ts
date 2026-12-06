@@ -1,6 +1,6 @@
-import type { PracticeData, PracticeDataHandlers } from "@kineo/data";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { createDemoState } from "./store";
+import { createDemoPractice } from "@kineo/data/demo";
+import type { PracticeData, PracticeDataHandlers } from "@kineo/data";
 import { LiveStore, type LogoFunctions } from "./liveStore";
 
 type WriterMethod = (...args: unknown[]) => Promise<unknown>;
@@ -49,7 +49,7 @@ vi.mock("@kineo/data", async (importOriginal) => {
 vi.mock("../components/Toasts", () => ({ notifyError: mocks.notifyError }));
 
 function data(logoPath: string | null = null, footerLogoPath: string | null = null): PracticeData {
-  const state = createDemoState();
+  const state = createDemoPractice();
   return { ...state, invoiceStyle: { ...state.invoiceStyle, logoPath, footerLogoPath } };
 }
 
@@ -155,7 +155,7 @@ describe("LiveStore", () => {
     });
     await store.saveSettings({
       defaultTaxRateBasisPoints: 500,
-      invoiceNumberFormat: createDemoState().settings.invoiceNumberFormat,
+      invoiceNumberFormat: createDemoPractice().settings.invoiceNumberFormat,
       invoiceNumberStart: 1,
     });
     expect(Object.keys(mocks.writer).toSorted()).toEqual(

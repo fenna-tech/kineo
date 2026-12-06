@@ -1,12 +1,13 @@
 import { readyPatients } from "@kineo/shared";
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 describe("Ready to invoice", () => {
   it("lists patients with visits waiting, the one waiting longest first, with their counts", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     renderApp("/ready-to-invoice");
     const rows = within(screen.getByRole("table", { name: "Patients ready to invoice" }))
       .getAllByRole("button")
@@ -25,7 +26,7 @@ describe("Ready to invoice", () => {
   });
 
   it("opens a patient's page, where Create invoice starts the draft", async () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const [first] = readyPatients(state.patients, state.visits);
     const { user } = renderApp("/ready-to-invoice");
     await user.click(
@@ -40,9 +41,9 @@ describe("Ready to invoice", () => {
   });
 
   it("is all caught up when every visit is invoiced", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const visits = state.visits.filter((visit) => visit.invoiceId !== null);
-    renderApp("/ready-to-invoice", new DemoStore({ ...state, visits }));
+    renderApp("/ready-to-invoice", new TestStore({ ...state, visits }));
     expect(screen.getByText("You're all caught up")).toBeTruthy();
   });
 });

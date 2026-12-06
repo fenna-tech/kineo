@@ -49,9 +49,9 @@ export interface InvoiceStyleInput {
 }
 
 /**
- * What the screens read and change. The app uses the local database (LiveStore);
- * tests use the demo store (DemoPracticeStore). Actions reject with an error whose
- * message is safe to show (see userMessage) when a rule refuses the change.
+ * What the screens read and change, through the local database (LiveStore; tests
+ * run it over an in-memory database, see test/testStore.ts). Actions reject with an
+ * error whose message is safe to show (see userMessage) when a rule refuses the change.
  */
 export interface PracticeStore {
   /** Everything the screens show, or null until it's first been read. */

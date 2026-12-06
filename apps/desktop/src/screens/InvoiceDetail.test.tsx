@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { createDemoState, DemoStore, StoreError } from "../data/store";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
+import { StoreError } from "../data/storeError";
 
 // Made-up demo data (see @kineo/data/demo).
 const paidInvoice = "5eed0000-0000-4000-8000-000000000301";
@@ -18,27 +19,27 @@ const billTo = () =>
   within(screen.getByRole("heading", { name: "Bill to" }).parentElement ?? document.body);
 
 /** Jordan, billed through Autism Funding, with a sent invoice on both visits. */
-function sentFundedInvoice() {
-  const store = new DemoStore(createDemoState());
-  store.addPatientFunding({
+async function sentFundedInvoice() {
+  const store = new TestStore();
+  await store.addPatientFunding({
     patientId: jordan,
     fundingTypeId: autism,
     detailValues: { [autismNumber]: "4821" },
     periodStart: null,
     periodEnd: null,
   });
-  const invoice = store.createInvoice(jordan, [
+  const invoice = await store.createInvoice(jordan, [
     "5eed0000-0000-4000-8000-000000000405",
     "5eed0000-0000-4000-8000-000000000406",
   ]);
-  store.addLine(invoice.id, followUp);
-  store.sendInvoice(invoice.id);
+  await store.addLine(invoice.id, followUp);
+  await store.sendInvoice(invoice.id);
   return { store, invoice };
 }
 
 describe("Invoice detail: Bill to", () => {
-  it("shows a sent funded invoice's funding, recipient, client details and the lock", () => {
-    const { store, invoice } = sentFundedInvoice();
+  it("shows a sent funded invoice's funding, recipient, client details and the lock", async () => {
+    const { store, invoice } = await sentFundedInvoice();
     renderApp(`/invoices/${invoice.id}`, store);
     expect(screen.getByRole("heading", { level: 2, name: "Bill to" })).toBeTruthy();
     const card = billTo();
@@ -51,8 +52,8 @@ describe("Invoice detail: Bill to", () => {
     expect(card.getByText(LOCKED)).toBeTruthy();
   });
 
-  it("has nothing to change: no Change, no inputs, no address button", () => {
-    const { store, invoice } = sentFundedInvoice();
+  it("has nothing to change: no Change, no inputs, no address button", async () => {
+    const { store, invoice } = await sentFundedInvoice();
     renderApp(`/invoices/${invoice.id}`, store);
     const card = billTo();
     expect(card.queryByRole("button")).toBeNull();
@@ -60,9 +61,9 @@ describe("Invoice detail: Bill to", () => {
     expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
   });
 
-  it("keeps the Bill to it was sent with after its funding type is renamed", () => {
-    const { store, invoice } = sentFundedInvoice();
-    store.saveFundingType({
+  it("keeps the Bill to it was sent with after its funding type is renamed", async () => {
+    const { store, invoice } = await sentFundedInvoice();
+    await store.saveFundingType({
       id: autism,
       name: "Renamed Funder",
       recipientName: "New Recipient",
@@ -98,9 +99,9 @@ describe("Invoice detail: Bill to", () => {
     expect(card.queryByText(/funding/)).toBeNull();
   });
 
-  it("shows it on a cancelled invoice, as a record", () => {
-    const { store, invoice } = sentFundedInvoice();
-    store.cancelInvoice(invoice.id);
+  it("shows it on a cancelled invoice, as a record", async () => {
+    const { store, invoice } = await sentFundedInvoice();
+    await store.cancelInvoice(invoice.id);
     renderApp(`/invoices/${invoice.id}`, store);
     const card = billTo();
     expect(card.getByText("Autism Funding")).toBeTruthy();
@@ -130,9 +131,9 @@ describe("Invoice detail: payment", () => {
     expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();
   });
 
-  it("shows neither on a cancelled invoice", () => {
-    const { store, invoice } = sentFundedInvoice();
-    store.cancelInvoice(invoice.id);
+  it("shows neither on a cancelled invoice", async () => {
+    const { store, invoice } = await sentFundedInvoice();
+    await store.cancelInvoice(invoice.id);
     renderApp(`/invoices/${invoice.id}`, store);
     expect(screen.queryByRole("button", { name: "Mark as unpaid" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();

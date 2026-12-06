@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 // Made-up demo IDs.
 const sentInvoice = "5eed0000-0000-4000-8000-000000000302";
@@ -44,8 +45,8 @@ describe("The invoice beside the form", () => {
   });
 
   it("uses the invoice style and the bundled Inter font", () => {
-    const state = createDemoState();
-    const store = new DemoStore({
+    const state = createDemoPractice();
+    const store = new TestStore({
       ...state,
       invoiceStyle: { ...state.invoiceStyle, accentColor: "forest", headerLayout: "centred" },
     });
@@ -134,19 +135,19 @@ describe("Sending a draft", () => {
   });
 
   it("sends a complete funded draft, with Bill to and dated rows on the invoice", async () => {
-    const store = new DemoStore(createDemoState());
-    store.addPatientFunding({
+    const store = new TestStore();
+    await store.addPatientFunding({
       patientId: jordan,
       fundingTypeId: "5eed0000-0000-4000-8000-000000000701",
       detailValues: { "5eed0000-0000-4000-8000-000000000702": "4821" },
       periodStart: null,
       periodEnd: null,
     });
-    const invoice = store.createInvoice(jordan, [
+    const invoice = await store.createInvoice(jordan, [
       "5eed0000-0000-4000-8000-000000000405",
       "5eed0000-0000-4000-8000-000000000406",
     ]);
-    store.addLine(invoice.id, "5eed0000-0000-4000-8000-000000000102");
+    await store.addLine(invoice.id, "5eed0000-0000-4000-8000-000000000102");
     const { user } = renderApp(`/invoices/${invoice.id}`, store);
 
     expect(screen.queryByRole("alert")).toBeNull();
@@ -254,10 +255,10 @@ describe("Sending a draft", () => {
     expect(store.getState().invoices.find((i) => i.id === draftInvoice)?.status).toBe("draft");
   });
 
-  it("won't send without line items and says what to do", () => {
-    const store = new DemoStore(createDemoState());
-    store.setVisitItems("5eed0000-0000-4000-8000-000000000405", []);
-    const invoice = store.createInvoice(jordan, ["5eed0000-0000-4000-8000-000000000405"]);
+  it("won't send without line items and says what to do", async () => {
+    const store = new TestStore();
+    await store.setVisitItems("5eed0000-0000-4000-8000-000000000405", []);
+    const invoice = await store.createInvoice(jordan, ["5eed0000-0000-4000-8000-000000000405"]);
     renderApp(`/invoices/${invoice.id}`, store);
     expect(screen.getByRole("alert").textContent).toBe(
       "Add at least one line item before sending.",
@@ -270,8 +271,8 @@ describe("Sending a draft", () => {
   });
 
   it("won't send while a field shown on invoices is empty, and links to Your profile", async () => {
-    const state = createDemoState();
-    const store = new DemoStore({
+    const state = createDemoPractice();
+    const store = new TestStore({
       ...state,
       profile: { ...state.profile, clinicName: { value: "", showOnInvoice: true } },
     });

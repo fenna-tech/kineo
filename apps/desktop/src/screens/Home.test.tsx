@@ -1,7 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 // Made-up demo IDs.
 const JORDAN = "5eed0000-0000-4000-8000-000000000203";
@@ -16,9 +17,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function emptyStore(overrides: Partial<ReturnType<typeof createDemoState>> = {}) {
-  return new DemoStore({
-    ...createDemoState(),
+function emptyStore(overrides: Partial<ReturnType<typeof createDemoPractice>> = {}) {
+  return new TestStore({
+    ...createDemoPractice(),
     patients: [],
     visits: [],
     invoices: [],
@@ -30,7 +31,7 @@ function emptyStore(overrides: Partial<ReturnType<typeof createDemoState>> = {})
 describe("Home", () => {
   it("greets by first name with today's date and a quiet New patient button", () => {
     renderApp();
-    const name = createDemoState().profile.fullName.value.split(" ")[0];
+    const name = createDemoPractice().profile.fullName.value.split(" ")[0];
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(`Good morning, ${name}`);
     expect(screen.getByText("Thursday, November 12")).toBeTruthy();
     expect(screen.getByRole("button", { name: "New patient" })).toBeTruthy();
@@ -71,7 +72,7 @@ describe("Home", () => {
   });
 
   it("shows when a visit was saved today", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const visit = state.visits.find((v) => v.patientId === JORDAN);
     if (!visit) throw new Error("Demo data has no visit for Jordan.");
     const visits = state.visits.map((v) =>
@@ -83,7 +84,7 @@ describe("Home", () => {
           }
         : v,
     );
-    renderApp("/", new DemoStore({ ...state, visits }));
+    renderApp("/", new TestStore({ ...state, visits }));
     const cells = within(screen.getByRole("row", { name: /Jordan Sample/ })).getAllByRole("cell");
     expect(cells[1]?.textContent).toBe("Today");
     expect(cells[3]?.textContent).toBe("Saved 9:05");
@@ -108,8 +109,8 @@ describe("Home", () => {
   });
 
   it("is all caught up when there's nothing to do", () => {
-    const state = createDemoState();
-    const store = new DemoStore({
+    const state = createDemoPractice();
+    const store = new TestStore({
       ...state,
       visits: [],
       invoices: [],
@@ -182,9 +183,9 @@ describe("Home", () => {
   });
 
   it("says there's nothing to invoice, with no Review visits button, when nothing is ready", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const visits = state.visits.filter((visit) => visit.invoiceId !== null);
-    renderApp("/", new DemoStore({ ...state, visits }));
+    renderApp("/", new TestStore({ ...state, visits }));
     expect(screen.getByText("0 visits")).toBeTruthy();
     expect(screen.getByText("Nothing to invoice")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Review visits" })).toBeNull();
@@ -201,13 +202,13 @@ describe("Home", () => {
   });
 
   it("counts a sent invoice over 30 days", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const invoices = state.invoices.map((invoice) =>
       invoice.status === "sent"
         ? { ...invoice, sentAt: new Date(2026, 9, 1, 9, 0).toISOString() }
         : invoice,
     );
-    renderApp("/", new DemoStore({ ...state, invoices }));
+    renderApp("/", new TestStore({ ...state, invoices }));
     expect(screen.getByText("1 invoice · 1 over 30 days")).toBeTruthy();
   });
 
@@ -241,7 +242,7 @@ describe("Home", () => {
     });
 
     it("lists only what is missing before sending an invoice", async () => {
-      const demo = createDemoState();
+      const demo = createDemoPractice();
       const emptyProfile = {
         ...demo.profile,
         fullName: { ...demo.profile.fullName, value: "", showOnInvoice: true },
@@ -258,7 +259,7 @@ describe("Home", () => {
     });
 
     it("links to the profile when only that is missing, and shows nothing when all is set", async () => {
-      const demo = createDemoState();
+      const demo = createDemoPractice();
       const emptyProfile = {
         ...demo.profile,
         fullName: { ...demo.profile.fullName, value: "", showOnInvoice: true },
@@ -283,17 +284,17 @@ describe("Home", () => {
   });
 
   it("shows $0.00 when nothing is waiting on payment", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const invoices = state.invoices.filter((invoice) => invoice.status !== "sent");
-    renderApp("/", new DemoStore({ ...state, invoices }));
+    renderApp("/", new TestStore({ ...state, invoices }));
     expect(screen.getByText("$0.00")).toBeTruthy();
     expect(screen.getByText("0 invoices · 0 over 30 days")).toBeTruthy();
   });
 
   it("shows No visits yet for a patient who hasn't been seen", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const visits = state.visits.filter((visit) => visit.patientId !== JORDAN);
-    renderApp("/", new DemoStore({ ...state, visits }));
+    renderApp("/", new TestStore({ ...state, visits }));
     const cells = within(screen.getByRole("row", { name: /Jordan Sample/ })).getAllByRole("cell");
     expect(cells[1]?.textContent).toBe("No visits yet");
   });

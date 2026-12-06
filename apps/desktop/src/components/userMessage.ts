@@ -1,7 +1,7 @@
 import { WriteError } from "@kineo/data";
 import { FundingRuleError, InvoiceRuleError, NoteRuleError } from "@kineo/shared";
 import { LogoError } from "../data/logos";
-import { StoreError } from "../data/store";
+import { StoreError } from "../data/storeError";
 import { notifyError } from "./Toasts";
 
 /**

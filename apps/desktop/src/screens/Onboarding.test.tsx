@@ -1,14 +1,14 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { createDemoPractice } from "@kineo/data/demo";
 import App from "../App";
-import { DemoPracticeStore } from "../data/demoPracticeStore";
 import { PracticeStoreProvider } from "../data/PracticeStoreProvider";
-import { DemoStore, createDemoState } from "../data/store";
+import { TestStore } from "../test/testStore";
 
 function newAccount() {
-  const state = createDemoState();
-  return new DemoStore({
+  const state = createDemoPractice();
+  return new TestStore({
     ...state,
     patients: [],
     visits: [],
@@ -21,8 +21,8 @@ function newAccount() {
   });
 }
 
-function renderGate(demo: DemoStore) {
-  const practice = new DemoPracticeStore(demo);
+function renderGate(demo: TestStore) {
+  const practice = demo;
   const user = userEvent.setup();
   render(
     <PracticeStoreProvider store={practice}>
@@ -34,9 +34,9 @@ function renderGate(demo: DemoStore) {
 
 describe("Onboarding gate", () => {
   it("skips an account that already has a price list, even before onboarded_at has synced", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     renderGate(
-      new DemoStore({
+      new TestStore({
         ...state,
         patients: [],
         visits: [],
@@ -56,13 +56,13 @@ describe("Onboarding gate", () => {
   });
 
   it("doesn't show for the demo practice, which is set up", () => {
-    renderGate(new DemoStore());
+    renderGate(new TestStore());
     expect(screen.queryByText("Step 1 of 3")).toBeNull();
   });
 
   it("doesn't show for an account with patients even when not marked set up", () => {
-    const state = createDemoState();
-    renderGate(new DemoStore({ ...state, settings: { ...state.settings, onboardedAt: null } }));
+    const state = createDemoPractice();
+    renderGate(new TestStore({ ...state, settings: { ...state.settings, onboardedAt: null } }));
     expect(screen.queryByText("Step 1 of 3")).toBeNull();
   });
 });
@@ -159,7 +159,7 @@ describe("Onboarding steps", () => {
   it("shows an error and stays when finishing fails", async () => {
     const { user, practice } = renderGate(newAccount());
     vi.spyOn(practice, "completeOnboarding").mockRejectedValue(
-      new (await import("../data/store")).StoreError("That couldn't be saved. Try again."),
+      new (await import("../data/storeError")).StoreError("That couldn't be saved. Try again."),
     );
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));

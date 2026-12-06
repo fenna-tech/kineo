@@ -2,8 +2,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { Account } from "../auth/account";
-import { DemoStore } from "../data/store";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 function account(results: Awaited<ReturnType<Account["signOut"]>>[] = ["signed-out"]) {
   const signOut = vi.fn<Account["signOut"]>();
@@ -19,7 +19,7 @@ describe("Sign out in Settings", () => {
 
   it("shows who's signed in and signs out straight away when everything is saved", async () => {
     const signedIn = account();
-    const { user } = renderApp("/settings/account", new DemoStore(), signedIn);
+    const { user } = renderApp("/settings/account", new TestStore(), signedIn);
     expect(screen.getByText("Signed in as alex@example.com")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Sign out" }));
@@ -38,7 +38,7 @@ describe("Sign out in Settings", () => {
           }),
       ),
     } satisfies Account;
-    const { user } = renderApp("/settings/account", new DemoStore(), signedIn);
+    const { user } = renderApp("/settings/account", new TestStore(), signedIn);
 
     const button = screen.getByRole("button", { name: "Sign out" });
     await user.click(button);
@@ -53,7 +53,7 @@ describe("Sign out in Settings", () => {
 
   it("warns about unsaved changes and stays signed in by default", async () => {
     const signedIn = account(["unsynced-changes"]);
-    const { user } = renderApp("/settings/account", new DemoStore(), signedIn);
+    const { user } = renderApp("/settings/account", new TestStore(), signedIn);
     await user.click(screen.getByRole("button", { name: "Sign out" }));
 
     const dialog = await screen.findByRole("alertdialog");
@@ -72,7 +72,7 @@ describe("Sign out in Settings", () => {
 
   it("signs out anyway, discarding unsaved changes, when chosen", async () => {
     const signedIn = account(["unsynced-changes", "signed-out"]);
-    const { user } = renderApp("/settings/account", new DemoStore(), signedIn);
+    const { user } = renderApp("/settings/account", new TestStore(), signedIn);
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     await user.click(await screen.findByRole("button", { name: "Sign out anyway" }));
 
@@ -92,7 +92,7 @@ describe("Sign out in Settings", () => {
         }),
     );
     const signedIn = { email: "jordan@example.com", signOut } satisfies Account;
-    const { user } = renderApp("/settings/account", new DemoStore(), signedIn);
+    const { user } = renderApp("/settings/account", new TestStore(), signedIn);
 
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     const dialog = await screen.findByRole("alertdialog");
@@ -112,7 +112,7 @@ describe("Sign out in Settings", () => {
   it("says what to do if signing out fails", async () => {
     const signedIn = account([]);
     signedIn.signOut.mockRejectedValueOnce(new Error("disk"));
-    const { user } = renderApp("/settings/account", new DemoStore(), signedIn);
+    const { user } = renderApp("/settings/account", new TestStore(), signedIn);
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     expect(
       await screen.findByText("Couldn't sign out. Quit Kineō, open it again and try again."),

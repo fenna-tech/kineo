@@ -1,8 +1,9 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DemoPracticeStore } from "../data/demoPracticeStore";
-import { createDemoState, DemoStore, StoreError } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
+import { StoreError } from "../data/storeError";
 
 const PATH = "/settings/price-list";
 
@@ -65,7 +66,9 @@ describe("Price list and tax", () => {
     await user.type(dialog.getByRole("textbox", { name: "Price ($)" }), "$85.50");
     await user.click(dialog.getByRole("button", { name: "Save item" }));
 
-    expect(store.getState().priceItems.at(-1)).toMatchObject({
+    expect(
+      store.getState().priceItems.find((saved) => saved.name === "Dry needling"),
+    ).toMatchObject({
       name: "Dry needling",
       unitPriceCents: 8550,
     });
@@ -144,8 +147,8 @@ describe("Price list and tax", () => {
   });
 
   it("shows Saving… and ignores a second press while an item saves", async () => {
-    const store = new DemoStore();
-    const practice = new DemoPracticeStore(store);
+    const store = new TestStore();
+    const practice = store;
     const update = practice.updatePriceItem;
     const spy = vi.spyOn(practice, "updatePriceItem").mockImplementation(async (id, input) => {
       await delay(100);
@@ -162,8 +165,8 @@ describe("Price list and tax", () => {
   });
 
   it("shows Saving… on Save settings and saves once", async () => {
-    const store = new DemoStore();
-    const practice = new DemoPracticeStore(store);
+    const store = new TestStore();
+    const practice = store;
     const save = practice.saveSettings;
     const spy = vi.spyOn(practice, "saveSettings").mockImplementation(async (input) => {
       await delay(100);
@@ -178,14 +181,14 @@ describe("Price list and tax", () => {
   });
 
   it("says when the price list is empty", () => {
-    const state = createDemoState();
-    renderApp(PATH, new DemoStore({ ...state, priceItems: [] }));
+    const state = createDemoPractice();
+    renderApp(PATH, new TestStore({ ...state, priceItems: [] }));
     expect(screen.getByText(/No items yet\./)).toBeTruthy();
   });
 
   it("opens the New item dialog from Add your first item", async () => {
-    const state = createDemoState();
-    const { user } = renderApp(PATH, new DemoStore({ ...state, priceItems: [] }));
+    const state = createDemoPractice();
+    const { user } = renderApp(PATH, new TestStore({ ...state, priceItems: [] }));
     await user.click(screen.getByRole("button", { name: "Add your first item" }));
     expect(await screen.findByRole("dialog", { name: "New item" })).toBeTruthy();
   });

@@ -1,24 +1,24 @@
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DemoPracticeStore } from "../data/demoPracticeStore";
+import { createDemoPractice } from "@kineo/data/demo";
 import { PracticeStoreProvider } from "../data/PracticeStoreProvider";
-import { createDemoState, DemoStore } from "../data/store";
 import { rememberSignUpName, takeSignUpName } from "@kineo/shared";
 import { SignUpProfileName } from "./SignUpProfileName";
+import { TestStore } from "../test/testStore";
 
 /** A made-up practice whose profile has no full name yet, as a new account's hasn't. */
 function newPractice() {
-  const state = createDemoState();
+  const state = createDemoPractice();
   const empty = { value: "", showOnInvoice: false };
-  return new DemoStore({
+  return new TestStore({
     ...state,
     profile: { ...state.profile, fullName: empty, title: empty, clinicName: empty },
   });
 }
 
-function renderWith(demo: DemoStore) {
+function renderWith(demo: TestStore) {
   render(
-    <PracticeStoreProvider store={new DemoPracticeStore(demo)}>
+    <PracticeStoreProvider store={demo}>
       <SignUpProfileName />
     </PracticeStoreProvider>,
   );
@@ -43,7 +43,7 @@ describe("SignUpProfileName", () => {
   });
 
   it("never overwrites a name already in the profile", async () => {
-    const demo = new DemoStore(createDemoState());
+    const demo = new TestStore();
     const before = demo.getState().profile.fullName;
     rememberSignUpName("Dana Example");
     renderWith(demo);

@@ -1,6 +1,6 @@
 import { renderInvoiceHtml } from "@kineo/invoice-template";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDemoState } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { clearPrintedInvoice, printInvoice, shadowCss } from "./printInvoice";
 
 const INVOICE = `<!doctype html><html><head><title>Invoice INV-0007</title>
@@ -146,7 +146,7 @@ describe("shadowCss", () => {
   });
 
   it("leaves no html or body rule in the real template's CSS", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const invoice = state.invoices[0];
     if (!invoice) throw new Error("No demo invoice");
     const html = renderInvoiceHtml({

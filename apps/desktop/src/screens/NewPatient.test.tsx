@@ -1,13 +1,13 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DemoPracticeStore } from "../data/demoPracticeStore";
-import { DemoStore, createDemoState } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 /** A care home's fields and word, and a store whose addPatient we can watch. */
 function careHome() {
-  const state = createDemoState();
-  const demo = new DemoStore({
+  const state = createDemoPractice();
+  const demo = new TestStore({
     ...state,
     settings: {
       ...state.settings,
@@ -22,7 +22,7 @@ function careHome() {
       ],
     },
   });
-  const practice = new DemoPracticeStore(demo);
+  const practice = demo;
   const addPatient = vi
     .spyOn(practice, "addPatient")
     .mockResolvedValue(demo.getState().patients[0]!);
@@ -274,7 +274,7 @@ describe("New patient", () => {
     it("shows a failure inline and stays", async () => {
       const { user, addPatient } = careHome();
       addPatient.mockRejectedValue(
-        new (await import("../data/store")).StoreError("That couldn't be saved. Try again."),
+        new (await import("../data/storeError")).StoreError("That couldn't be saved. Try again."),
       );
       await user.type(screen.getByRole("textbox", { name: /Full name/ }), "Dorothy Clarke");
       await user.click(screen.getByRole("button", { name: "Add resident" }));

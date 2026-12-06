@@ -1,7 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createDemoState, DemoStore } from "../data/store";
+import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
+import { TestStore } from "../test/testStore";
 
 // Made-up demo data (see @kineo/data/demo): Autism Funding has one patient; ICBC has none.
 const AUTISM = "5eed0000-0000-4000-8000-000000000701";
@@ -133,7 +134,8 @@ describe("Funding type editor, new", () => {
     expect(router.state.location.pathname).toBe("/settings/funding-types");
     const types = store.getState().fundingTypes;
     expect(types).toHaveLength(3);
-    expect(types.at(-1)).toMatchObject({
+    const demoIds = new Set(createDemoPractice().fundingTypes.map((type) => type.id));
+    expect(types.find((type) => !demoIds.has(type.id))).toMatchObject({
       name: "ICBC",
       recipientName: "ICBC Claims",
       details: [{ label: "Claim number", kind: "text", showOnInvoice: true }],
@@ -144,7 +146,9 @@ describe("Funding type editor, new", () => {
     const { user, store } = renderApp(`${NEW}?preset=icbc`);
     await user.click(screen.getByRole("button", { name: "Save type" }));
     expect(await screen.findByText("Funding type saved")).toBeTruthy();
-    expect(store.getState().fundingTypes.at(-1)).toMatchObject({ recipientName: "" });
+    const demoIds = new Set(createDemoPractice().fundingTypes.map((type) => type.id));
+    const added = store.getState().fundingTypes.find((type) => !demoIds.has(type.id));
+    expect(added).toMatchObject({ recipientName: "" });
   });
 });
 
@@ -205,10 +209,10 @@ describe("Funding type editor, existing", () => {
   });
 
   it("says 2 patients for a type two patients use", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const [first] = state.patientFundings;
     if (!first) throw new Error("The demo has no patient funding.");
-    const store = new DemoStore({
+    const store = new TestStore({
       ...state,
       patientFundings: [
         first,
@@ -224,12 +228,12 @@ describe("Funding type editor, existing", () => {
   });
 
   it("lists the people on the type with their first on-invoice detail, or when it ended", () => {
-    const state = createDemoState();
+    const state = createDemoPractice();
     const [first] = state.patientFundings;
     const [one, two] = state.patients;
     const detailId = state.fundingTypes.find((t) => t.id === AUTISM)?.details[0]?.id ?? "";
     if (!first || !one || !two) throw new Error("The demo is missing data.");
-    const store = new DemoStore({
+    const store = new TestStore({
       ...state,
       patientFundings: [
         { ...first, patientId: one.id, detailValues: { [detailId]: "4821" }, endedOn: null },
