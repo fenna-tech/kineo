@@ -112,10 +112,37 @@ export function invoiceDetailLine(
   return parts.join(" · ");
 }
 
+/** One day's visits on an invoice: the date (YYYY-MM-DD) and how many visits fall on it. */
+export interface VisitDay {
+  date: string;
+  count: number;
+}
+
+/** Visit dates grouped by day, oldest first, each day once with its number of visits. */
+export function groupVisitDates(dates: readonly string[]): VisitDay[] {
+  const counts = new Map<string, number>();
+  for (const date of dates.toSorted()) counts.set(date, (counts.get(date) ?? 0) + 1);
+  return [...counts].map(([date, count]) => ({ date, count }));
+}
+
 /**
- * The detail's Visits row: the dates on the invoice, oldest first ("4 Nov, 12 Nov"),
- * or "None". A cancelled invoice has let go of its visits, so it shows the copy of
- * their dates it kept.
+ * Visit dates as one line, each day once, oldest first, with a count when a day has
+ * more than one visit: "4 Nov, 12 Nov (2)". `format` turns a YYYY-MM-DD date into its
+ * wording, so the invoice itself can use its long dates ("November 12, 2026 (2)").
+ */
+export function formatVisitDays(
+  dates: readonly string[],
+  format: (date: string) => string,
+): string {
+  return groupVisitDates(dates)
+    .map(({ date, count }) => (count > 1 ? `${format(date)} (${count})` : format(date)))
+    .join(", ");
+}
+
+/**
+ * The detail's Visits row: the dates on the invoice, oldest first, each day once with
+ * a count when it has several visits ("4 Nov, 12 Nov (2)"), or "None". A cancelled
+ * invoice has let go of its visits, so it shows the copy of their dates it kept.
  */
 export function invoiceVisitDates(
   visits: readonly Pick<Visit, "visitDate" | "invoiceId">[],
@@ -129,7 +156,9 @@ export function invoiceVisitDates(
           .filter((visit) => visit.invoiceId === invoice.id)
           .map((visit) => visit.visitDate)
           .toSorted();
-  return dates.length === 0 ? "None" : dates.map((date) => formatDayMonth(date, today)).join(", ");
+  return dates.length === 0
+    ? "None"
+    : formatVisitDays(dates, (date) => formatDayMonth(date, today));
 }
 
 /** The detail's Tax row: "None", or the rate and amount ("5% · $11.00"). */

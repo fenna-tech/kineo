@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatVisitDays,
+  groupVisitDates,
   initialInvoiceGroup,
   invoiceDetailLine,
   invoiceGroupPill,
@@ -244,6 +246,56 @@ describe("invoiceVisitDates", () => {
     expect(invoiceVisitDates(visits, { ...cancelled, cancelledVisitDates: [] }, TODAY)).toBe(
       "None",
     );
+  });
+
+  it("shows a day with several visits once, with a count", () => {
+    const sameDay = [
+      { visitDate: "2026-11-12", invoiceId: "i4" },
+      { visitDate: "2026-11-04", invoiceId: "i4" },
+      { visitDate: "2026-11-12", invoiceId: "i4" },
+    ];
+    expect(invoiceVisitDates(sameDay, live("i4"), TODAY)).toBe("4 Nov, 12 Nov (2)");
+  });
+
+  it("groups a cancelled invoice's kept dates the same way", () => {
+    const cancelled = {
+      id: "i1",
+      status: "cancelled" as const,
+      cancelledVisitDates: ["2026-11-12", "2026-11-12", "2026-11-12"],
+    };
+    expect(invoiceVisitDates([], cancelled, TODAY)).toBe("12 Nov (3)");
+  });
+});
+
+describe("groupVisitDates", () => {
+  it("gives each day once, oldest first, with its number of visits", () => {
+    expect(groupVisitDates(["2026-11-12", "2025-12-29", "2026-11-04", "2026-11-12"])).toEqual([
+      { date: "2025-12-29", count: 1 },
+      { date: "2026-11-04", count: 1 },
+      { date: "2026-11-12", count: 2 },
+    ]);
+  });
+
+  it("gives nothing for no dates", () => {
+    expect(groupVisitDates([])).toEqual([]);
+  });
+
+  it("leaves its input as it was", () => {
+    const dates = ["2026-11-12", "2026-11-04"];
+    groupVisitDates(dates);
+    expect(dates).toEqual(["2026-11-12", "2026-11-04"]);
+  });
+});
+
+describe("formatVisitDays", () => {
+  it("adds a count only to days with more than one visit", () => {
+    expect(formatVisitDays(["2026-11-12", "2026-11-04", "2026-11-12"], (date) => date)).toBe(
+      "2026-11-04, 2026-11-12 (2)",
+    );
+  });
+
+  it("gives an empty string for no dates", () => {
+    expect(formatVisitDays([], (date) => date)).toBe("");
   });
 });
 

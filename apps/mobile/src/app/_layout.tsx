@@ -9,8 +9,10 @@ import {
   IBMPlexSans_700Bold,
   useFonts,
 } from "@expo-google-fonts/ibm-plex-sans";
+import { Sora_600SemiBold } from "@expo-google-fonts/sora";
 import { syncDot, syncDotLabel, type SyncDot } from "@kineo/shared";
 import { nativeFontFaces } from "@kineo/tokens";
+import { WORDMARK_FONT } from "@/components/wordmark";
 import { SyncStreamConnectionMethod } from "@powersync/react-native";
 import { NativeTabs } from "expo-router/native-tabs";
 import { StatusBar } from "expo-status-bar";
@@ -61,12 +63,14 @@ const OWN_SPACING = Platform.OS === "ios";
  */
 const FALLBACK_TOAST_SPACE = (Platform.OS === "ios" ? 49 : 80) + 88;
 
-/** IBM Plex Sans's weights, bundled with the app, under the names the theme uses. */
+/** IBM Plex Sans's weights, bundled with the app, under the names the theme uses, plus Sora for the wordmark. */
 const PLEX = {
   [nativeFontFaces.normal]: IBMPlexSans_400Regular,
   [nativeFontFaces.medium]: IBMPlexSans_500Medium,
   [nativeFontFaces.semibold]: IBMPlexSans_600SemiBold,
   [nativeFontFaces.bold]: IBMPlexSans_700Bold,
+  // The wordmark's brand font (docs/brand.md: Sora 600); nothing else uses Sora.
+  [WORDMARK_FONT]: Sora_600SemiBold,
 };
 
 /**
