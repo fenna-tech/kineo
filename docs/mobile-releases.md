@@ -12,7 +12,7 @@ Each build listens on one **channel**, fixed when it's built, and only takes upd
 | Preview    | `preview`     | TestFlight    | `preview`       | `preview`    | `pnpm release:mobile:ios:preview` | `pnpm update:mobile:preview "What changed"`    |
 | Production | `production`  | App Store     | `production`    | `production` | `pnpm release:mobile:ios`         | `pnpm update:mobile:production "What changed"` |
 
-Run these from the repo root. Each one runs `pnpm release:check` first and stops if it fails. An update is built with the same EAS environment as the builds on its channel, so it gets the same `EXPO_PUBLIC_` values.
+Run these from the repo root; an update needs its message in quotes. Each one runs `pnpm release:check` first and stops if it fails. An update is built with the same EAS environment as the builds on its channel, so it gets the same `EXPO_PUBLIC_` values.
 
 Both build profiles go to TestFlight first (that's how App Store builds are delivered). The difference is the channel: a `preview` build only ever takes preview updates, so test there, then cut a `production` build for the App Store. Don't put a `preview` build up for App Store review.
 
@@ -23,7 +23,7 @@ Both build profiles go to TestFlight first (that's how App Store builds are deli
 - **JS, styles, copy, images, bundled fonts:** publish an update.
 - **Anything native:** a new or upgraded package with native code (`npx expo install` of an `expo-*` module, an Expo SDK upgrade), or a change to `app.json` plugins, permissions, icons, splash or bundle settings. **Raise `version` in `app.json` first** (e.g. `0.1.0` → `0.2.0`), then cut a new build. If you forget, the update would reach old builds that don't have the new native code, and they'd crash.
 
-Build numbers are separate: EAS raises them on every build (`autoIncrement`, stored on expo.dev).
+Build numbers are separate: EAS raises them on every `preview` and `production` build (`autoIncrement`, stored on expo.dev).
 
 ## Getting an update on the phone
 
