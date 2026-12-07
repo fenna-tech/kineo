@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { PendingButton } from "../components/PendingButton";
 import { Screen } from "../components/Screen";
+import { UnsavedChangesGuard } from "../components/SettingsScreen";
 import { notify, notifyError } from "../components/Toasts";
 import { userMessage } from "../components/userMessage";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
@@ -46,7 +47,7 @@ export function FundingTypeEditor() {
   const { fundingTypes, patientFundings, patients, settings } = usePracticeData();
 
   const existing = typeId === undefined ? null : fundingTypes.find((type) => type.id === typeId);
-  const [draft, setDraft] = useState<FundingTypeDraft>(() =>
+  const [initial] = useState<FundingTypeDraft>(() =>
     existing
       ? {
           name: existing.name,
@@ -56,6 +57,9 @@ export function FundingTypeEditor() {
         }
       : startingDraft(search.get("preset")),
   );
+  const [draft, setDraft] = useState(initial);
+  // Set just before leaving after a save or delete, so the unsaved-changes guard lets it go.
+  const leaving = useRef(false);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -120,6 +124,7 @@ export function FundingTypeEditor() {
     setSaving(true);
     try {
       await store.saveFundingType({ ...draft, ...(existing ? { id: existing.id } : {}) });
+      leaving.current = true;
       void navigate(LIST_PATH, { replace: true });
       notify("Funding type saved");
     } catch (caught) {
@@ -136,6 +141,7 @@ export function FundingTypeEditor() {
     try {
       await store.deleteFundingType(existing.id);
       setConfirmingDelete(false);
+      leaving.current = true;
       void navigate(LIST_PATH, { replace: true });
       notify("Funding type deleted");
     } catch (caught) {
@@ -147,6 +153,8 @@ export function FundingTypeEditor() {
     }
   }
 
+  // A new type started from a common type is unsaved work too, even before any edit.
+  const dirty = JSON.stringify(draft) !== JSON.stringify(existing ? initial : EMPTY);
   const today = localDateString(new Date());
   const words = personWords(resolvedPersonTerm(settings));
   const unit = (count: number) => (count === 1 ? words.singular : words.plural);
@@ -385,6 +393,8 @@ export function FundingTypeEditor() {
           </section>
         ) : null}
       </form>
+
+      <UnsavedChangesGuard isDirty={() => dirty && !leaving.current} what="this funding type" />
 
       <Modal.Backdrop isOpen={confirmingDelete} onOpenChange={setConfirmingDelete}>
         <Modal.Container>

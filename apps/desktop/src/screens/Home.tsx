@@ -9,6 +9,7 @@ import {
   invoiceTotals,
   lastVisit,
   localDateString,
+  formatWeekdayDayMonth,
   personWords,
   profileErrors,
   recentRows,
@@ -21,12 +22,6 @@ import { onPatientSearchFocusRequest } from "../components/searchFocus";
 import { Screen } from "../components/Screen";
 import type { NewPatientState } from "./NewPatient";
 import { usePracticeData } from "../data/PracticeStoreProvider";
-
-const longDate = new Intl.DateTimeFormat("en-CA", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-});
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -99,7 +94,7 @@ export function Home() {
     <Screen
       wide
       title="Who are you seeing?"
-      subtitle={longDate.format(now)}
+      subtitle={formatWeekdayDayMonth(today)}
       action={
         noPatients ? null : (
           <Button variant="secondary" className="h-9" onPress={addPatient}>
@@ -116,7 +111,14 @@ export function Home() {
       >
         <SearchField.Group className="h-11">
           <SearchField.SearchIcon />
-          <SearchField.Input ref={searchRef} placeholder={`Search ${words.plural}`} />
+          <SearchField.Input
+            ref={searchRef}
+            placeholder={`Search ${words.plural}`}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+          />
           <SearchField.ClearButton aria-label="Clear search" />
         </SearchField.Group>
       </SearchField>

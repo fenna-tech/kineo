@@ -44,6 +44,21 @@ export function formatDayMonthYear(date: string): string {
   return `${day} ${MONTHS[month - 1] ?? ""} ${year}`;
 }
 
+/** "6 December 2026": day, whole month and year, as printed on invoices. */
+export function formatLongDate(date: string): string {
+  const { year, month, day } = parseDate(date);
+  return `${day} ${MONTHS_LONG[month - 1] ?? ""} ${year}`;
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** "Sunday, 6 December": the weekday, day and whole month, for desktop's Home header. */
+export function formatWeekdayDayMonth(date: string): string {
+  const { year, month, day } = parseDate(date);
+  const weekday = WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] ?? "";
+  return `${weekday}, ${day} ${MONTHS_LONG[month - 1] ?? ""}`;
+}
+
 /**
  * The title of the note box and of today's visit: "Today, 12 Nov", or with
  * `long` the whole month, "Today, 12 November" (desktop's note box).

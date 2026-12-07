@@ -133,14 +133,17 @@ export type {
   PatientDetailsInput,
   PatientInfo,
 } from "./patients/details";
+export { formatPhone } from "./patients/phone";
 export {
   ageOn,
   formatDayMonth,
   formatDayMonthYear,
   formatEdited,
   formatLastVisit,
+  formatLongDate,
   formatNoteTitle,
   formatTodayTitle,
+  formatWeekdayDayMonth,
   isNoteShortened,
   localDateString,
   noteExcerpt,

@@ -597,7 +597,7 @@ export function NoteEditor({
         </div>
       </div>
       {redating && visit ? (
-        <VisitDateDialog visit={visit} onClose={() => setRedating(false)} />
+        <VisitDateDialog visit={visit} inEditor onClose={() => setRedating(false)} />
       ) : null}
     </section>
   );

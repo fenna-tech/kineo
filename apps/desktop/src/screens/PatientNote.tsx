@@ -168,6 +168,7 @@ function NoteScreen({ patientId, chosen }: { patientId: string; chosen: Visit | 
   return (
     <Screen
       wide
+      pinHeader
       title={patient.fullName}
       eyebrow={
         <button

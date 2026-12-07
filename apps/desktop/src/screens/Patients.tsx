@@ -6,6 +6,7 @@ import {
   familyContact,
   formatDayMonth,
   formatDayMonthYear,
+  formatPhone,
   initials,
   isDischarged,
   lastVisit,
@@ -153,7 +154,7 @@ export function Patients() {
       case "reason":
         return patient.reasonForVisit?.trim() || dash;
       case "contact":
-        return patient.phone || patient.email || dash;
+        return (patient.phone && formatPhone(patient.phone)) || patient.email || dash;
       case "funding": {
         const active = activeFundingsFor(patient.id, patientFundings, today)
           .map((item) => fundingTypes.find((type) => type.id === item.fundingTypeId))
@@ -237,6 +238,10 @@ export function Patients() {
                 <SearchField.SearchIcon />
                 <SearchField.Input
                   placeholder={hasRoom ? "Search by name or room" : "Search by name"}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
                 />
                 <SearchField.ClearButton aria-label="Clear search" />
               </SearchField.Group>

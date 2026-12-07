@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { createDemoPractice } from "@kineo/data/demo";
 import { renderApp } from "../test/render";
@@ -124,6 +124,37 @@ describe("Funding type editor, new", () => {
     await user.click(screen.getByRole("button", { name: "Add detail" }));
     await user.click(screen.getByRole("button", { name: "Save type" }));
     expect(await screen.findByText("Name this detail, or remove it.")).toBeTruthy();
+  });
+
+  it("asks before leaving an unsaved type started from a common type", async () => {
+    const { user, router, store } = renderApp(`${NEW}?preset=icbc`);
+    const before = store.getState().fundingTypes.length;
+    const main = within(screen.getByRole("complementary", { name: "Sidebar" }));
+    await user.click(main.getByRole("link", { name: "Settings" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText("Your edits to this funding type haven't been saved.")).toBeTruthy();
+    await user.click(dialog.getByRole("button", { name: "Keep editing" }));
+    expect(router.state.location.pathname).toBe(NEW);
+
+    await user.click(main.getByRole("link", { name: "Settings" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Discard changes",
+      }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).not.toBe(NEW));
+    expect(store.getState().fundingTypes).toHaveLength(before);
+  });
+
+  it("leaves a blank, untouched new type without asking", async () => {
+    const { user, router } = renderApp(NEW);
+    await user.click(
+      within(screen.getByRole("complementary", { name: "Sidebar" })).getByRole("link", {
+        name: "Settings",
+      }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).not.toBe(NEW));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("saves a new type, goes to the list and says so", async () => {

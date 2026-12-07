@@ -123,8 +123,8 @@ describe("renderInvoiceHtml", () => {
 
   it("shows the patient, the visit dates in order and the sent date", () => {
     expect(html).toContain('<p class="name">Morgan Testcase</p>');
-    expect(html).toContain("Visits on October 15, 2026, October 22, 2026");
-    expect(html).toContain("October 22, 2026</p>");
+    expect(html).toContain("Visits on 15 October 2026, 22 October 2026");
+    expect(html).toContain("22 October 2026</p>");
   });
 
   it("shows a day with several visits once, with a count", () => {
@@ -136,13 +136,13 @@ describe("renderInvoiceHtml", () => {
         { visitDate: "2026-10-22" },
       ],
     });
-    expect(sameDay).toContain("Visits on October 15, 2026, October 22, 2026 (2)");
+    expect(sameDay).toContain("Visits on 15 October 2026, 22 October 2026 (2)");
 
     const oneDay = renderInvoiceHtml({
       ...base,
       visits: [{ visitDate: "2026-10-15" }, { visitDate: "2026-10-15" }],
     });
-    expect(oneDay).toContain("Visits on October 15, 2026 (2)");
+    expect(oneDay).toContain("Visits on 15 October 2026 (2)");
   });
 
   it("lists lines in position order with amounts, then the totals with tax", () => {
@@ -170,7 +170,7 @@ describe("renderInvoiceHtml", () => {
       ...base,
       invoice: { ...invoice, status: "draft", sentAt: null, createdAt: "2026-11-03T18:00:00Z" },
     });
-    expect(draft).toContain("November 3, 2026</p>");
+    expect(draft).toContain("3 November 2026</p>");
   });
 
   it("marks a cancelled invoice as Cancelled and shows the visit dates it kept", () => {
@@ -182,9 +182,9 @@ describe("renderInvoiceHtml", () => {
     };
     const cancelledHtml = renderInvoiceHtml({ ...base, invoice: cancelled, visits: [] });
     expect(cancelledHtml).toContain('<p class="cancelled-mark">Cancelled</p>');
-    expect(cancelledHtml.indexOf("October 15, 2026")).toBeGreaterThan(-1);
-    expect(cancelledHtml.indexOf("October 15, 2026")).toBeLessThan(
-      cancelledHtml.indexOf("October 20, 2026"),
+    expect(cancelledHtml.indexOf("15 October 2026")).toBeGreaterThan(-1);
+    expect(cancelledHtml.indexOf("15 October 2026")).toBeLessThan(
+      cancelledHtml.indexOf("20 October 2026"),
     );
   });
 
@@ -494,7 +494,7 @@ describe("patientDetails on invoices", () => {
     const addressIdx = billToSection.indexOf("<p>Burnaby BC</p>");
     const parentIdx = billToSection.indexOf(parentHtml);
     const phoneIdx = billToSection.indexOf(phoneHtml);
-    const visitsIdx = billToSection.indexOf("Visits on October 15, 2026, October 22, 2026");
+    const visitsIdx = billToSection.indexOf("Visits on 15 October 2026, 22 October 2026");
 
     expect(nameIdx).toBeGreaterThan(-1);
     expect(addressIdx).toBeGreaterThan(nameIdx);

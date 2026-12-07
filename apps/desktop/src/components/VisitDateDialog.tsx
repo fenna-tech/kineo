@@ -2,7 +2,7 @@ import { FileText } from "@gravity-ui/icons";
 import { Button, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
 import {
   dayInputValue,
-  formatDayMonth,
+  formatNoteTitle,
   localDateString,
   readVisitDateInput,
   type Visit,
@@ -16,9 +16,18 @@ import { userMessage } from "./userMessage";
 /**
  * Change visit date on a visit that isn't on an invoice: "Visit date" (typed like
  * "11 Nov 2026") and a Change date button. Dates can't be in the future. Mount it
- * only while it's open.
+ * only while it's open. `inEditor` is set from the note editor, whose title is the date
+ * ("Visit on 11 Nov"), so it says what the title becomes; elsewhere the note keeps its name.
  */
-export function VisitDateDialog({ visit, onClose }: { visit: Visit; onClose: () => void }) {
+export function VisitDateDialog({
+  visit,
+  inEditor = false,
+  onClose,
+}: {
+  visit: Visit;
+  inEditor?: boolean;
+  onClose: () => void;
+}) {
   const store = useStore();
   const [text, setText] = useState(() => dayInputValue(visit.visitDate));
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +35,7 @@ export function VisitDateDialog({ visit, onClose }: { visit: Visit; onClose: () 
 
   const today = localDateString(new Date());
   const typed = readVisitDateInput(text, today);
-  const titleDate = formatDayMonth(typed.ok ? typed.value : visit.visitDate, today);
+  const noteTitle = formatNoteTitle(typed.ok ? typed.value : visit.visitDate, today);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -84,10 +93,12 @@ export function VisitDateDialog({ visit, onClose }: { visit: Visit; onClose: () 
                   <p className="text-xs text-muted">Typed like 11 Nov 2026</p>
                 ) : null}
               </TextField>
-              <p className="flex items-center gap-2 rounded-lg bg-default px-3 py-2 text-sm text-muted">
-                <FileText aria-hidden className="size-4 shrink-0" />
-                <span>{`The note title becomes "Visit on ${titleDate}".`}</span>
-              </p>
+              {inEditor ? (
+                <p className="flex items-center gap-2 rounded-lg bg-default px-3 py-2 text-sm text-muted">
+                  <FileText aria-hidden className="size-4 shrink-0" />
+                  <span>{`The note title becomes "${noteTitle}".`}</span>
+                </p>
+              ) : null}
             </Modal.Body>
             <Modal.Footer>
               <Button variant="ghost" className="h-9" onPress={onClose}>

@@ -5,7 +5,9 @@ import {
   formatDayMonthYear,
   formatEdited,
   formatLastVisit,
+  formatLongDate,
   formatTodayTitle,
+  formatWeekdayDayMonth,
   isNoteShortened,
   localDateString,
   noteExcerpt,
@@ -26,6 +28,20 @@ describe("formatDayMonth", () => {
     expect(() => formatDayMonth("Nov 4")).toThrow(RangeError);
     expect(() => formatDayMonth("2026-13-01")).toThrow(RangeError);
     expect(() => formatDayMonth("2026-00-10")).toThrow(RangeError);
+  });
+});
+
+describe("formatLongDate", () => {
+  it("writes the day, the whole month and the year", () => {
+    expect(formatLongDate("2026-12-06")).toBe("6 December 2026");
+    expect(formatLongDate("2026-11-12")).toBe("12 November 2026");
+  });
+});
+
+describe("formatWeekdayDayMonth", () => {
+  it("writes the weekday, then the day and whole month", () => {
+    expect(formatWeekdayDayMonth("2026-12-06")).toBe("Sunday, 6 December");
+    expect(formatWeekdayDayMonth("2027-01-01")).toBe("Friday, 1 January");
   });
 });
 

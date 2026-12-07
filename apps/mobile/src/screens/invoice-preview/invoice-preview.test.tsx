@@ -178,7 +178,7 @@ describe("Invoice preview", () => {
     expect(html).toContain("604-555-0100");
     expect(html).toContain("Follow-up &lt;visit&gt;");
     expect(html).toContain("$190.00");
-    expect(html).toContain("Visit on October 28, 2026");
+    expect(html).toContain("Visit on 28 October 2026");
     // Laid out as a letter page, and only shown: no scripts run in it.
     expect(html).toContain('content="width=816"');
     expect(screen.getByTestId("invoice-web-view").props.javaScriptEnabled).toBe(false);
