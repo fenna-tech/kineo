@@ -62,6 +62,12 @@
     "owner": "marcuscmfan2",
     "locales": {
       "en": "./locales/en.json"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/cca696db-eeb0-4f7c-bda5-0f81e37b77b2"
     }
   }
 }
