@@ -44,13 +44,17 @@ backup_dir="${backup_dir%/}"
 [[ -d "$backup_dir" ]] || fail "$backup_dir doesn't exist. Is the backup drive mounted?"
 [[ -w "$backup_dir" ]] || fail "Can't write to $backup_dir."
 # Backups must be on their own drive: not the system disk, not the drive with the data.
+# Skipped on a one-disk server (data already on the system disk, as on a cloud VM;
+# offsite.sh keeps the copy that survives the machine) or with KINEO_ALLOW_SYSTEM_DISK=1.
 if command -v findmnt >/dev/null 2>&1 && [[ "${KINEO_ALLOW_SYSTEM_DISK:-}" != 1 ]]; then
-  backup_mount="$(findmnt -no TARGET -T "$backup_dir")"
-  [[ "$backup_mount" != / ]] ||
-    fail "$backup_dir is on the system disk. Is the backup drive mounted? (Check with: findmnt -T $backup_dir)"
   data_dir="$(setting KINEO_DATA_DIR)"
-  if [[ -n "$data_dir" && -e "$data_dir" ]]; then
-    [[ "$backup_mount" != "$(findmnt -no TARGET -T "$data_dir")" ]] ||
+  data_mount=""
+  [[ -n "$data_dir" && -e "$data_dir" ]] && data_mount="$(findmnt -no TARGET -T "$data_dir")"
+  if [[ "$data_mount" != / ]]; then
+    backup_mount="$(findmnt -no TARGET -T "$backup_dir")"
+    [[ "$backup_mount" != / ]] ||
+      fail "$backup_dir is on the system disk. Is the backup drive mounted? (Check with: findmnt -T $backup_dir)"
+    [[ "$backup_mount" != "$data_mount" ]] ||
       fail "$backup_dir is on the same drive as the data ($data_dir). Use a different drive."
   fi
 fi
