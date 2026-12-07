@@ -7,26 +7,34 @@ import { usePracticeWriter } from "@/data/practice-data";
 import { userMessage } from "@/utils/user-message";
 import { PendingButton } from "./pending-button";
 import { SheetInput } from "./sheet-input";
+import { useResetOnOpen } from "./use-reset-on-open";
 
 /**
  * Change visit date, on a visit that isn't on an invoice: what can change, Visit date
- * (typed like "11 Nov 2026"), Change date and Cancel. Mount it only while it's open.
+ * (typed like "11 Nov 2026"), Change date and Cancel. Keep it mounted (HeroUI's sheet
+ * only slides up when isOpen changes to true); each opening starts from `visit`'s date.
  */
 export function VisitDateSheet({
   visit,
+  isOpen,
   today,
   onClose,
 }: {
-  visit: Visit;
+  visit: Visit | null;
+  isOpen: boolean;
   /** The practitioner's today, YYYY-MM-DD. */
   today: string;
   onClose: () => void;
 }) {
   const writer = usePracticeWriter();
   const { toast } = useToast();
-  const [text, setText] = useState(() => dayInputValue(visit.visitDate));
+  const [text, setText] = useState(() => (visit ? dayInputValue(visit.visitDate) : ""));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  useResetOnOpen(isOpen, () => {
+    setText(visit ? dayInputValue(visit.visitDate) : "");
+    setError(null);
+  });
 
   function close() {
     // Closing by Cancel, a tap outside or a swipe down leaves the keyboard up otherwise.
@@ -35,7 +43,7 @@ export function VisitDateSheet({
   }
 
   async function save() {
-    if (saving) return;
+    if (saving || !visit) return;
     const read = readVisitDateInput(text, today);
     if (!read.ok) {
       setError(read.message);
@@ -59,7 +67,7 @@ export function VisitDateSheet({
 
   return (
     <BottomSheet
-      isOpen
+      isOpen={isOpen}
       onOpenChange={(open) => {
         if (!open) close();
       }}

@@ -19,19 +19,22 @@ import { userMessage } from "@/utils/user-message";
 import { PatientInfoFields } from "./patient-info-fields";
 import { PendingButton } from "./pending-button";
 import { SheetInput } from "./sheet-input";
+import { useResetOnOpen } from "./use-reset-on-open";
 
 /**
  * Edit details on a patient: Cancel, "Edit details", Full name, Reason for visit,
  * their information, and Save details pinned at the bottom. Draft invoices take the
  * new name and shown details; sent ones keep theirs. Patients added before email
- * and phone were needed can leave them blank. Mount it only while it's open, so it
- * starts from the saved details.
+ * and phone were needed can leave them blank. Keep it mounted (HeroUI's sheet only
+ * slides up when isOpen changes to true); each opening starts from the saved details.
  */
 export function PatientDetailsSheet({
   patient,
+  isOpen,
   onClose,
 }: {
   patient: Patient;
+  isOpen: boolean;
   onClose: () => void;
 }) {
   const writer = usePracticeWriter();
@@ -39,15 +42,22 @@ export function PatientDetailsSheet({
   const [fullName, setFullName] = useState(patient.fullName);
   const [reason, setReason] = useState(patient.reasonForVisit ?? "");
   const { settings } = usePracticeData();
-  const [info, setInfo] = useState<PatientInfo>(() => {
+  const savedInfo = (): PatientInfo => {
     const current = patientInfoOf(patient);
     return {
       ...current,
       customDetails: withPracticeFields(current.customDetails, settings.customFields),
     };
-  });
+  };
+  const [info, setInfo] = useState<PatientInfo>(savedInfo);
   const [errors, setErrors] = useState<PatientDetailsErrors>({});
   const [saving, setSaving] = useState(false);
+  useResetOnOpen(isOpen, () => {
+    setFullName(patient.fullName);
+    setReason(patient.reasonForVisit ?? "");
+    setInfo(savedInfo());
+    setErrors({});
+  });
 
   function close() {
     // Closing by Cancel, a tap outside or a swipe down leaves the keyboard up otherwise.
@@ -84,7 +94,7 @@ export function PatientDetailsSheet({
 
   return (
     <BottomSheet
-      isOpen
+      isOpen={isOpen}
       onOpenChange={(open) => {
         if (!open) close();
       }}

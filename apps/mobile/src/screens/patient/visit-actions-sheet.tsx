@@ -41,24 +41,68 @@ function Icon({ action, color }: { action: VisitAction; color: string }) {
  * The sheet a visit opens: its date and status, then Edit note, Change date and
  * Delete visit. A visit on an invoice can't be re-dated or deleted, so it offers
  * Open invoice instead; a note on a paid invoice can only be viewed.
- * Mount it only while it's open.
+ * Keep it mounted (HeroUI's sheet only slides up when isOpen changes to true), and
+ * keep `visit` after closing so the sheet keeps its content as it slides away.
  */
 export function VisitActionsSheet({
   visit,
   status,
+  isOpen,
   today,
   noteWord,
   onAction,
   onClose,
 }: {
-  visit: Visit;
-  status: VisitStatus;
+  visit: Visit | null;
+  status: VisitStatus | null;
+  isOpen: boolean;
   /** The practitioner's today, YYYY-MM-DD. */
   today: string;
   /** What the practice calls a note: "note", "care note" or "shift note". */
   noteWord: string;
   onAction: (action: VisitAction) => void;
   onClose: () => void;
+}) {
+  return (
+    <BottomSheet
+      isOpen={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <BottomSheet.Portal>
+        <BottomSheet.Overlay />
+        <BottomSheet.Content>
+          {visit && status ? (
+            <VisitActions
+              visit={visit}
+              status={status}
+              today={today}
+              noteWord={noteWord}
+              onAction={(action) => {
+                onClose();
+                onAction(action);
+              }}
+            />
+          ) : null}
+        </BottomSheet.Content>
+      </BottomSheet.Portal>
+    </BottomSheet>
+  );
+}
+
+function VisitActions({
+  visit,
+  status,
+  today,
+  noteWord,
+  onAction,
+}: {
+  visit: Visit;
+  status: VisitStatus;
+  today: string;
+  noteWord: string;
+  onAction: (action: VisitAction) => void;
 }) {
   const colors = useThemeColors();
   const tags = useThemeStatusTags();
@@ -76,54 +120,37 @@ export function VisitActionsSheet({
   ];
 
   return (
-    <BottomSheet
-      isOpen
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <BottomSheet.Portal>
-        <BottomSheet.Overlay />
-        <BottomSheet.Content>
-          <View className="gap-4 pb-6">
-            <View className="gap-1">
-              <BottomSheet.Title>{title}</BottomSheet.Title>
-              <Text className="text-[13px] text-muted">
-                {tags[statusTagFor(status)].label}
-                {locked ? ` · ${noteWord} locked` : ""}
-              </Text>
-            </View>
-            <View
-              accessibilityLabel="Visit actions"
-              className="overflow-hidden rounded-lg border border-border bg-surface"
+    <View className="gap-4 pb-6">
+      <View className="gap-1">
+        <BottomSheet.Title>{title}</BottomSheet.Title>
+        <Text className="text-[13px] text-muted">
+          {tags[statusTagFor(status)].label}
+          {locked ? ` · ${noteWord} locked` : ""}
+        </Text>
+      </View>
+      <View
+        accessibilityLabel="Visit actions"
+        className="overflow-hidden rounded-lg border border-border bg-surface"
+      >
+        {rows.map((row, index): ReactNode => {
+          const color = row.danger ? colors.error : colors.text;
+          return (
+            <Pressable
+              key={row.action}
+              accessibilityRole="button"
+              onPress={() => onAction(row.action)}
+              className={`min-h-12 flex-row items-center gap-3 px-4 active:opacity-70 ${
+                index > 0 ? "border-t border-separator" : ""
+              }`}
             >
-              {rows.map((row, index): ReactNode => {
-                const color = row.danger ? colors.error : colors.text;
-                return (
-                  <Pressable
-                    key={row.action}
-                    accessibilityRole="button"
-                    onPress={() => {
-                      onClose();
-                      onAction(row.action);
-                    }}
-                    className={`min-h-12 flex-row items-center gap-3 px-4 active:opacity-70 ${
-                      index > 0 ? "border-t border-separator" : ""
-                    }`}
-                  >
-                    <Icon action={row.action} color={color} />
-                    <Text
-                      className={`text-[15px] ${row.danger ? "text-danger" : "text-foreground"}`}
-                    >
-                      {row.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        </BottomSheet.Content>
-      </BottomSheet.Portal>
-    </BottomSheet>
+              <Icon action={row.action} color={color} />
+              <Text className={`text-[15px] ${row.danger ? "text-danger" : "text-foreground"}`}>
+                {row.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
