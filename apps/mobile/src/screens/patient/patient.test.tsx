@@ -75,11 +75,21 @@ describe("Patient", () => {
     expect(screen.getByRole("button", { name: "Edit details" })).toBeTruthy();
   });
 
-  it("shows Self-pay and Not invoiced under the name while visits wait", async () => {
+  it("shows Self-pay, and Not invoiced only on the visits while they're listed", async () => {
     await renderPatient(ROWS);
     expect(screen.getByLabelText("Self-pay")).toBeTruthy();
-    // Once under the name, and on each of the two visits.
-    expect(screen.getAllByLabelText("Not invoiced")).toHaveLength(3);
+    // The Visits tab lists both waiting visits with their own tag, so none under the name.
+    expect(screen.getAllByLabelText("Not invoiced")).toHaveLength(2);
+    expect(within(screen.getByLabelText("Visits")).getAllByLabelText("Not invoiced")).toHaveLength(
+      2,
+    );
+  });
+
+  it("shows Not invoiced under the name on a tab that doesn't list the visits", async () => {
+    await renderPatient(ROWS);
+    await fireEvent.press(screen.getByRole("tab", { name: "Details" }));
+    expect(screen.queryByLabelText("Visits")).toBeNull();
+    expect(screen.getAllByLabelText("Not invoiced")).toHaveLength(1);
   });
 
   it("shows the funding instead of Self-pay, and no Not invoiced once all are invoiced", async () => {
