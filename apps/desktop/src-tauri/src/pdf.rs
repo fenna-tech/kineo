@@ -10,8 +10,10 @@ use tauri::{Runtime, Webview};
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SaveOutcome {
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Saved,
     /// The Save panel was closed without saving.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Cancelled,
     /// Not on macOS: the page opens the print dialog instead.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
@@ -20,6 +22,7 @@ pub enum SaveOutcome {
 
 /// The file name the Save panel suggests, from a title like "Invoice INV-0004":
 /// characters a Mac file name can't hold become dashes.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn pdf_file_name(title: &str) -> String {
     let cleaned: String = title
         .chars()
