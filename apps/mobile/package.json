@@ -9,16 +9,18 @@
     "dev": "expo start",
     "ios": "expo run:ios",
     "android": "expo run:android",
-    "build:preview": "npx -y eas-cli@latest build --profile preview --platform all",
     "build:ios": "npx -y eas-cli@latest build --profile production --platform ios",
     "build:android": "npx -y eas-cli@latest build --profile production --platform android",
     "release:ios": "npx -y eas-cli@latest build --profile production --platform ios --auto-submit",
+    "release:ios:preview": "npx -y eas-cli@latest build --profile preview --platform ios --auto-submit",
     "release:android": "npx -y eas-cli@latest build --profile beta --platform android",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint --type-aware",
     "test": "vitest run && jest",
     "icons": "node scripts/icons.mts",
-    "invoice-fonts": "node scripts/invoice-fonts.mts"
+    "invoice-fonts": "node scripts/invoice-fonts.mts",
+    "update:preview": "npx -y eas-cli@latest update --channel preview --environment preview --platform ios --message",
+    "update:production": "npx -y eas-cli@latest update --channel production --environment production --platform ios --message"
   },
   "dependencies": {
     "@clerk/expo": "4.15.1",
@@ -47,6 +49,7 @@
     "expo-splash-screen": "~58.0.14",
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
+    "expo-updates": "~58.0.23",
     "expo-web-browser": "~58.0.8",
     "heroui-native": "^1.0.11",
     "react": "19.3.0",
