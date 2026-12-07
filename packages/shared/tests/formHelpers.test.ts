@@ -34,6 +34,21 @@ describe("patientDetailsErrorRow", () => {
     expect(patientDetailsErrorRow([["a", "1"]], "x")).toBe(0);
     expect(patientDetailsErrorRow([["", "1"]], undefined)).toBeNull();
   });
+
+  it("points at the first row longer than its column's limit", () => {
+    expect(
+      patientDetailsErrorRow(
+        [
+          ["Room", "1"],
+          ["Bed", "12345"],
+          ["Floor", "1"],
+        ],
+        "x",
+        [80, 4],
+      ),
+    ).toBe(1);
+    expect(patientDetailsErrorRow([[" ab "], ["abc"]], "x", [2])).toBe(1);
+  });
 });
 
 describe("withoutError", () => {
