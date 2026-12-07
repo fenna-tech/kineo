@@ -90,6 +90,15 @@ export type { InvoiceGroup, InvoiceGroupKey, VisitDay } from "./invoices/detail"
 export { NO_SENDER_MESSAGE, sendProblems } from "./invoices/sendProblems";
 export type { SendProblem } from "./invoices/sendProblems";
 export { NoteRuleError, addToNote, isNoteLocked, replaceNote } from "./notes/rules";
+export { glossaryFor, SHORTHAND_GLOSSARY, usesShorthand } from "./suggestions/glossary";
+export {
+  buildSuggestionPrompt,
+  MAX_EXAMPLE_CHARS,
+  MAX_SUGGESTION_EXAMPLES,
+  pickExamples,
+} from "./suggestions/buildPrompt";
+export type { SuggestionPromptInput } from "./suggestions/buildPrompt";
+export { filterSuggestion, MAX_SUGGESTION_CHARS } from "./suggestions/filterSuggestion";
 export type { NoteInvoiceStatus } from "./notes/rules";
 export {
   PROFILE_FIELD_KEYS,

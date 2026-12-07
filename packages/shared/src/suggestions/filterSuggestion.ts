@@ -1,0 +1,118 @@
+/** A suggestion longer than this is dropped: it's meant to finish a sentence, not write the note. */
+export const MAX_SUGGESTION_CHARS = 200;
+
+const SIDE_WORDS = new Set(["l", "r", "left", "right", "bilat", "bilateral", "b/l", "lt", "rt"]);
+
+// Body parts and structures. A suggestion may only name one the note already names.
+const BODY_PARTS = new Set([
+  "head",
+  "neck",
+  "jaw",
+  "tmj",
+  "shoulder",
+  "scapula",
+  "clavicle",
+  "arm",
+  "elbow",
+  "forearm",
+  "wrist",
+  "hand",
+  "finger",
+  "thumb",
+  "chest",
+  "rib",
+  "thoracic",
+  "cervical",
+  "lumbar",
+  "back",
+  "spine",
+  "sacrum",
+  "sacroiliac",
+  "sij",
+  "pelvis",
+  "hip",
+  "groin",
+  "glute",
+  "thigh",
+  "hamstring",
+  "quad",
+  "quadricep",
+  "knee",
+  "patella",
+  "acl",
+  "mcl",
+  "lcl",
+  "pcl",
+  "meniscus",
+  "shin",
+  "calf",
+  "achilles",
+  "ankle",
+  "atfl",
+  "heel",
+  "foot",
+  "toe",
+  "femur",
+  "tibia",
+  "fibula",
+  "nof",
+  "trap",
+  "trapezius",
+  "abdomen",
+  "core",
+]);
+
+const MONTHS_AND_DAYS =
+  /\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|jun(e)?|jul(y)?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
+
+/** Lower-case words, with a plural "s" removed, so "knees" matches "knee". */
+function words(text: string): Set<string> {
+  const found = new Set<string>();
+  for (const match of text.toLowerCase().matchAll(/[a-z]+(?:\/[a-z]+)?/g)) {
+    const word = match[0];
+    found.add(word);
+    // "L/R" counts as both sides, as well as itself.
+    for (const part of word.split("/")) found.add(part);
+    if (word.length > 3 && word.endsWith("s")) found.add(word.slice(0, -1));
+  }
+  return found;
+}
+
+function numbers(text: string): string[] {
+  return [...text.matchAll(/\d+(?:[.,/:]\d+)*/g)].map((match) => match[0]);
+}
+
+/** Whether the suggestion states a number, date, side or body part the note doesn't already have. */
+function addsFacts(suggestion: string, noteText: string): boolean {
+  const noteNumbers = new Set(numbers(noteText));
+  if (numbers(suggestion).some((value) => !noteNumbers.has(value))) return true;
+  if (MONTHS_AND_DAYS.test(suggestion) && !MONTHS_AND_DAYS.test(noteText)) return true;
+  const noteWords = words(noteText);
+  for (const word of words(suggestion)) {
+    if ((SIDE_WORDS.has(word) || BODY_PARTS.has(word)) && !noteWords.has(word)) return true;
+  }
+  return false;
+}
+
+/**
+ * Turns the model's raw reply into ghost text, or null when it shouldn't be shown.
+ * It keeps only the first sentence and drops anything empty, too long, already typed,
+ * or stating facts the note doesn't have (the bench model invented facts in 2 of 8 notes).
+ *
+ * @param typed the text of the section being written
+ * @param noteText everything written in this note so far, all sections
+ */
+export function filterSuggestion(
+  raw: string,
+  { typed, noteText }: { typed: string; noteText: string },
+): string | null {
+  const firstLine = raw.split("\n")[0] ?? "";
+  const end = firstLine.search(/[.!?](\s|$)/);
+  const sentence = (end === -1 ? firstLine : firstLine.slice(0, end + 1)).trim();
+  if (!/[a-z0-9]/i.test(sentence) || sentence.length > MAX_SUGGESTION_CHARS) return null;
+  if (typed.toLowerCase().includes(sentence.toLowerCase())) return null;
+  if (addsFacts(sentence, `${noteText}\n${typed}`)) return null;
+  const needsSpace =
+    typed !== "" && !/\s$/.test(typed) && (/^\s/.test(raw) || /[.,;:!?)]$/.test(typed));
+  return needsSpace ? ` ${sentence}` : sentence;
+}
