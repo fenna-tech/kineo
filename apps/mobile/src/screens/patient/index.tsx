@@ -2,7 +2,6 @@ import {
   formatCad,
   formatDayMonth,
   formatNoteTitle,
-  invoiceNumberLabel,
   invoiceTotals,
   noteExcerpt,
   noteWords,
@@ -26,7 +25,13 @@ import { PatientSkeleton } from "@/components/skeletons";
 import { StatusTag } from "@/components/status-tag";
 import { Text } from "@/components/text";
 import { VisitDateSheet } from "@/components/visit-date-sheet";
-import { PracticeGate, usePracticeData, usePracticeWriter } from "@/data/practice-data";
+import {
+  PracticeGate,
+  usePendingInvoiceIds,
+  usePracticeData,
+  usePracticeWriter,
+} from "@/data/practice-data";
+import { invoiceNumberText } from "@/utils/invoice-list";
 import { useThemeColors } from "@/theme/theme-colors";
 import { localDate } from "@/utils/local-date";
 import { userMessage } from "@/utils/user-message";
@@ -129,6 +134,7 @@ function PatientScreen({ patientId, today = new Date() }: { patientId: string; t
     settings,
     noteTemplates,
   } = usePracticeData();
+  const pendingInvoices = usePendingInvoiceIds();
   const { toast } = useToast();
   const [tab, setTab] = useState<Tab>("visits");
   const [editing, setEditing] = useState(false);
@@ -422,7 +428,7 @@ function PatientScreen({ patientId, today = new Date() }: { patientId: string; t
             className="overflow-hidden rounded-lg border border-border bg-surface"
           >
             {patientInvoices.map((invoice, index) => {
-              const number = invoiceNumberLabel(invoice, settings.invoiceNumberFormat);
+              const number = invoiceNumberText(invoice, settings, pendingInvoices);
               const total = formatCad(
                 invoiceTotals(
                   lineItems.filter((line) => line.invoiceId === invoice.id),

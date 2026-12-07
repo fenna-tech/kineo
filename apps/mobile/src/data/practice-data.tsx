@@ -109,6 +109,19 @@ export function useInvoicePending(invoiceId: string): boolean {
   );
 }
 
+const NOTHING_PENDING: ReadonlySet<string> = new Set();
+
+/**
+ * The invoices that haven't reached the server yet, for lists of invoices; re-renders
+ * when that changes. With made-up test data (no database) nothing is waiting.
+ */
+export function usePendingInvoiceIds(): ReadonlySet<string> {
+  const store = useContext(StoreContext);
+  return useSyncExternalStore(store?.subscribe ?? noSubscription, () =>
+    store ? store.pendingInvoiceIds() : NOTHING_PENDING,
+  );
+}
+
 /**
  * Shows `children` once the practice has been read, so they always get complete
  * data. Until then it shows `skeleton(false)`, the screen's frame alone, and after

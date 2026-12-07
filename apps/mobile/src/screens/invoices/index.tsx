@@ -18,7 +18,7 @@ import { Screen } from "@/components/screen";
 import { EmptyState } from "@/components/states";
 import { Text } from "@/components/text";
 import { ListSkeleton } from "@/components/skeletons";
-import { PracticeGate, usePracticeData } from "@/data/practice-data";
+import { PracticeGate, usePendingInvoiceIds, usePracticeData } from "@/data/practice-data";
 import { invoiceRows } from "@/utils/invoice-list";
 
 /** What an empty group says. */
@@ -42,10 +42,11 @@ const EMPTY: Record<InvoiceGroupKey, { title: string; body: string }> = {
  */
 function InvoicesScreen({ group }: { group?: InvoiceGroupKey | undefined }) {
   const practice = usePracticeData();
+  const pending = usePendingInvoiceIds();
   const groups = useMemo(() => invoiceGroups(practice.invoices), [practice.invoices]);
   const rows = useMemo(
-    () => new Map(invoiceRows(practice).map((row) => [row.id, row])),
-    [practice],
+    () => new Map(invoiceRows(practice, pending).map((row) => [row.id, row])),
+    [practice, pending],
   );
 
   if (practice.invoices.length === 0) {

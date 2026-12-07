@@ -6,6 +6,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react-native
 import { HeroUINativeProvider } from "heroui-native";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { DemoPracticeProvider } from "@/data/practice-data";
+import { patientRow, renderScreen, TEST_NOW, TEST_OWNER } from "@/test/render-screen";
 import { Invoices } from "./index";
 
 const mockRouter = {
@@ -150,5 +151,44 @@ describe("Invoices", () => {
     expect(screen.getByText("No invoices yet")).toBeTruthy();
     expect(screen.getByText("Invoice a patient's visits and they'll show up here.")).toBeTruthy();
     expect(screen.queryByLabelText("Invoice groups")).toBeNull();
+  });
+
+  it("says the number is given online until a draft reaches the server", async () => {
+    const patient = "11111111-1111-4111-8111-111111111111";
+    const invoice = "bbbbbbbb-0000-4000-8000-000000000001";
+    const { setPending } = await renderScreen(<Invoices />, {
+      patients: [patientRow(patient, "Riley Example")],
+      invoices: [
+        {
+          id: invoice,
+          owner_id: TEST_OWNER,
+          patient_id: patient,
+          number: 4,
+          status: "draft",
+          tax_enabled: 0,
+          tax_rate_basis_points: 500,
+          created_at: TEST_NOW,
+          updated_at: TEST_NOW,
+        },
+      ],
+      practice_settings: [
+        {
+          id: "eeeeeeee-0000-4000-8000-000000000001",
+          owner_id: TEST_OWNER,
+          default_tax_rate_basis_points: 500,
+          invoice_number_prefix: "INV-",
+          updated_at: TEST_NOW,
+        },
+      ],
+    });
+    await setPending([invoice]);
+    const list = within(screen.getByLabelText("Invoices: Not sent yet"));
+    expect(list.getByText("Given when you're online")).toBeTruthy();
+    expect(list.queryByText("INV-0004")).toBeNull();
+    expect(list.getByLabelText(/^Given when you're online, Riley Example, /)).toBeTruthy();
+
+    await setPending([]);
+    expect(list.getByText("INV-0004")).toBeTruthy();
+    expect(list.queryByText("Given when you're online")).toBeNull();
   });
 });
