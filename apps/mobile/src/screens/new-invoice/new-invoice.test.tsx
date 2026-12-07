@@ -138,6 +138,24 @@ describe("New invoice", () => {
     expect(mockRouter.replace).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the visits on screen while the draft is made, without flashing Nothing to invoice", async () => {
+    const { writes, setRows } = await renderPicker();
+    await fireEvent.press(continueButton());
+    await waitFor(() => expect(writes.length).toBe(3));
+
+    // The visits land on the draft before the draft itself reaches the screen.
+    await setRows({
+      ...ROWS,
+      visits: ROWS.visits.map((row) =>
+        row.id === V_OLD || row.id === V_TODAY ? { ...row, invoice_id: NEW_ID } : row,
+      ),
+    });
+    expect(screen.queryByText("Nothing to invoice")).toBeNull();
+    expect(visitBox("4 Nov")).toBeTruthy();
+    expect(visitBox("Today, 12 Nov")).toBeTruthy();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
   it("leaves nothing behind on Cancel", async () => {
     const { writes } = await renderPicker();
     await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));

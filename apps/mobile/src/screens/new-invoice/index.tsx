@@ -41,8 +41,13 @@ function NewInvoiceScreen({ patientId, today = new Date() }: { patientId: string
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [createdId, setCreatedId] = useState<string | null>(null);
+  // The list as it stood on Continue. Creating the draft puts its visits on it, so the
+  // live list empties before the draft opens; showing this instead keeps "Nothing to
+  // invoice" from flashing up in between.
+  const [shownWhileCreating, setShownWhileCreating] = useState<typeof visits | null>(null);
 
-  const offered = useMemo(() => uninvoicedVisitsFor(visits, patientId), [visits, patientId]);
+  const live = useMemo(() => uninvoicedVisitsFor(visits, patientId), [visits, patientId]);
+  const offered = shownWhileCreating ?? live;
   const picked = pickedVisitIds(offered, unticked);
 
   // The editor reads the local database, so open the new draft once it's there.
@@ -79,11 +84,13 @@ function NewInvoiceScreen({ patientId, today = new Date() }: { patientId: string
   async function startInvoice() {
     if (!patient) return;
     setCreating(true);
+    setShownWhileCreating(offered);
     try {
       const invoice = await writer.createInvoice(patient.id, picked);
       setCreatedId(invoice.id);
     } catch (caught) {
       setCreating(false);
+      setShownWhileCreating(null);
       toast.show({
         variant: "danger",
         label: userMessage(caught) ?? "The invoice couldn't be started. Try again.",
