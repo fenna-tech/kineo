@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { profileErrors } from "../profile/rules";
 import type { InvoiceBillTo, Profile } from "../types/models";
-import { sendProblems } from "./sendProblems";
+import { NO_SENDER_MESSAGE, sendProblems } from "./sendProblems";
 
 // Made-up test data only.
 const field = (value: string) => ({ value, showOnInvoice: true });
@@ -101,6 +101,49 @@ describe("sendProblems", () => {
         pending: false,
       }),
     ).toEqual([]);
+  });
+
+  it("asks for a name when the invoice wouldn't say who it's from", () => {
+    const nothingShown: Profile = {
+      ...complete,
+      fullName: { value: "", showOnInvoice: false },
+      title: { value: "", showOnInvoice: false },
+      clinicName: { value: "", showOnInvoice: false },
+      address: { value: "", showOnInvoice: false },
+      phone: { value: "", showOnInvoice: false },
+    };
+    const send = (profile: Profile) =>
+      sendProblems({ invoice: { status: "draft" }, lineCount: 1, profile, pending: false });
+    // A new account: nothing filled in, nothing shown.
+    expect(send(nothingShown)).toEqual([{ message: NO_SENDER_MESSAGE, inProfile: true }]);
+    // A phone number alone doesn't say who it's from.
+    expect(send({ ...nothingShown, phone: field("(000) 000-0000") })).toEqual([
+      { message: NO_SENDER_MESSAGE, inProfile: true },
+    ]);
+    // A name that's filled in but hidden still isn't printed.
+    expect(
+      send({ ...nothingShown, fullName: { value: "Sam Example", showOnInvoice: false } }),
+    ).toEqual([{ message: NO_SENDER_MESSAGE, inProfile: true }]);
+    // Either the full name or the clinic name is enough.
+    expect(send({ ...nothingShown, fullName: field("Sam Example") })).toEqual([]);
+    expect(send({ ...nothingShown, clinicName: field("Example Physio") })).toEqual([]);
+  });
+
+  it("asks once when a shown name is empty", () => {
+    expect(
+      sendProblems({
+        invoice: { status: "draft" },
+        lineCount: 1,
+        profile: {
+          ...complete,
+          fullName: field(""),
+          clinicName: { value: "", showOnInvoice: false },
+        },
+        pending: false,
+      }),
+    ).toEqual([
+      { message: "Add your full name before sending. It's shown on invoices.", inProfile: true },
+    ]);
   });
 
   it("waits for an invoice that hasn't reached the server", () => {

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { PracticeWriter } from "../src";
 import { toInvoice, toLineItem, toPatient, toVisit } from "../src/mappers";
 import type { InvoiceLineRow, InvoiceRow, PatientRow, VisitRow } from "../src/schema";
-import { testDatabase } from "./sqlite";
+import { SENDER_PROFILE, testDatabase } from "./sqlite";
 
 // Made-up test data only.
 const OWNER = "user_test";
@@ -69,6 +69,7 @@ beforeEach(async () => {
     today: () => TODAY,
     newId: () => uuid(++ids),
   });
+  await writer.saveProfile(SENDER_PROFILE);
   store.run(
     "INSERT INTO practice_settings (id, owner_id, default_tax_rate_basis_points, invoice_number_prefix, updated_at) VALUES (?, ?, 0, '', ?)",
     uuid(900),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   PROFILE_FIELD_KEYS,
+  hasInvoiceSender,
   invoiceProfileLines,
   isProfileComplete,
   profileErrors,
@@ -89,6 +90,30 @@ describe("invoiceProfileLines", () => {
 
   it("is empty when nothing is shown", () => {
     expect(invoiceProfileLines(allHiddenEmpty)).toEqual([]);
+  });
+});
+
+describe("hasInvoiceSender", () => {
+  it("needs the full name or the clinic name shown and filled in", () => {
+    expect(hasInvoiceSender(complete)).toBe(true);
+    expect(hasInvoiceSender(allHiddenEmpty)).toBe(false);
+    expect(hasInvoiceSender({ ...allHiddenEmpty, fullName: field("Alex Example", true) })).toBe(
+      true,
+    );
+    expect(hasInvoiceSender({ ...allHiddenEmpty, clinicName: field("Example Physio", true) })).toBe(
+      true,
+    );
+    expect(hasInvoiceSender({ ...allHiddenEmpty, fullName: field("Alex Example", false) })).toBe(
+      false,
+    );
+    expect(hasInvoiceSender({ ...allHiddenEmpty, fullName: field("  ", true) })).toBe(false);
+    expect(
+      hasInvoiceSender({
+        ...allHiddenEmpty,
+        address: field("123 Example St", true),
+        phone: field("604-555-0100", true),
+      }),
+    ).toBe(false);
   });
 });
 

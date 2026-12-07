@@ -1,10 +1,10 @@
-import { DEFAULT_INVOICE_NUMBER_FORMAT, InvoiceRuleError } from "@kineo/shared";
+import { DEFAULT_INVOICE_NUMBER_FORMAT, InvoiceRuleError, NO_SENDER_MESSAGE } from "@kineo/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PracticeWriter, WriteError } from "../src";
 import { ownRowId } from "../src/ownRowId";
 import { toInvoice, toLineItem, toVisit } from "../src/mappers";
 import type { InvoiceLineRow, InvoiceRow, VisitRow } from "../src/schema";
-import { testDatabase } from "./sqlite";
+import { SENDER_PROFILE, testDatabase } from "./sqlite";
 
 const OWNER = "user_test";
 const T1 = "2026-11-12T10:00:00.000Z";
@@ -39,6 +39,7 @@ beforeEach(async () => {
     today: () => "2026-11-12",
     newId: () => uuid(++ids),
   });
+  await writer.saveProfile(SENDER_PROFILE);
   store.run(
     "INSERT INTO practice_settings (id, owner_id, default_tax_rate_basis_points, invoice_number_prefix, updated_at) VALUES (?, ?, 500, '', ?)",
     uuid(900),
@@ -327,6 +328,52 @@ describe("sending and payment", () => {
     await writer.addLine(invoice.id, assessment);
     await writer.sendInvoice(invoice.id);
     await expect(writer.sendInvoice(invoice.id)).rejects.toThrow(InvoiceRuleError);
+  });
+
+  it("won't send an invoice that hasn't reached the server, so its number isn't final", async () => {
+    const invoice = await writer.createInvoice(patientId, visitIds);
+    await writer.addLine(invoice.id, assessment);
+    store.queueInvoiceUpload(invoice.id);
+    await expect(writer.sendInvoice(invoice.id)).rejects.toThrow(
+      new InvoiceRuleError(
+        "This invoice hasn't reached the server yet, so its number isn't final. Connect to the internet; you can send it once it's synced.",
+      ),
+    );
+    expect(invoices()[0]).toMatchObject({ status: "draft", displayNumber: null });
+
+    // Once it has uploaded, it sends.
+    store.run("DELETE FROM ps_crud");
+    expect((await writer.sendInvoice(invoice.id)).status).toBe("sent");
+  });
+
+  it("won't send while the invoice wouldn't say who it's from", async () => {
+    await writer.saveProfile({
+      ...SENDER_PROFILE,
+      fullName: { value: "", showOnInvoice: false },
+      phone: { value: "(000) 000-0000", showOnInvoice: true },
+    });
+    const invoice = await writer.createInvoice(patientId, visitIds);
+    await writer.addLine(invoice.id, assessment);
+    await expect(writer.sendInvoice(invoice.id)).rejects.toThrow(
+      new InvoiceRuleError(NO_SENDER_MESSAGE),
+    );
+    expect(invoices()[0]?.status).toBe("draft");
+
+    await writer.saveProfile({
+      ...SENDER_PROFILE,
+      fullName: { value: "", showOnInvoice: false },
+      clinicName: { value: "Example Physio", showOnInvoice: true },
+    });
+    expect((await writer.sendInvoice(invoice.id)).status).toBe("sent");
+  });
+
+  it("won't send before Your profile has been saved at all", async () => {
+    store.run("DELETE FROM profiles");
+    const invoice = await writer.createInvoice(patientId, visitIds);
+    await writer.addLine(invoice.id, assessment);
+    await expect(writer.sendInvoice(invoice.id)).rejects.toThrow(
+      new InvoiceRuleError(NO_SENDER_MESSAGE),
+    );
   });
 
   it("won't record payment on a draft or undo it on an unpaid invoice", async () => {

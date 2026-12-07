@@ -87,13 +87,14 @@ export {
   parseInvoiceGroup,
 } from "./invoices/detail";
 export type { InvoiceGroup, InvoiceGroupKey, VisitDay } from "./invoices/detail";
-export { sendProblems } from "./invoices/sendProblems";
+export { NO_SENDER_MESSAGE, sendProblems } from "./invoices/sendProblems";
 export type { SendProblem } from "./invoices/sendProblems";
 export { NoteRuleError, addToNote, isNoteLocked, replaceNote } from "./notes/rules";
 export type { NoteInvoiceStatus } from "./notes/rules";
 export {
   PROFILE_FIELD_KEYS,
   PROFILE_FIELD_LABELS,
+  hasInvoiceSender,
   invoiceProfileLines,
   isProfileComplete,
   profileErrors,

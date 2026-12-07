@@ -121,6 +121,8 @@ function lookupFor(status: Status, lineCount = 1) {
     if (sql.includes("FROM invoices")) return invoiceRow(status);
     // Sending reads the number format, to save the number as printed.
     if (sql.includes("FROM practice_settings")) return SETTINGS_ROW;
+    // And the profile, so the invoice says who it's from.
+    if (sql.includes("FROM profiles")) return profileRow();
     return null;
   };
 }

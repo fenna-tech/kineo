@@ -11,7 +11,7 @@ import type {
   PracticeSettingsRow,
   VisitRow,
 } from "../src/schema";
-import { testDatabase } from "./sqlite";
+import { SENDER_PROFILE, testDatabase } from "./sqlite";
 
 const OWNER = "user_test";
 const NOW = "2026-12-03T10:00:00.000Z";
@@ -146,7 +146,7 @@ let clock: string;
 let today: string;
 let writer: PracticeWriter;
 
-beforeEach(() => {
+beforeEach(async () => {
   store = testDatabase();
   clock = NOW;
   today = "2026-12-03";
@@ -157,6 +157,7 @@ beforeEach(() => {
     today: () => today,
     newId: () => uuid(++ids),
   });
+  await writer.saveProfile(SENDER_PROFILE);
 });
 
 const settingsRow = () => store.rows<PracticeSettingsRow>("practice_settings")[0];
