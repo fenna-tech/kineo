@@ -269,9 +269,10 @@ mod llama {
                 context.decode(&mut batch).map_err(failed)?;
             }
             let text = String::from_utf8_lossy(&bytes);
-            let start = text.len() - text.trim_start().len();
-            // Up to the first line break after any leading space: one line only.
-            let end = text[start..].find('\n').map_or(text.len(), |at| start + at);
+            // One line only: drop leading line breaks (keeping a leading space, which
+            // the page needs), then cut at the next one.
+            let text = text.trim_start_matches(['\n', '\r']);
+            let end = text.find(['\n', '\r']).unwrap_or(text.len());
             Ok(text[..end].to_string())
         }
     }
@@ -326,6 +327,8 @@ pub async fn suggest_load<R: Runtime>(
 
 /// The rest of the sentence for `prompt` (built by @kineo/shared's
 /// buildSuggestionPrompt), or null when a newer request replaced this one.
+/// `request_id` must only ever grow, across page reloads too (the page uses the
+/// time in milliseconds): an id below one already seen is ignored.
 #[tauri::command]
 pub async fn suggest<R: Runtime>(
     app: AppHandle<R>,
