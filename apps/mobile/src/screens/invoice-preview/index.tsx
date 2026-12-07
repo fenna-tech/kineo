@@ -5,10 +5,10 @@ import {
 } from "@kineo/invoice-template";
 import { invoiceNumberLabel, resolvedBillTo, sendProblems } from "@kineo/shared";
 import { router } from "expo-router";
-import { Button } from "heroui-native";
+import { BottomSheet, Button } from "heroui-native";
 import { useToast } from "@/components/toast";
 import { useMemo, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { WebView } from "react-native-webview";
 import { PendingButton } from "@/components/pending-button";
 import { Screen } from "@/components/screen";
@@ -51,6 +51,8 @@ function InvoicePreviewScreen({ invoiceId }: { invoiceId: string }) {
   const pending = useInvoicePending(invoiceId);
   // What is being done, so only that button shows it: sending or preparing the PDF.
   const [busy, setBusy] = useState<"send" | "share" | null>(null);
+  // Sending can't be undone, so a sheet asks first (as desktop does).
+  const [confirmingSend, setConfirmingSend] = useState(false);
   const logo = useLogo(invoiceStyle.logoPath);
   const logoSrc = logo.status === "ready" ? logo.src : null;
   const footerLogo = useLogo(invoiceStyle.footerLogoPath);
@@ -122,6 +124,7 @@ function InvoicePreviewScreen({ invoiceId }: { invoiceId: string }) {
     setBusy("send");
     try {
       await writer.sendInvoice(invoice.id);
+      setConfirmingSend(false);
       toast.show("Invoice sent");
       // Back to the editor, which now shows it as sent.
       if (router.canGoBack()) router.back();
@@ -134,18 +137,6 @@ function InvoicePreviewScreen({ invoiceId }: { invoiceId: string }) {
     } finally {
       setBusy(null);
     }
-  }
-
-  /** Sending can't be undone, so ask first (as desktop does). */
-  function confirmSend() {
-    Alert.alert(
-      `Send ${number}?`,
-      "Share the PDF first if you haven't yet. Once it's marked as sent, it can't be changed.",
-      [
-        { text: "Not yet", style: "cancel" },
-        { text: "Mark as sent", isPreferred: true, onPress: () => void send() },
-      ],
-    );
   }
 
   async function share() {
@@ -182,15 +173,14 @@ function InvoicePreviewScreen({ invoiceId }: { invoiceId: string }) {
         onPress={() => void share()}
       />
       {invoice.status === "draft" ? (
-        <PendingButton
+        <Button
           variant="ghost"
-          pending={busy === "send"}
-          pendingLabel="Sending…"
-          label="Mark as sent"
           className="min-h-11 w-full"
           isDisabled={blocked || busy !== null}
-          onPress={confirmSend}
-        />
+          onPress={() => setConfirmingSend(true)}
+        >
+          Mark as sent
+        </Button>
       ) : null}
     </View>
   );
@@ -252,6 +242,44 @@ function InvoicePreviewScreen({ invoiceId }: { invoiceId: string }) {
           />
         </View>
       </View>
+      {invoice.status === "draft" ? (
+        <BottomSheet
+          isOpen={confirmingSend}
+          onOpenChange={(open) => {
+            if (busy !== "send") setConfirmingSend(open);
+          }}
+        >
+          <BottomSheet.Portal>
+            <BottomSheet.Overlay />
+            <BottomSheet.Content>
+              <View className="gap-4 pb-6">
+                <View className="gap-1">
+                  <BottomSheet.Title>{`Send ${number}?`}</BottomSheet.Title>
+                  <BottomSheet.Description>
+                    Share the PDF first if you haven't yet. Once it's marked as sent, it can't be
+                    changed.
+                  </BottomSheet.Description>
+                </View>
+                <PendingButton
+                  pending={busy === "send"}
+                  pendingLabel="Sending…"
+                  label="Mark as sent"
+                  className="min-h-12 w-full"
+                  onPress={() => void send()}
+                />
+                <Button
+                  variant="ghost"
+                  className="min-h-11 w-full"
+                  isDisabled={busy === "send"}
+                  onPress={() => setConfirmingSend(false)}
+                >
+                  Not yet
+                </Button>
+              </View>
+            </BottomSheet.Content>
+          </BottomSheet.Portal>
+        </BottomSheet>
+      ) : null}
     </Screen>
   );
 }

@@ -78,7 +78,7 @@ function PriceListScreen() {
             Price list
           </Text>
           <Button variant="ghost" className="min-h-11" onPress={() => setAdding(true)}>
-            Add item
+            <Button.Label className="text-link">Add item</Button.Label>
           </Button>
         </View>
         {priceItems.length === 0 ? (

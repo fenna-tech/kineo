@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { Alert, type AlertButton } from "react-native";
 import { LogoStore } from "@/invoice/logo";
 import { LogoProvider } from "@/invoice/logo-context";
 import { patientRow, renderScreen, TEST_NOW, TEST_OWNER, visitRow } from "@/test/render-screen";
@@ -191,18 +190,17 @@ describe("Invoice preview", () => {
       lookupFor("draft"),
     );
     expect(screen.queryByRole("alert")).toBeNull();
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const button = (text: string): AlertButton | undefined =>
-      (alert.mock.calls.at(-1)?.[2] ?? []).find((candidate) => candidate.text === text);
-
-    // Sending can't be undone, so it asks first; "Not yet" changes nothing.
-    await fireEvent.press(screen.getByText("Mark as sent"));
-    expect(alert.mock.calls.at(-1)?.[0]).toBe("Send INV-0004?");
-    button("Not yet")?.onPress?.();
+    // Sending can't be undone, so a sheet asks first; "Not yet" changes nothing.
+    await fireEvent.press(screen.getAllByText("Mark as sent")[0]!);
+    expect(await screen.findByText("Send INV-0004?")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Not yet"));
     expect(writes).toEqual([]);
 
-    await fireEvent.press(screen.getByText("Mark as sent"));
-    button("Mark as sent")?.onPress?.();
+    await fireEvent.press(screen.getAllByText("Mark as sent")[0]!);
+    await screen.findByText("Send INV-0004?");
+    const confirm = screen.getAllByText("Mark as sent").at(-1);
+    if (!confirm) throw new Error("The sheet has no Mark as sent button.");
+    await fireEvent.press(confirm);
     await waitFor(() => expect(writes.length).toBe(1));
     expect(writes[0]?.sql).toContain("UPDATE invoices SET status");
     // Sending saves the number as printed, so it never changes afterwards.
@@ -218,7 +216,6 @@ describe("Invoice preview", () => {
     ]);
     expect((await screen.findAllByText("Invoice sent")).length).toBeGreaterThan(0);
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    alert.mockRestore();
   });
 
   it("blocks sending without line items, and says what to do", async () => {
@@ -230,7 +227,7 @@ describe("Invoice preview", () => {
     expect(screen.getByText("Add at least one line item before sending.")).toBeTruthy();
     expect(screen.queryByText("Open Your profile")).toBeNull();
     expect(screen.queryByText("Come back here once it's saved.")).toBeNull();
-    await fireEvent.press(screen.getByText("Mark as sent"));
+    await fireEvent.press(screen.getAllByText("Mark as sent")[0]!);
     await fireEvent.press(screen.getByText("Share PDF"));
     expect(writes).toEqual([]);
     expect(mockSharePdf).not.toHaveBeenCalled();
@@ -244,7 +241,7 @@ describe("Invoice preview", () => {
       lookupFor("draft"),
     );
     expect(screen.getByText("Add your phone before sending. It's shown on invoices.")).toBeTruthy();
-    await fireEvent.press(screen.getByText("Mark as sent"));
+    await fireEvent.press(screen.getAllByText("Mark as sent")[0]!);
     await fireEvent.press(screen.getByText("Share PDF"));
     expect(writes).toEqual([]);
     expect(mockSharePdf).not.toHaveBeenCalled();
@@ -277,7 +274,7 @@ describe("Invoice preview", () => {
     expect(
       screen.getByRole("button", { name: "Share PDF" }).props.accessibilityState,
     ).toMatchObject({ disabled: true });
-    await fireEvent.press(screen.getByText("Mark as sent"));
+    await fireEvent.press(screen.getAllByText("Mark as sent")[0]!);
     await fireEvent.press(screen.getByText("Share PDF"));
     expect(writes).toEqual([]);
     expect(mockSharePdf).not.toHaveBeenCalled();
@@ -324,7 +321,7 @@ describe("Invoice preview", () => {
     expect(
       screen.getByText(/hasn't reached the server yet, so its number isn't final/),
     ).toBeTruthy();
-    await fireEvent.press(screen.getByText("Mark as sent"));
+    await fireEvent.press(screen.getAllByText("Mark as sent")[0]!);
     await fireEvent.press(screen.getByText("Share PDF"));
     expect(writes).toEqual([]);
     expect(mockSharePdf).not.toHaveBeenCalled();

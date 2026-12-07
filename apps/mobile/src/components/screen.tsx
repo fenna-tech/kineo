@@ -1,5 +1,4 @@
 import { router, useIsFocused } from "expo-router";
-import { Button } from "heroui-native";
 import { useCallback, useEffect, useRef, type ComponentRef, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
@@ -17,8 +16,6 @@ import { setToastAnchor } from "./toast-offset";
 
 /** At least this much space above the content, for the status bar and notch (design brief). */
 export const TOP_SPACE = 64;
-/** Height of the row that holds the back arrow on detail screens (design brief). */
-export const BACK_ROW = 52;
 
 interface ScreenProps {
   /** The heading. Anything that isn't text is a loading placeholder for it. */
@@ -31,15 +28,15 @@ interface ScreenProps {
   aside?: ReactNode;
   /** A quiet line under the heading, such as "Last visit 4 Nov · Right ankle". */
   subtitle?: string | null;
-  /** Show the back arrow. Every detail screen has one; tab screens don't. */
+  /** Show the back link ("← Back"). Every detail screen has one; tab screens don't. */
   back?: boolean;
   /** What the back arrow says to a screen reader, when "Back" isn't specific enough ("Back to Riley"). */
   backLabel?: string;
   /** Where the back arrow goes, when it isn't back in the navigator (a step in a flow). */
   onBack?: () => void;
   /**
-   * The screen the back arrow returns to, written beside it ("← Settings"). With it the
-   * heading is the smaller Title size and groups sit 12px apart (redesign, Settings pages).
+   * The screen the back link returns to, written beside it ("← Settings") instead of "Back".
+   * With it groups sit 12px apart (redesign, Settings pages).
    */
   backText?: string;
   /** The screen's one primary button, pinned above the tab bar while the rest scrolls. */
@@ -104,16 +101,13 @@ export function ScreenLayout({
         keyboardDismissMode="interactive"
       >
         <View className={backText ? "gap-3 px-4" : "gap-6 px-4"}>
-          {back || backText ? (
-            <View style={{ height: backText ? 44 : BACK_ROW }} className="justify-center">
-              {backText ? (
+          {/* One header for every screen with a back link: "← Settings" (or "← Back"), then the title just below it. */}
+          <View className={large ? "gap-2" : back || backText ? "gap-0.5" : "gap-1"}>
+            {back || backText ? (
+              <View className="h-11 justify-center">
                 <BackLink text={backText} label={backLabel} onBack={onBack} />
-              ) : (
-                <BackButton label={backLabel} onBack={onBack} />
-              )}
-            </View>
-          ) : null}
-          <View className={large ? "gap-2" : backText ? "-mt-2.5 gap-0.5" : "gap-1"}>
+              </View>
+            ) : null}
             {typeof eyebrow === "string" ? (
               <Text className="text-sm text-muted">{eyebrow}</Text>
             ) : (
@@ -126,7 +120,7 @@ export function ScreenLayout({
                   className={`shrink text-foreground ${
                     large
                       ? "font-bold text-[34px] tracking-tight tabular-nums"
-                      : backText
+                      : back || backText
                         ? "font-semibold text-xl"
                         : "font-semibold text-[28px]"
                   }`}
@@ -182,20 +176,23 @@ export function ScreenLayout({
   );
 }
 
-/** Goes back the way BackButton does. */
+/** Goes back: `onBack` if given, else back in the navigator, else Home. */
 function goBack(onBack: (() => void) | undefined) {
   if (onBack) onBack();
   else if (router.canGoBack()) router.back();
   else router.replace("/");
 }
 
-/** "← Settings": the arrow and the name of the screen it returns to, as one 44px target. */
+/**
+ * "← Settings": the arrow and the name of the screen it returns to, as one 44px target.
+ * Screens reached from more than one place say "← Back".
+ */
 function BackLink({
   text,
   label,
   onBack,
 }: {
-  text: string;
+  text: string | undefined;
   label: string;
   onBack: (() => void) | undefined;
 }) {
@@ -203,7 +200,7 @@ function BackLink({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label === "Back" ? `Back to ${text}` : label}
+      accessibilityLabel={text && label === "Back" ? `Back to ${text}` : label}
       onPress={() => goBack(onBack)}
       className="min-h-11 flex-row items-center gap-1.5 self-start pr-2 active:opacity-70"
     >
@@ -216,30 +213,7 @@ function BackLink({
           strokeLinejoin="round"
         />
       </Svg>
-      <Text className="text-sm text-muted">{text}</Text>
+      <Text className="text-sm text-muted">{text ?? "Back"}</Text>
     </Pressable>
-  );
-}
-
-function BackButton({ label, onBack }: { label: string; onBack?: (() => void) | undefined }) {
-  const colors = useThemeColors();
-  return (
-    <Button
-      isIconOnly
-      variant="ghost"
-      accessibilityLabel={label}
-      className="-ml-3 size-11"
-      onPress={() => goBack(onBack)}
-    >
-      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
-        <Path
-          d="M15 18l-6-6 6-6"
-          stroke={colors.text}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-    </Button>
   );
 }

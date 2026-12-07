@@ -216,7 +216,7 @@ function PracticeProfileScreen() {
         {draft.customFields.length < MAX_PATIENT_CUSTOM_DETAILS ? (
           <Button
             variant="ghost"
-            className="-ml-3 min-h-11 self-start"
+            className="-ml-4 min-h-11 self-start"
             onPress={() =>
               setDraft((current) => ({
                 ...current,
@@ -227,7 +227,7 @@ function PracticeProfileScreen() {
               }))
             }
           >
-            Add a field
+            <Button.Label className="text-link">Add a field</Button.Label>
           </Button>
         ) : null}
       </View>

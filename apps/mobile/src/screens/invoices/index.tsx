@@ -19,7 +19,6 @@ import { EmptyState } from "@/components/states";
 import { Text } from "@/components/text";
 import { ListSkeleton } from "@/components/skeletons";
 import { PracticeGate, usePracticeData } from "@/data/practice-data";
-import { useThemeColors } from "@/theme/theme-colors";
 import { invoiceRows } from "@/utils/invoice-list";
 
 /** What an empty group says. */
@@ -43,7 +42,6 @@ const EMPTY: Record<InvoiceGroupKey, { title: string; body: string }> = {
  */
 function InvoicesScreen({ group }: { group?: InvoiceGroupKey | undefined }) {
   const practice = usePracticeData();
-  const colors = useThemeColors();
   const groups = useMemo(() => invoiceGroups(practice.invoices), [practice.invoices]);
   const rows = useMemo(
     () => new Map(invoiceRows(practice).map((row) => [row.id, row])),
@@ -96,17 +94,19 @@ function InvoicesScreen({ group }: { group?: InvoiceGroupKey | undefined }) {
               >
                 <View
                   className={`min-h-8 flex-row items-center gap-1 rounded-full px-2.5 ${
-                    selected ? "bg-foreground" : "border border-border bg-surface"
+                    // Teal tint, like every other selected state (and legible in dark mode).
+                    selected
+                      ? "border border-accent bg-accent-soft"
+                      : "border border-border bg-surface"
                   }`}
                 >
                   <Text
-                    className={`text-[13px] font-medium ${selected ? "text-background" : "text-foreground"}`}
+                    className={`text-[13px] font-medium ${selected ? "text-accent-soft-foreground" : "text-foreground"}`}
                   >
                     {INVOICE_GROUP_SHORT_LABELS[candidate.key]}
                   </Text>
                   <Text
-                    className={`text-[13px] font-medium tabular-nums ${selected ? "" : "text-muted"}`}
-                    style={selected ? { color: colors.borderStrong } : undefined}
+                    className={`text-[13px] font-medium tabular-nums ${selected ? "text-accent-soft-foreground" : "text-muted"}`}
                   >
                     {candidate.invoices.length}
                   </Text>

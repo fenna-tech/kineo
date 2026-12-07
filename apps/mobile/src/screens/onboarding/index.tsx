@@ -145,41 +145,40 @@ function DraftDay({ day, onChange }: { day: number; onChange: (day: number) => v
         </View>
         <Text className="font-medium text-foreground">{ordinal(day)} of the month</Text>
       </Pressable>
-      {open ? (
-        <BottomSheet isOpen onOpenChange={(next) => setOpen(next)}>
-          <BottomSheet.Portal>
-            <BottomSheet.Overlay />
-            <BottomSheet.Content>
-              <View className="gap-2 pb-6">
-                <BottomSheet.Title>Create drafts on</BottomSheet.Title>
-                <ScrollView style={{ maxHeight: 360 }}>
-                  {DRAFT_DAYS.map((option) => (
-                    <Pressable
-                      key={option}
-                      accessibilityRole="radio"
-                      accessibilityLabel={`${ordinal(option)} of the month`}
-                      accessibilityState={{ checked: option === day }}
-                      onPress={() => {
-                        onChange(option);
-                        setOpen(false);
-                      }}
-                      className="min-h-11 justify-center px-2"
+      {/* Mounted closed: HeroUI's sheet only slides up when isOpen changes to true. */}
+      <BottomSheet isOpen={open} onOpenChange={setOpen}>
+        <BottomSheet.Portal>
+          <BottomSheet.Overlay />
+          <BottomSheet.Content>
+            <View className="gap-2 pb-6">
+              <BottomSheet.Title>Create drafts on</BottomSheet.Title>
+              <ScrollView style={{ maxHeight: 360 }}>
+                {DRAFT_DAYS.map((option) => (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${ordinal(option)} of the month`}
+                    accessibilityState={{ checked: option === day }}
+                    onPress={() => {
+                      onChange(option);
+                      setOpen(false);
+                    }}
+                    className="min-h-11 justify-center px-2"
+                  >
+                    <Text
+                      className={
+                        option === day ? "font-semibold text-foreground" : "text-foreground"
+                      }
                     >
-                      <Text
-                        className={
-                          option === day ? "font-semibold text-foreground" : "text-foreground"
-                        }
-                      >
-                        {ordinal(option)} of the month
-                      </Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
-            </BottomSheet.Content>
-          </BottomSheet.Portal>
-        </BottomSheet>
-      ) : null}
+                      {ordinal(option)} of the month
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          </BottomSheet.Content>
+        </BottomSheet.Portal>
+      </BottomSheet>
     </>
   );
 }
