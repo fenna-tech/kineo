@@ -3,15 +3,23 @@ import {
   firstSyncCopy,
   firstSyncPhase,
   type SyncStatusSummary,
+  withReachability,
 } from "@kineo/shared";
-import type { PowerSyncDatabase } from "@powersync/react-native";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { SyncStatus } from "@powersync/react-native";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { Splash } from "@/components/splash";
 import { Text } from "@/components/text";
+import { useServerReachable } from "./reachability";
+
+/** The part of PowerSync's status the apps use. */
+type SyncState = Pick<SyncStatus, "hasSynced" | "connected">;
 
 /** What the gate needs from the database: PowerSync's status and its changes. */
-export type SyncStatusSource = Pick<PowerSyncDatabase, "currentStatus" | "registerListener">;
+export interface SyncStatusSource {
+  currentStatus: SyncState;
+  registerListener(listener: { statusChanged?: (status: SyncState) => void }): () => void;
+}
 
 const SyncStatusContext = createContext<SyncStatusSummary | null>(null);
 
@@ -23,8 +31,16 @@ function summarise(source: SyncStatusSource): SyncStatusSummary | null {
   return hasSynced === undefined ? null : { hasSynced, connected };
 }
 
-/** The sync status, kept up to date. */
-export function useSyncStatus(source?: SyncStatusSource): SyncStatusSummary | null {
+/**
+ * The sync status, kept up to date. With a source, it also checks while connected
+ * that the sync server still answers: PowerSync's `connected` stays true while its
+ * stream hangs on a dead connection, so without the check the phone wouldn't show
+ * it's offline until the app restarts (MAR-106).
+ */
+export function useSyncStatus(
+  source?: SyncStatusSource,
+  probe?: () => Promise<void>,
+): SyncStatusSummary | null {
   const fromContext = useContext(SyncStatusContext);
   const [status, setStatus] = useState(() => (source ? summarise(source) : null));
   useEffect(() => {
@@ -39,7 +55,9 @@ export function useSyncStatus(source?: SyncStatusSource): SyncStatusSummary | nu
         ),
     });
   }, [source]);
-  return source ? status : fromContext;
+  const reachable = useServerReachable(Boolean(source && status?.connected), probe);
+  const checked = useMemo(() => withReachability(status, reachable), [status, reachable]);
+  return source ? checked : fromContext;
 }
 
 /** True once `ms` has passed while `active`. */

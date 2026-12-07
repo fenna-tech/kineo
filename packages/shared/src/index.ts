@@ -203,6 +203,14 @@ export {
   watchPendingChanges,
 } from "./loading/syncDot";
 export type { SyncDot } from "./loading/syncDot";
+export {
+  REACHABILITY_CHECK_MS,
+  REACHABILITY_MISSES,
+  REACHABILITY_TIMEOUT_MS,
+  watchReachability,
+  withReachability,
+} from "./loading/reachability";
+export type { ReachabilityOptions } from "./loading/reachability";
 export { notYetOnServerCopy } from "./invoices/offline";
 export { recentRows } from "./patients/recentRows";
 export type { RecentRow } from "./patients/recentRows";

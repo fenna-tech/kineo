@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { act, render, screen } from "@testing-library/react-native";
+import { act, render, renderHook, screen } from "@testing-library/react-native";
 import { HeroUINativeProvider } from "heroui-native";
 import { Text } from "react-native";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
-import { FirstSyncGate } from "./first-sync-gate";
+import { FirstSyncGate, useSyncStatus, type SyncStatusSource } from "./first-sync-gate";
 
 const METRICS = initialWindowMetrics ?? {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -67,5 +67,51 @@ describe("FirstSyncGate", () => {
     });
     expect(screen.getByText("You're offline")).toBeTruthy();
     expect(screen.getByText(/Connect to the internet/)).toBeTruthy();
+  });
+});
+
+/** A database whose PowerSync status never changes (connected: as when its stream hangs). */
+function sourceOf(connected: boolean): SyncStatusSource {
+  return { currentStatus: { hasSynced: true, connected }, registerListener: () => () => {} };
+}
+
+describe("useSyncStatus", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("shows offline once the sync server stops answering, and online when it answers again", async () => {
+    let answering = true;
+    const probe = jest.fn(() => (answering ? Promise.resolve() : new Promise<void>(() => {})));
+    const source = sourceOf(true);
+    const { result } = await renderHook(() => useSyncStatus(source, probe));
+    expect(result.current).toEqual({ hasSynced: true, connected: true });
+
+    answering = false;
+    // Two unanswered checks: under 30 seconds (MAR-106).
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(30_000);
+    });
+    expect(result.current).toEqual({ hasSynced: true, connected: false });
+
+    answering = true;
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(result.current).toEqual({ hasSynced: true, connected: true });
+  });
+
+  it("doesn't check while PowerSync already says it's offline", async () => {
+    const probe = jest.fn(() => Promise.resolve());
+    const source = sourceOf(false);
+    const { result } = await renderHook(() => useSyncStatus(source, probe));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(30_000);
+    });
+    expect(result.current).toEqual({ hasSynced: true, connected: false });
+    expect(probe).not.toHaveBeenCalled();
   });
 });
