@@ -103,6 +103,7 @@ export function localSuggestionSource(note: () => SuggestionNote): SuggestionSou
             if (ratingPasses(rating)) return shown;
           }
           const turnedDown = (shown ?? reply).trim();
+          // Sampling is greedy: an empty reply would repeat with an unchanged prompt.
           if (turnedDown === "") return null;
           avoid.push(turnedDown);
         }
