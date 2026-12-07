@@ -6,6 +6,8 @@ import {
   formatCad,
   formatPercent,
   highestInvoiceNumber,
+  INVOICE_DATE_FORMAT_LABELS,
+  INVOICE_DATE_FORMATS,
   invoiceNumberStartProblem,
   localDateString,
   nextInvoiceNumber,
@@ -19,7 +21,7 @@ import { useToast } from "@/components/toast";
 import { useState } from "react";
 import { View } from "react-native";
 import { InvoiceNumberFields } from "@/components/invoice-number-fields";
-import { ListCard, rowBorder } from "@/components/list-card";
+import { ChoiceRow, ListCard, rowBorder } from "@/components/list-card";
 import { PendingButton } from "@/components/pending-button";
 import { PriceItemSheet } from "@/components/price-item-sheet";
 import { Screen } from "@/components/screen";
@@ -264,6 +266,7 @@ function useSettingsForm(writer: PracticeWriter) {
   const [rate, setRate] = useState(() => formatPercent(settings.defaultTaxRateBasisPoints));
   const [rateError, setRateError] = useState<string | null>(null);
   const [format, setFormat] = useState(settings.invoiceNumberFormat);
+  const [dateFormat, setDateFormat] = useState(settings.invoiceDateFormat);
   const savedNext = nextInvoiceNumber(invoices, settings.invoiceNumberStart);
   // Null until it's changed: until then the saved starting number stays as it is.
   const [next, setNext] = useState<string | null>(null);
@@ -297,6 +300,7 @@ function useSettingsForm(writer: PracticeWriter) {
           defaultTaxRateBasisPoints: basisPoints,
           invoiceNumberFormat: { ...format, prefix: format.prefix.trim() },
           invoiceNumberStart: start,
+          invoiceDateFormat: dateFormat,
         }),
       "Settings saved",
     );
@@ -315,6 +319,8 @@ function useSettingsForm(writer: PracticeWriter) {
     setRateError,
     format,
     setFormat,
+    dateFormat,
+    setDateFormat,
     nextValue,
     setNext,
     nextError,
@@ -336,6 +342,8 @@ function SettingsForm({ form }: { form: SettingsFormState }) {
     setRateError,
     format,
     setFormat,
+    dateFormat,
+    setDateFormat,
     nextValue,
     setNext,
     nextError,
@@ -382,6 +390,25 @@ function SettingsForm({ form }: { form: SettingsFormState }) {
         example={example}
         today={today}
       />
+      <Text accessibilityRole="header" className="pt-2 font-semibold text-foreground">
+        Invoice dates
+      </Text>
+      <View className="gap-1">
+        <ListCard label="Invoice dates" role="radiogroup">
+          {INVOICE_DATE_FORMATS.map((key, index) => (
+            <ChoiceRow
+              key={key}
+              first={index === 0}
+              label={INVOICE_DATE_FORMAT_LABELS[key]}
+              selected={key === dateFormat}
+              onPress={() => setDateFormat(key)}
+            />
+          ))}
+        </ListCard>
+        <Text className="text-sm text-muted">
+          How dates print on invoices. Sent invoices keep the format they were sent with.
+        </Text>
+      </View>
     </View>
   );
 }

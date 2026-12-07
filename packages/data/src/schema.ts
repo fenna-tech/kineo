@@ -52,6 +52,8 @@ export const TABLE_DEFINITIONS = {
       invoice_number_separator: "text",
       invoice_number_digits: "integer",
       invoice_number_start: "integer",
+      // How invoices print dates: 'month_day_year', 'day_month_year', 'day_mon_year' or 'iso'.
+      invoice_date_format: "text",
       // Unused since the patient field picker; kept to match the server for older apps.
       practice_type: "text",
       // 'patient', 'resident' or 'client'; null means 'patient'.
@@ -141,6 +143,8 @@ export const TABLE_DEFINITIONS = {
       patient_details: "text",
       // The number the invoice was sent with; null while it's a draft.
       display_number: "text",
+      // The date format the invoice was sent with; null while it's a draft.
+      date_format: "text",
       created_at: "text",
       updated_at: "text",
     },

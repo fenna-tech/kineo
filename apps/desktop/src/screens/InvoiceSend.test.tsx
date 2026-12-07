@@ -156,8 +156,8 @@ describe("Sending a draft", () => {
     expect(html).toContain("Bill for");
     expect(html).toContain("Billing number");
     expect(html).toContain("4821");
-    expect(html).toContain("28 Oct 2026");
-    expect(html).toContain("4 Nov 2026");
+    expect(html).toContain("28 October 2026");
+    expect(html).toContain("4 November 2026");
 
     await user.click(screen.getByRole("button", { name: "Send invoice" }));
     await user.click(

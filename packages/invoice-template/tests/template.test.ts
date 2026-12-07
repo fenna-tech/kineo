@@ -67,7 +67,10 @@ const base: InvoiceTemplateInput = {
   patient: { fullName: "Morgan Testcase" },
   visits: [{ visitDate: "2026-10-22" }, { visitDate: "2026-10-15" }],
   profile,
-  settings: { invoiceNumberFormat: { ...DEFAULT_INVOICE_NUMBER_FORMAT, prefix: "INV" } },
+  settings: {
+    invoiceNumberFormat: { ...DEFAULT_INVOICE_NUMBER_FORMAT, prefix: "INV" },
+    invoiceDateFormat: "day_month_year",
+  },
   style,
 };
 
@@ -84,7 +87,10 @@ describe("renderInvoiceHtml", () => {
     const saved = renderInvoiceHtml({
       ...base,
       invoice: { ...invoice, displayNumber: "OLD/2026/02" },
-      settings: { invoiceNumberFormat: { ...DEFAULT_INVOICE_NUMBER_FORMAT, prefix: "NEW" } },
+      settings: {
+        ...base.settings,
+        invoiceNumberFormat: { ...DEFAULT_INVOICE_NUMBER_FORMAT, prefix: "NEW" },
+      },
     });
     expect(saved).toContain("<title>Invoice OLD/2026/02</title>");
     expect(saved).not.toContain("NEW");
@@ -125,6 +131,30 @@ describe("renderInvoiceHtml", () => {
     expect(html).toContain('<p class="name">Morgan Testcase</p>');
     expect(html).toContain("Visits on 15 October 2026, 22 October 2026");
     expect(html).toContain("22 October 2026</p>");
+  });
+
+  it("prints every date in the practice's chosen format", () => {
+    const us = renderInvoiceHtml({
+      ...base,
+      settings: { ...base.settings, invoiceDateFormat: "month_day_year" },
+    });
+    expect(us).toContain("Visits on October 15, 2026, October 22, 2026");
+    expect(us).toContain("October 22, 2026</p>");
+    const iso = renderInvoiceHtml({
+      ...base,
+      settings: { ...base.settings, invoiceDateFormat: "iso" },
+    });
+    expect(iso).toContain("Visits on 2026-10-15, 2026-10-22");
+  });
+
+  it("keeps a sent invoice's date format, whatever the setting says now", () => {
+    const sent = renderInvoiceHtml({
+      ...base,
+      invoice: { ...invoice, dateFormat: "day_mon_year" },
+      settings: { ...base.settings, invoiceDateFormat: "iso" },
+    });
+    expect(sent).toContain("Visits on 15 Oct 2026, 22 Oct 2026");
+    expect(sent).not.toContain("2026-10-15");
   });
 
   it("shows a day with several visits once, with a count", () => {
@@ -367,8 +397,8 @@ describe("funded invoices", () => {
   it("dates the lines, earliest first, and leaves out the visits line", () => {
     expect(funded).toContain("<th>Date</th><th>Service</th>");
     expect(funded).toContain('<th class="num">Rate</th>');
-    expect(funded.indexOf("4 Nov 2026")).toBeGreaterThan(-1);
-    expect(funded.indexOf("4 Nov 2026")).toBeLessThan(funded.indexOf("12 Nov 2026"));
+    expect(funded.indexOf("4 November 2026")).toBeGreaterThan(-1);
+    expect(funded.indexOf("4 November 2026")).toBeLessThan(funded.indexOf("12 November 2026"));
     expect(funded).not.toContain("Visits on");
     expect(funded).not.toContain("Visit on");
   });

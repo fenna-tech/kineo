@@ -4,6 +4,8 @@ import {
   formatDayMonth,
   formatDayMonthYear,
   formatEdited,
+  formatInvoiceDate,
+  INVOICE_DATE_FORMATS,
   formatLastVisit,
   formatLongDate,
   formatTodayTitle,
@@ -159,5 +161,25 @@ describe("formatNoteTitle", () => {
     expect(formatNoteTitle("2026-11-11", "2026-11-12", true)).toBe("Visit on 11 November");
     expect(formatNoteTitle("2026-11-11", "2026-11-12")).toBe("Visit on 11 Nov");
     expect(formatNoteTitle("2025-12-30", "2026-01-02", true)).toBe("Visit on 30 December 2025");
+  });
+});
+
+describe("formatInvoiceDate", () => {
+  it("prints each format", () => {
+    expect(INVOICE_DATE_FORMATS.map((format) => formatInvoiceDate("2026-12-06", format))).toEqual([
+      "December 6, 2026",
+      "6 December 2026",
+      "6 Dec 2026",
+      "2026-12-06",
+    ]);
+  });
+
+  it("keeps single-digit days and months as they are, padded only in the ISO date", () => {
+    expect(formatInvoiceDate("2026-01-05", "month_day_year")).toBe("January 5, 2026");
+    expect(formatInvoiceDate("2026-01-05", "iso")).toBe("2026-01-05");
+  });
+
+  it("refuses a date that isn't YYYY-MM-DD", () => {
+    expect(() => formatInvoiceDate("6 Dec 2026", "iso")).toThrow(RangeError);
   });
 });

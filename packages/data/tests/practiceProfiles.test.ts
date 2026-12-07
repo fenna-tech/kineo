@@ -175,6 +175,7 @@ const taxSettings = (rate: number) => ({
   defaultTaxRateBasisPoints: rate,
   invoiceNumberFormat: { ...DEFAULT_INVOICE_NUMBER_FORMAT, prefix: "CH" },
   invoiceNumberStart: 7,
+  invoiceDateFormat: "month_day_year" as const,
 });
 
 describe("saveProfileSettings and saveSettings keep each other's columns", () => {

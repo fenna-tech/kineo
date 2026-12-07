@@ -216,7 +216,7 @@ describe("Price list and tax", () => {
     await waitFor(() => expect(screen.queryAllByText("Saving…")).toHaveLength(0));
   });
 
-  it("saves the tax rate in basis points and the invoice number format", async () => {
+  it("saves the tax rate in basis points, the invoice number format and the date format", async () => {
     const { writes } = await renderScreen(<PriceList />, ROWS, lookup);
     const year = String(new Date().getFullYear());
     await fireEvent.changeText(screen.getByLabelText("Default tax rate (%)"), "12.5");
@@ -227,6 +227,10 @@ describe("Price list and tax", () => {
     await fireEvent.press(screen.getByRole("radio", { name: "3 digits" }));
     await fireEvent.changeText(screen.getByLabelText("Next invoice number"), "1250");
     expect(nextInvoice()).toBe(`${year}/KIN/1250`);
+    expect(screen.getByRole("radio", { name: "6 December 2026" }).props.accessibilityState).toEqual(
+      { checked: true },
+    );
+    await fireEvent.press(screen.getByRole("radio", { name: "6 Dec 2026" }));
     await fireEvent.press(screen.getByText("Save settings"));
 
     await waitFor(() => expect(writes.length).toBe(1));
@@ -241,6 +245,7 @@ describe("Price list and tax", () => {
       "/",
       3,
       1250,
+      "day_mon_year",
       TEST_NOW,
       OWN,
     ]);
