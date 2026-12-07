@@ -38,6 +38,7 @@ install_unit() {
 
 install_unit kineo.service
 install_unit kineo-backup.service
+install_unit kineo-backup-alert.service
 install_unit kineo-backup.timer
 systemctl daemon-reload
 systemctl enable kineo.service
