@@ -2,7 +2,7 @@
 
 Read this before building any screen, schema or rule that involves funders, billing recipients or invoice reference details. It records what we found, what we decided and why, and which parts are fixed.
 
-Sources: Mobbin research and BC government pages read on 13 November 2026, plus the decisions made while designing the storyboard. Background reports: [`research/funded-programs-invoicing.md`](research/funded-programs-invoicing.md) (funder facts and app patterns). Designs: [kineō funding and invoices storyboard](https://claude.ai/artifact/Nc4KpNEafBd5fh4fEs4Jpv) (private canvas, light and dark; boards named below).
+Sources: Mobbin research and BC government pages read on 13 November 2026, plus the decisions made while designing the storyboard. Designs: [kineō funding and invoices storyboard](https://claude.ai/artifact/Nc4KpNEafBd5fh4fEs4Jpv) (private canvas, light and dark; boards named below).
 
 ## How to use this document
 
@@ -11,7 +11,7 @@ Every rule here has one of four labels. Treat them differently.
 | Label                    | Meaning                                                             | What you do                                                              |
 | ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | **FIXED (funder)**       | Required by a funder's own published rules. We can't change it.     | Build the app around it. Never relax it.                                 |
-| **FIXED (product)**      | A decision the owner made or a rule in `CLAUDE.md`.                 | Keep it. Change it only if the owner says so.                            |
+| **FIXED (product)**      | A decision the owner made or one of the app's domain rules.         | Keep it. Change it only if the owner says so.                            |
 | **FLEXIBLE**             | A design choice made to fit the app's flow. The reasoning is given. | Adapt layout, wording and component choice, as long as the reason holds. |
 | **PENDING / UNVERIFIED** | Proposed but not approved, or a fact we could not confirm.          | Ask before building. Don't treat as settled.                             |
 
@@ -22,7 +22,7 @@ If a flexible choice would break a fixed rule, the fixed rule wins.
 ## 1. Product scope (FIXED, product)
 
 - Kineō is practitioner-only. Patients, parents and funders never use the app and have no workflow in it.
-- Kineō produces invoices. The practitioner submits them (portal, mail, email, fax). **Kineō never submits claims or invoices to a funder.** This holds under `CLAUDE.md` ("Patients handle payment and insurance themselves. Kineō never submits insurance claims").
+- Kineō produces invoices. The practitioner submits them (portal, mail, email, fax). **Kineō never submits claims or invoices to a funder.** This follows the app-wide rule that patients handle payment and insurance themselves.
 - Funded patients are the one place where someone other than the patient pays. "Paid" is still only the practitioner's record for their taxes.
 - Notes and invoices stay separate. **Invoices never include note text**, funded or not.
 - Existing invoice rules are unchanged by this feature: one patient per invoice, `draft → sent → paid` with paid → sent for undo, sent and paid invoices locked, tax optional and off by default, money in integer cents, numbers per practitioner padded to four digits.
@@ -142,8 +142,8 @@ Boards in the storyboard: Main (system), DesktopFundingTypes, DesktopFundingEdit
 | Locked once sent                                                         | Existing invoice rules.                                                                     |
 | Self-pay: name only is enough; address optional                          | Owner decision. Pacific Blue Cross doesn't require an address either.                       |
 | Funding chips are outlined grey, not tinted                              | Sky tint already means Draft. Chips say who is billed; tags say what state something is in. |
-| No note text on invoices                                                 | `CLAUDE.md`.                                                                                |
-| One primary button per screen; other actions are text buttons            | `CLAUDE.md` design rules.                                                                   |
+| No note text on invoices                                                 | Domain rules.                                                                               |
+| One primary button per screen; other actions are text buttons            | Design rules in `DESIGN.md`.                                                                |
 | Every state shown in the storyboard (empty, error, locked, sent)         | States are required by the design rules, not optional.                                      |
 
 ### Can change to fit the flow
@@ -160,14 +160,14 @@ Boards in the storyboard: Main (system), DesktopFundingTypes, DesktopFundingEdit
 ### Pending items: answered or deferred
 
 1. **Two token changes: approved on 13 November 2026**, after a WCAG 2.x contrast check, and built. The input edge `inputEdge` (#878791 light, #6B7684 dark) is the input border, the light switch's off track and the funding chip outline. Measured: #878791 is 3.56:1 on #FFFFFF, 3.24:1 on #F4F4F5 and 3.42:1 on #F7FBFF; #6B7684 is 3.72:1 on #151C24, 3.03:1 on #232D38 and 4.11:1 on #0B1117. A white knob on #878791 is 3.56:1, and #E6EDF3 on #6B7684 is 3.91:1. Correction to the storyboard: the light focus ring #0284C7 is 3.94:1 on the page #F7FBFF (4.10:1 is on white); it still passes 3:1.
-2. **Required and Show as one switch or two.** Not built; one Show on invoice switch (shown means required). See Discovered in `tasks.md`.
-3. **Is an identifier mandatory on every type?** Not built; only the recipient is mandatory on a type, and sending is blocked without it. See Discovered.
-4. **Hours.** Not built; quantities stay whole numbers (a 60-minute session is a price-list item). See Discovered.
-5. **Registration number and session length on self-pay invoices.** Not built; the storyboard's "Registration no. [your number]" line was dropped. See Discovered.
-6. **Child as patient.** Not built. See Discovered.
-7. **Rate warnings.** Not built; the storyboard's "Authorized hourly rate can warn you when a line goes over." was dropped. See Discovered.
-8. **Deadline cue on Home.** Not built. See Discovered.
-9. **GST/HST treatment.** Not built; tax stays optional per invoice. See Discovered.
+2. **Required and Show as one switch or two.** Not built; one Show on invoice switch (shown means required). Tracked in Linear.
+3. **Is an identifier mandatory on every type?** Not built; only the recipient is mandatory on a type, and sending is blocked without it. Tracked in Linear.
+4. **Hours.** Not built; quantities stay whole numbers (a 60-minute session is a price-list item). Tracked in Linear.
+5. **Registration number and session length on self-pay invoices.** Not built; the storyboard's "Registration no. [your number]" line was dropped. Tracked in Linear.
+6. **Child as patient.** Not built. Tracked in Linear.
+7. **Rate warnings.** Not built; the storyboard's "Authorized hourly rate can warn you when a line goes over." was dropped. Tracked in Linear.
+8. **Deadline cue on Home.** Not built. Tracked in Linear.
+9. **GST/HST treatment.** Not built; tax stays optional per invoice. Tracked in Linear.
 
 ---
 
@@ -191,7 +191,7 @@ Boards in the storyboard: Main (system), DesktopFundingTypes, DesktopFundingEdit
 
 ## 6. Where to look when you build
 
-- Existing invoice and note rules: `CLAUDE.md`, `packages/shared`.
+- Existing invoice and note rules: `packages/shared`.
 - Tokens: `packages/tokens` (light, dark, status tags, `inputEdge`, `chipText`, `fundingChipIcons`). Funding chips use the neutral colours and the input edge for their outline.
 - Storyboard boards and their dark copies: the canvas linked at the top.
 - Check anything marked PENDING or UNVERIFIED (the unverified funder facts in section 2) with the owner before you build on it. If the owner answers one, update this file and remove the label.

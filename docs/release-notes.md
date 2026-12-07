@@ -19,7 +19,7 @@ Pushing a `v*` tag makes a draft GitHub Release (see `docs/tech-stack.md`) whose
 - One short sentence per bullet, about what the person sees or does: "Search boxes no longer autocorrect patient names", not "Set autoCorrect=off on search inputs".
 - Name screens and buttons as the app does, in sentence case. Bold only a short lead-in on New items.
 - No PR numbers, Linear keys, author names, file names or code terms.
-- Plain, warm and short, as in the UI writing style in `CLAUDE.md`. No exclamation marks or em-dashes.
+- Plain, warm and short, like the app's own wording. Sentence case. No exclamation marks or em-dashes.
 - Most important changes first in each section. Merge small related fixes into one bullet.
 - Never mention patient data or real people; use made-up examples.
 

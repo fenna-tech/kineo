@@ -1,6 +1,6 @@
 # Kineō server
 
-Everything Kineō's apps talk to, running on one Ubuntu LTS server (an Oracle Cloud VM; first set up on a ZimaBoard):
+Everything Kineō's apps talk to, running on one Ubuntu LTS server, an Oracle Cloud (OCI) VM. The ZimaBoard holds backups.
 
 | Service   | Does                                                     | Listens on (local only) | Public through Caddy            |
 | --------- | -------------------------------------------------------- | ----------------------- | ------------------------------- |

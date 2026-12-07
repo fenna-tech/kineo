@@ -104,3 +104,13 @@ bridge/
 
 
 server/.venv/
+
+# Agent files: kept local, never committed (public repo)
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+DESIGN_STACK.md
+.claude/
+.agents/
+skills-lock.json
+.design-staging/

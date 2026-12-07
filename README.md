@@ -2,146 +2,112 @@
 
 **Simple notes and invoicing for solo physiotherapists.**
 
-Kineō is a desktop and phone app that helps physiotherapists do the two jobs that eat the most time after a session: writing the visit note and sending the invoice. It's built to be calm and uncluttered. You open it, pick who you're seeing, write the note, and bill when you're ready.
+Kineō is a desktop and phone app for the two jobs that take the most time after a session: writing the visit note and sending the invoice. You open it, pick who you're seeing, write the note, and bill when you're ready.
 
-> **Status: early beta.** Kineō is under active development and is not yet ready for real patient records. See [Privacy and patient data](#privacy-and-patient-data) before using it.
+> **Status: beta.** Kineō is still being built. During the beta, use made-up patient data only (see [Privacy and patient data](#privacy-and-patient-data)).
 
-<!-- Add screenshots here, e.g. ![Home screen](docs/images/home.png) -->
-
----
+Website: [getkineo.work](https://getkineo.work)
 
 ## Why Kineō
 
-Most clinic software is built for multi-practitioner clinics and comes with scheduling, insurance billing, reporting and dozens of settings. If you work on your own, that's a lot of software to get a note written. Kineō does less, on purpose:
+Most clinic software is made for clinics with several practitioners, and comes with scheduling, insurance billing, reports and a lot of settings. If you work on your own, that's a lot of software to get a note written. Kineō does less, on purpose:
 
-- **One home screen.** Find a patient, write a note, see which invoices need attention. No menus to dig through.
-- **Notes and invoices are separate.** Write the note now and invoice later, or bundle several visits into one invoice.
-- **Your patients handle payment.** Kineō produces a clear invoice; patients pay you and claim from their insurer themselves. Marking an invoice paid is for your own records.
+- **Notes and invoices are separate.** Write the note now and invoice later, or put several visits on one invoice.
+- **Your patients handle payment.** Kineō makes a clear invoice; patients pay you and claim from their insurer themselves. Marking an invoice paid is for your own records.
+- **Funded patients too.** A patient can be billed to a funder instead, with the reference details that funder needs.
 
-Kineō is being built for physiotherapists in **British Columbia, Canada** first.
+Kineō is built for physiotherapists in British Columbia first.
 
-## Features
+## What it does
 
-### Visit notes
-
-- Quick-tap chips for common findings ("Pain improving", "ROM improved", "Review in 1 week")
-- Type or dictate freely
-- Copy the last visit's note as a starting point
-- Add to or replace any past visit's note
-- Last visit summary at the top of every patient
-
-### Invoicing
-
-- Invoices built from your own price list (set once in Settings)
-- One invoice can cover several visits
-- Optional tax, off by default
-- Preview the invoice exactly as the patient will receive it, then download as PDF or share
-- Track every invoice: ready to invoice, not sent yet, waiting on payment, paid
-- Mark invoices paid for your tax records, with undo
-
-### Patients
-
-- Live search and quick access to recent patients
-- Add a new patient in seconds, straight into their first note
-
-### Your profile and invoice style
-
-- Name, title or certification, clinic, address and phone, each with a "show on invoice" toggle
-- Customise your invoice's logo, colour, font, layout and footer (desktop app)
-
-### Works offline
-
-- Notes and invoices save on your device first and sync when you're back online
+- **Visit notes:** write a note for each visit, start from your own note templates, and attach items from your price list. On desktop, optional note suggestions run on your own computer.
+- **Invoices:** built from your price list, one or more visits per invoice, optional tax, preview, then download or share as a PDF. Track what's ready to invoice, waiting on payment and paid.
+- **Funding:** set up funding types (who gets billed and which details go on the invoice), and send monthly invoices for care-home residents.
+- **Your profile and invoice style:** choose what appears on your invoices, and set the logo, colour, font and footer on desktop.
+- **Works offline:** everything saves on your device first and syncs when you're back online.
 
 ## Platforms
 
-| Platform           | Status         |
-| ------------------ | -------------- |
-| iPhone and Android | In development |
-| Mac and Windows    | In development |
+| Platform | Status                   |
+| -------- | ------------------------ |
+| Mac      | Beta, for testers        |
+| iPhone   | Beta, through TestFlight |
+| Android  | Beta, for testers        |
+| Windows  | Not yet                  |
 
 ## Built with
 
 - **Phone app:** [Expo](https://expo.dev) and React Native, with [HeroUI Native](https://heroui.com)
 - **Desktop app:** [Tauri](https://tauri.app) and React, with [HeroUI](https://heroui.com)
 - **Sign-in:** [Clerk](https://clerk.com)
-- **Database and API:** [Supabase](https://supabase.com) (Postgres)
+- **Database and API:** self-hosted [Supabase](https://supabase.com) (Postgres) in Canada
 - **Offline sync:** [PowerSync](https://www.powersync.com)
-- **Language:** TypeScript throughout
+- **Language:** TypeScript throughout, with Rust for the desktop app's native side
 
 ## Project structure
 
 ```
 apps/
-  mobile/      Expo phone app
-  desktop/     Tauri desktop app
+  mobile/             Expo phone app
+  desktop/            Tauri desktop app
+  web/                The website (getkineo.work)
 packages/
-  shared/      Types, invoice maths, validation and sync shared by both apps
-supabase/      Database schema, security rules and migrations
-docs/          Design brief and project documentation
+  shared/             Types, invoice maths and validation used by both apps
+  data/               Local database schema and queries, and sync
+  tokens/             Colours, spacing and type for both apps
+  invoice-template/   The invoice layout, for preview and PDF
+  config/             Shared TypeScript and Prettier settings
+supabase/             Database schema, security rules, migrations and tests
+infra/                The server setup
+docs/                 Tech stack, brand, funding rules, release notes and legal pages
+DESIGN.md             The visual design system
 ```
 
-## Getting started (developers)
+More detail on how it fits together: [docs/tech-stack.md](docs/tech-stack.md).
 
-> Setup instructions will be filled in as the project structure settles.
+## Development
 
-You'll need:
-
-- Node.js (LTS) and a package manager
-- For the phone app: the Expo toolchain, plus Xcode or Android Studio for simulators
-- For the desktop app: Rust and the Tauri prerequisites for your OS
-- A Supabase instance (local or hosted) and a Clerk application
+You need Node 22 or newer and pnpm. For the desktop app, Rust 1.96 or newer (`rustup update stable`); for the phone app, Xcode or Android Studio.
 
 ```bash
-# Clone the repository
-git clone https://github.com/<your-username>/kineo.git
-cd kineo
-
-# Install dependencies
-<install command>
-
-# Copy the example environment file and fill in your keys
-cp .env.example .env
-
-# Run the phone app
-<mobile dev command>
-
-# Run the desktop app
-<desktop dev command>
+pnpm install
+pnpm --filter @kineo/desktop dev   # desktop app, see apps/desktop/README.md
+pnpm dev:mobile                    # phone app (Expo)
+pnpm --filter @kineo/web dev       # website
 ```
 
-Never commit real keys. Only the public Supabase "anon" key and Clerk publishable key belong in the apps. The Supabase service role key must stay on the server.
+Each app reads its Clerk publishable key from its own `.env.local` file, which stays out of git.
+
+Before opening a pull request:
+
+```bash
+pnpm check          # type-check, lint and tests
+pnpm format:check   # Prettier
+pnpm test:db        # database security tests (needs Docker)
+```
+
+Only the Supabase anon key and the Clerk publishable key belong in app code. Secrets such as the Supabase service role key stay on the server.
 
 ## Privacy and patient data
 
-Kineō is designed to store personal health information, so privacy is a core requirement, not an add-on.
+Kineō stores personal health information, so privacy comes first.
 
-- Each practitioner can only ever see their own patients, enforced by database-level security rules.
-- Patient records are intended to be stored in Canada.
-- Sign-in is handled by Clerk, which stores practitioner account details (name, email). Patient notes and invoices are never sent to Clerk.
+- Each practitioner can only ever see their own patients, enforced by row-level security in the database.
+- Patient data and backups are stored in Canada.
+- Clerk handles sign-in and holds practitioner account details (name, email). Patient notes and invoices are never sent to Clerk.
 
-**During the beta, please use made-up patient data only.** Before Kineō is used with real patients, practitioners are responsible for meeting their own obligations under BC's _Personal Information Protection Act_ (PIPA) and their regulatory College's record-keeping standards.
+**During the beta, please use made-up patient data only.** Before using Kineō with real patients, practitioners are responsible for meeting their own obligations under BC's _Personal Information Protection Act_ (PIPA) and their College's record-keeping standards. See the [Privacy policy](docs/legal/privacy.md) and [Terms of use](docs/legal/terms.md).
 
 ## Disclaimer
 
-Kineō is a documentation and invoicing tool. It is not a medical device, does not provide clinical advice, and is not a substitute for professional judgement. It is not affiliated with or endorsed by any regulatory College or insurer.
+Kineō is a tool for notes and invoices. It isn't a medical device, doesn't give clinical advice, and doesn't replace professional judgement. It isn't affiliated with or endorsed by any College or insurer.
 
-## Roadmap
+## Contributing and security
 
-- [ ] Phase 1: closed beta on desktop and phone with test data
-- [ ] PDF export and sharing
-- [ ] Hosted backend in Canada for real patient data
-- [ ] Data export and account deletion
-- [ ] Support for other provinces
+Kineō isn't taking outside code contributions yet. Bug reports and suggestions are welcome: please [open an issue](../../issues).
 
-## Contributing
+If you find a security problem, please don't open a public issue. Email [support@fenna.tech](mailto:support@fenna.tech) instead.
 
-Kineō is in early development and isn't accepting outside code contributions yet. Bug reports and suggestions are welcome. Please [open an issue](../../issues).
+## Licence
 
-## Security
-
-If you find a security problem, **please don't open a public issue.** Email <security contact email> instead and you'll get a reply as soon as possible.
-
-## License
-
-<License name>. See [LICENSE](LICENSE) for details.
+Copyright © 2026 fenna.tech. All rights reserved. See [LICENSE](LICENSE).
