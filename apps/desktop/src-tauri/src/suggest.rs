@@ -46,17 +46,23 @@ pub type Loader = dyn Fn(&Path) -> Result<Box<dyn Engine>, SuggestError> + Send 
 /// The loaded model (if any) and the request it is working on.
 pub struct Suggester {
     engine: Mutex<Option<Box<dyn Engine>>>,
-    /// The newest request's id. A running request stops once this changes.
+    /// The newest request's id (the page counts up). An older request stops once a
+    /// newer one arrives.
     current: AtomicU64,
+    /// Every request up to this id has been cancelled, even one that hasn't arrived yet.
+    cancelled: AtomicU64,
     last_used: Mutex<Instant>,
     loader: Box<Loader>,
 }
+
+type Slot = Option<Box<dyn Engine>>;
 
 impl Suggester {
     pub fn new(loader: Box<Loader>) -> Self {
         Self {
             engine: Mutex::new(None),
             current: AtomicU64::new(0),
+            cancelled: AtomicU64::new(0),
             last_used: Mutex::new(Instant::now()),
             loader,
         }
@@ -73,11 +79,15 @@ impl Suggester {
         self.engine.lock().map(|e| e.is_some()).unwrap_or(false)
     }
 
-    /// Loads the model at `path` unless it's loaded already. Blocks while loading.
-    pub fn load(&self, path: &Path, free_memory: u64) -> Result<(), SuggestError> {
-        let mut engine = self.engine.lock().map_err(|_| SuggestError::Failed)?;
+    /// Loads into `slot` (held locked by the caller) unless it's loaded already.
+    fn load_into(
+        &self,
+        slot: &mut Slot,
+        path: &Path,
+        free_memory: u64,
+    ) -> Result<(), SuggestError> {
         self.touch();
-        if engine.is_some() {
+        if slot.is_some() {
             return Ok(());
         }
         if !path.is_file() {
@@ -86,8 +96,18 @@ impl Suggester {
         if free_memory < MEMORY_NEEDED {
             return Err(SuggestError::LowMemory);
         }
-        *engine = Some((self.loader)(path)?);
+        *slot = Some((self.loader)(path)?);
         Ok(())
+    }
+
+    /// Loads the model at `path` unless it's loaded already. Blocks while loading.
+    pub fn load(&self, path: &Path, free_memory: u64) -> Result<(), SuggestError> {
+        let mut slot = self.engine.lock().map_err(|_| SuggestError::Failed)?;
+        self.load_into(&mut slot, path, free_memory)
+    }
+
+    fn still_wanted(&self, id: u64) -> bool {
+        self.current.load(Ordering::SeqCst) == id && self.cancelled.load(Ordering::SeqCst) < id
     }
 
     /// Finishes `prompt` for request `id`, loading the model first if needed. Returns
@@ -99,17 +119,22 @@ impl Suggester {
         prompt: &str,
         id: u64,
     ) -> Result<Option<String>, SuggestError> {
-        // Claim the slot first, so the request now running stops and frees the lock.
-        self.current.store(id, Ordering::SeqCst);
-        self.load(path, free_memory)?;
-        let mut engine = self.engine.lock().map_err(|_| SuggestError::Failed)?;
-        let keep_going = || self.current.load(Ordering::SeqCst) == id;
-        if !keep_going() {
+        // Claim the slot first, so an older request that is running stops and frees
+        // the lock. A request older than one already seen is dropped.
+        if self.current.fetch_max(id, Ordering::SeqCst) > id {
             return Ok(None);
         }
-        let Some(engine) = engine.as_mut() else {
+        // One lock from loading to the end of the reply, so the model is never freed
+        // in between.
+        let mut slot = self.engine.lock().map_err(|_| SuggestError::Failed)?;
+        if !self.still_wanted(id) {
+            return Ok(None);
+        }
+        self.load_into(&mut slot, path, free_memory)?;
+        let Some(engine) = slot.as_mut() else {
             return Err(SuggestError::Failed);
         };
+        let keep_going = || self.still_wanted(id);
         let result = engine.complete(prompt, MAX_TOKENS, &keep_going);
         self.touch();
         match result {
@@ -119,31 +144,27 @@ impl Suggester {
         }
     }
 
-    /// Stops request `id` if it's still the newest.
+    /// Stops request `id` (and any older one), also if it hasn't arrived yet.
     pub fn cancel(&self, id: u64) {
-        let _ = self
-            .current
-            .compare_exchange(id, 0, Ordering::SeqCst, Ordering::SeqCst);
+        self.cancelled.fetch_max(id, Ordering::SeqCst);
     }
 
     /// Frees the model if it has been idle for `idle` and nothing is running.
     pub fn unload_if_idle(&self, idle: Duration) -> bool {
+        // try_lock: a running request holds the lock, so it is never unloaded mid-way.
+        let Ok(mut slot) = self.engine.try_lock() else {
+            return false;
+        };
         let quiet = self
             .last_used
             .lock()
             .map(|last| last.elapsed() >= idle)
             .unwrap_or(false);
-        if !quiet {
-            return false;
+        if quiet && slot.is_some() {
+            *slot = None;
+            return true;
         }
-        // try_lock: a running request holds the lock, so it is never unloaded mid-way.
-        match self.engine.try_lock() {
-            Ok(mut engine) if engine.is_some() => {
-                *engine = None;
-                true
-            }
-            _ => false,
-        }
+        false
     }
 }
 
@@ -247,7 +268,11 @@ mod llama {
                 batch.add(token, position, &[0], true).map_err(failed)?;
                 context.decode(&mut batch).map_err(failed)?;
             }
-            Ok(String::from_utf8_lossy(&bytes).into_owned())
+            let text = String::from_utf8_lossy(&bytes);
+            let start = text.len() - text.trim_start().len();
+            // Up to the first line break after any leading space: one line only.
+            let end = text[start..].find('\n').map_or(text.len(), |at| start + at);
+            Ok(text[..end].to_string())
         }
     }
 }
@@ -381,24 +406,56 @@ mod tests {
     }
 
     #[test]
-    fn a_cancelled_or_replaced_request_returns_nothing() {
+    fn an_older_or_cancelled_request_returns_nothing() {
         let s = suggester(Arc::new(AtomicUsize::new(0)));
         let path = model_file();
-        s.load(&path, u64::MAX).unwrap();
-        // Request 1 is replaced by 2 before it runs.
-        s.current.store(2, Ordering::SeqCst);
-        let engine = &mut *s.engine.lock().unwrap();
-        let keep_going = || s.current.load(Ordering::SeqCst) == 1;
-        assert_eq!(
-            engine.as_mut().unwrap().complete("p", 1, &keep_going),
-            Ok(String::new())
-        );
-        s.cancel(2);
-        assert_eq!(s.current.load(Ordering::SeqCst), 0);
-        // Cancelling an old id leaves a newer request alone.
-        s.current.store(3, Ordering::SeqCst);
-        s.cancel(2);
-        assert_eq!(s.current.load(Ordering::SeqCst), 3);
+        assert_eq!(s.suggest(&path, u64::MAX, "p", 5), Ok(Some("done.".into())));
+        // Request 4 arrives after 5: dropped.
+        assert_eq!(s.suggest(&path, u64::MAX, "p", 4), Ok(None));
+        // Request 6 is cancelled before it arrives: dropped.
+        s.cancel(6);
+        assert_eq!(s.suggest(&path, u64::MAX, "p", 6), Ok(None));
+        assert_eq!(s.suggest(&path, u64::MAX, "p", 7), Ok(Some("done.".into())));
+    }
+
+    #[test]
+    fn a_request_replaced_while_running_returns_nothing() {
+        // The engine sees request 2 arrive while request 1 is generating.
+        let s = Arc::new_cyclic(|weak: &std::sync::Weak<Suggester>| {
+            let weak = weak.clone();
+            struct Interrupted(std::sync::Weak<Suggester>);
+            impl Engine for Interrupted {
+                fn complete(
+                    &mut self,
+                    _: &str,
+                    _: usize,
+                    keep_going: &dyn Fn() -> bool,
+                ) -> Result<String, SuggestError> {
+                    if let Some(s) = self.0.upgrade() {
+                        s.current.fetch_max(2, Ordering::SeqCst);
+                    }
+                    Ok(if keep_going() {
+                        "done.".into()
+                    } else {
+                        String::new()
+                    })
+                }
+            }
+            Suggester::new(Box::new(move |_| {
+                Ok(Box::new(Interrupted(weak.clone())) as Box<dyn Engine>)
+            }))
+        });
+        assert_eq!(s.suggest(&model_file(), u64::MAX, "p", 1), Ok(None));
+    }
+
+    #[test]
+    fn never_unloads_while_a_request_holds_the_model() {
+        let s = suggester(Arc::new(AtomicUsize::new(0)));
+        s.load(&model_file(), u64::MAX).unwrap();
+        let held = s.engine.lock().unwrap();
+        assert!(!s.unload_if_idle(Duration::ZERO));
+        drop(held);
+        assert!(s.unload_if_idle(Duration::ZERO));
     }
 
     #[test]
@@ -436,7 +493,12 @@ mod tests {
         for id in 1..=3 {
             let started = Instant::now();
             let reply = s.suggest(&path, u64::MAX, prompt, id).unwrap();
-            println!("suggest {id}: {:?} {reply:?}", started.elapsed());
+            // Timing and length only: never print model output.
+            println!(
+                "suggest {id}: {:?}, {} characters",
+                started.elapsed(),
+                reply.as_deref().map_or(0, str::len)
+            );
             assert!(reply.is_some_and(|text| !text.trim().is_empty()));
         }
     }
