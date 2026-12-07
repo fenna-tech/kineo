@@ -11,7 +11,15 @@ mod sync;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Registered first, as the deep-link plugin needs. On Windows and Linux a kineo://
+    // link opens a second copy of the app: this closes it, passes the link to the
+    // deep-link handler below and brings the running window forward.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        focus::bring_to_front(app);
+    }));
+    builder
         .plugin(tauri_plugin_opener::init())
         // kineo:// links: "Continue with Google" comes back to the app through one.
         .plugin(tauri_plugin_deep_link::init())
@@ -22,6 +30,12 @@ pub fn run() {
         .setup(|app| {
             std::fs::create_dir_all(app.path().app_data_dir()?)?;
             sync::init(app.handle());
+            // Windows and Linux learn about kineo:// links from the app itself (an
+            // AppImage or a dev build isn't installed); macOS reads them from Info.plist.
+            #[cfg(any(windows, target_os = "linux"))]
+            if let Err(error) = app.deep_link().register_all() {
+                eprintln!("deep link: couldn't register kineo:// links: {error}");
+            }
             // A kineo:// link brings the window to the front; the page's own listener
             // does the sign-in. The link holds a one-time code, so it isn't logged.
             let handle = app.handle().clone();
