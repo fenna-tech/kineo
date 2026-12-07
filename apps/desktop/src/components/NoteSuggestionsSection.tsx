@@ -389,8 +389,8 @@ export function NoteSuggestionsSection() {
     const hasNotes = visits.some((visit) => visit.note.trim() !== "" || visit.sections !== null);
     return card(
       <>
-        <Switch isSelected={on} onChange={setNoteSuggestionsOn}>
-          <Switch.Content className="flex min-h-11 flex-row items-center justify-between gap-4">
+        <Switch className="w-full" isSelected={on} onChange={setNoteSuggestionsOn}>
+          <Switch.Content className="flex min-h-11 w-full flex-row items-center justify-between gap-4">
             <span id="note-suggestions-title" className="text-base font-semibold">
               Suggest while you write
             </span>
