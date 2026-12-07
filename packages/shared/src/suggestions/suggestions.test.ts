@@ -99,7 +99,10 @@ describe("filterSuggestion", () => {
     expect(filterSuggestion(" and rest.", { typed: "Eases with walking", noteText: "" })).toBe(
       " and rest.",
     );
-    expect(filterSuggestion("ing well.", { typed: "Progress", noteText: "" })).toBe("ing well.");
+    expect(filterSuggestion("good.", { typed: "Progress", noteText: "" })).toBe(" good.");
+    expect(filterSuggestion("f/u next visit", { typed: "sit-stand x5", noteText: "" })).toBe(
+      " f/u next visit",
+    );
   });
 
   it("keeps only the first line", () => {
@@ -165,5 +168,28 @@ describe("stripRepeatedStart", () => {
     expect(
       filterSuggestion("worse on stairs and prolonged standing.", { typed, noteText: typed }),
     ).toBe(" prolonged standing.");
+  });
+});
+
+describe("filterSuggestion and clinical shorthand", () => {
+  it("drops shorthand the note hasn't used, but allows plan shorthand", () => {
+    const typed = "neck pain since MVA. TTP upper traps.";
+    expect(filterSuggestion("inv, AROM neck, HEP", { typed, noteText: typed })).toBeNull();
+    expect(filterSuggestion("PROM limited.", { typed, noteText: typed })).toBeNull();
+    expect(filterSuggestion("HEP, rv next visit.", { typed, noteText: typed })).toBe(
+      " HEP, rv next visit.",
+    );
+    expect(filterSuggestion("TTP eased.", { typed, noteText: typed })).toBe(" TTP eased.");
+  });
+});
+
+describe("filterSuggestion and repeats", () => {
+  it("drops a suggestion that only repeats words already in the note", () => {
+    const typed = "knee pain stairs 2/10";
+    expect(filterSuggestion("pain with stairs", { typed, noteText: typed })).toBeNull();
+    expect(filterSuggestion("eases with rest", { typed, noteText: typed })).toBe(
+      " eases with rest",
+    );
+    expect(filterSuggestion("rv", { typed, noteText: typed })).toBe(" rv");
   });
 });
