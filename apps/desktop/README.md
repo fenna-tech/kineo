@@ -20,3 +20,5 @@ Tauri 2 + React + HeroUI. Run everything from the repo root.
 ```bash
 pnpm --filter @kineo/desktop dev
 ```
+
+On a Mac, each dev build is signed with your Apple Development or Developer ID certificate before it starts (`src-tauri/scripts/dev-run.sh`), so after you click **Always Allow** once, the keychain stops asking after rebuilds. To pick a certificate, set `KINEO_DEV_SIGNING_IDENTITY` to its name from `security find-identity -v -p codesigning`.
