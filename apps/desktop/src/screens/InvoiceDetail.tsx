@@ -171,7 +171,7 @@ export function InvoiceDetail({ invoice }: { invoice: Invoice }) {
         ) : null
       }
     >
-      <div className="grid grid-cols-[2fr_3fr] items-start gap-8">
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-8">
         <div className="flex flex-col items-start gap-4">
           <section aria-label="Total" className={`${card} w-full`}>
             <p className="text-[13px] text-muted">Total</p>
