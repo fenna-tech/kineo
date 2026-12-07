@@ -96,7 +96,7 @@ export function PatientDetails({
   });
   const editButton = (
     <Button variant="ghost" className="-mr-3 min-h-11" onPress={onEdit}>
-      Edit
+      <Button.Label className="text-link">Edit</Button.Label>
     </Button>
   );
 
@@ -177,7 +177,7 @@ export function PatientDetails({
                     accessibilityLabel={`Edit ${type.name}`}
                     onPress={() => openPatientFunding(patient.id, funding.id)}
                   >
-                    Edit
+                    <Button.Label className="text-link">Edit</Button.Label>
                   </Button>
                 </View>
                 {shown ? (

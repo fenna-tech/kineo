@@ -124,7 +124,8 @@ function NoteText({
       {hidden ? null : <Text className="text-sm font-medium text-muted">{label}</Text>}
       <View
         className={`rounded-md border ${
-          focused ? "border-accent bg-surface" : "border-transparent bg-default"
+          // Filled with the input border at rest, like every other input.
+          focused ? "border-accent bg-surface" : "border-field-border bg-field"
         }`}
       >
         {shown ? (

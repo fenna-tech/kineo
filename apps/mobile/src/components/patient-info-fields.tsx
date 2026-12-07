@@ -306,7 +306,7 @@ export function PatientInfoFields({
         {value.customDetails.length < MAX_PATIENT_CUSTOM_DETAILS ? (
           <Button
             variant="ghost"
-            className="-ml-3 min-h-11 self-start"
+            className="-ml-4 min-h-11 self-start"
             onPress={() =>
               onChange(
                 {
@@ -320,7 +320,7 @@ export function PatientInfoFields({
               )
             }
           >
-            Add detail
+            <Button.Label className="text-link">Add detail</Button.Label>
           </Button>
         ) : null}
       </View>

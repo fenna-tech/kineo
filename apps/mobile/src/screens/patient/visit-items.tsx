@@ -175,11 +175,11 @@ function ItemRows({
       ) : (
         <Button
           variant="ghost"
-          className="-ml-3 min-h-11 self-start"
+          className="-ml-4 min-h-11 self-start"
           isDisabled={disabled}
           onPress={() => afterKeyboardCloses(onAdd)}
         >
-          + Add item
+          <Button.Label className="text-link">+ Add item</Button.Label>
         </Button>
       )}
     </View>

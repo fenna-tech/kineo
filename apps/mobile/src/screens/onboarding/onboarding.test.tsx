@@ -17,6 +17,20 @@ jest.mock("expo-router", () => ({
   useIsFocused: () => true,
 }));
 
+// gorhom's test mock ignores snapToIndex, so record it: HeroUI slides a sheet up
+// (snapToIndex) only when its isOpen changes to true.
+const mockSnapToIndex = jest.fn<(index: number) => void>();
+jest.mock("@gorhom/bottom-sheet", () => {
+  const mock = jest.requireActual<{ useBottomSheet: () => object }>("@gorhom/bottom-sheet/mock");
+  return {
+    ...mock,
+    useBottomSheet: () => ({
+      ...mock.useBottomSheet(),
+      snapToIndex: (index: number) => mockSnapToIndex(index),
+    }),
+  };
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
@@ -150,9 +164,14 @@ describe("Onboarding", () => {
   it("picks the draft day for a monthly run", async () => {
     const { writes } = await toBilling("Residents");
     await fireEvent.press(radio("Monthly"));
+    expect(mockSnapToIndex).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText("Create drafts on"));
+    // Mounted closed, so it slides up (MAR-99).
+    expect(mockSnapToIndex).toHaveBeenCalledTimes(1);
     await fireEvent.press(await screen.findByRole("radio", { name: "15th of the month" }));
-    expect(screen.getByText("15th of the month")).toBeTruthy();
+    expect(screen.getByLabelText("Create drafts on").props.accessibilityValue).toEqual({
+      text: "15th of the month",
+    });
     await fireEvent.press(screen.getByText("Finish setup"));
     await waitFor(() =>
       expect(writes.some((write) => write.sql.includes("practice_settings"))).toBe(true),

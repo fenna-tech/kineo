@@ -197,7 +197,8 @@ export function BillToCard({
 
   return (
     <Card accessibilityLabel="Bill to details" className="gap-2 px-4 pt-1 pb-4">
-      <View className="flex-row items-center justify-between gap-2">
+      {/* 44 tall with or without Change, so "Bill to" sits as far from the top as other cards' text. */}
+      <View className="min-h-11 flex-row items-center justify-between gap-2">
         <Text className="text-[13px] font-medium text-muted">Bill to</Text>
         {canChange ? <CardLink label="Change" onPress={() => setChanging(true)} /> : null}
       </View>
@@ -327,13 +328,15 @@ export function BillToCard({
               )}
               <Button
                 variant="ghost"
-                className="-ml-3 min-h-11 self-start"
+                className="-ml-4 min-h-11 self-start"
                 onPress={() => {
                   setAddress(billTo.address);
                   setEditingAddress(true);
                 }}
               >
-                {billTo.address.trim() === "" ? "Add address" : "Edit address"}
+                <Button.Label className="text-link">
+                  {billTo.address.trim() === "" ? "Add address" : "Edit address"}
+                </Button.Label>
               </Button>
             </>
           )}
