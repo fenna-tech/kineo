@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { Alert, type AlertButton } from "react-native";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import {
   NEW_ID,
@@ -659,15 +658,9 @@ describe("Invoice detail", () => {
   });
 
   describe("cancelling", () => {
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-    const buttons = (): AlertButton[] => alert.mock.calls.at(-1)?.[2] ?? [];
-    beforeEach(() => {
-      alert.mockClear();
-    });
-
     it("offers Cancel invoice on a sent invoice only", async () => {
       await renderEditor("sent");
-      expect(screen.getByText("Cancel invoice")).toBeTruthy();
+      expect(screen.getAllByText("Cancel invoice").length).toBeGreaterThan(0);
     });
 
     it("has no Cancel invoice on a paid invoice", async () => {
@@ -675,26 +668,33 @@ describe("Invoice detail", () => {
       expect(screen.queryByText("Cancel invoice")).toBeNull();
     });
 
-    it("asks first, and Keep invoice writes nothing", async () => {
+    it("slides the sheet up when Cancel invoice is tapped", async () => {
+      await renderEditor("sent");
+      expect(mockSnapToIndex).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getAllByText("Cancel invoice")[0]!);
+      await waitFor(() => expect(mockSnapToIndex).toHaveBeenCalled());
+    });
+
+    it("asks first in a sheet, and Keep invoice writes nothing", async () => {
       const { writes } = await renderEditor("sent");
-      await fireEvent.press(screen.getByText("Cancel invoice"));
-      expect(alert.mock.calls.at(-1)?.[0]).toBe("Cancel INV-0004?");
-      expect(alert.mock.calls.at(-1)?.[1]).toBe(
-        "Its visits go back to Ready to invoice. INV-0004 stays in your records as cancelled and won't be used again.",
-      );
-      expect(buttons().map((b) => [b.text, b.style])).toEqual([
-        ["Keep invoice", "cancel"],
-        ["Cancel invoice", "destructive"],
-      ]);
+      await fireEvent.press(screen.getAllByText("Cancel invoice")[0]!);
+      expect(await screen.findByText("Cancel INV-0004?")).toBeTruthy();
+      expect(
+        screen.getByText(
+          "Its visits go back to Ready to invoice. INV-0004 stays in your records as cancelled and won't be used again.",
+        ),
+      ).toBeTruthy();
+      await fireEvent.press(screen.getByText("Keep invoice"));
       expect(writes).toEqual([]);
     });
 
     it("cancels: the status and the release of its visits, then says so", async () => {
       const { writes } = await renderEditor("sent");
-      await fireEvent.press(screen.getByText("Cancel invoice"));
-      await act(async () => {
-        buttons()[1]?.onPress?.();
-      });
+      await fireEvent.press(screen.getAllByText("Cancel invoice")[0]!);
+      await screen.findByText("Cancel INV-0004?");
+      const confirm = screen.getAllByText("Cancel invoice").at(-1);
+      if (!confirm) throw new Error("The sheet has no Cancel invoice button.");
+      await fireEvent.press(confirm);
       await waitFor(() => expect(writes.length).toBe(2));
       expect(writes[0]?.sql).toContain("UPDATE invoices SET status");
       expect(writes[0]?.parameters).toEqual([

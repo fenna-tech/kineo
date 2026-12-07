@@ -7,6 +7,7 @@ import Svg, { Path } from "react-native-svg";
 import { FundingChip } from "@/components/funding-chip";
 import { PatientRow } from "@/components/patient-row";
 import { Screen } from "@/components/screen";
+import { SearchClearButton } from "@/components/search-clear-button";
 import { EmptyState } from "@/components/states";
 import { ListSkeleton } from "@/components/skeletons";
 import { PracticeGate, usePracticeData } from "@/data/practice-data";
@@ -59,7 +60,7 @@ function PatientsScreen({ today = new Date() }: { today?: Date }) {
         <SearchField.Group>
           <SearchField.SearchIcon />
           <SearchField.Input placeholder="Search" accessibilityLabel={`Search ${words.plural}`} />
-          <SearchField.ClearButton accessibilityLabel="Clear search" />
+          <SearchClearButton />
         </SearchField.Group>
       </SearchField>
 

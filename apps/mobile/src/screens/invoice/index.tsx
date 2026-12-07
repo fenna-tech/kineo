@@ -425,8 +425,8 @@ function InvoiceScreen({ invoiceId, today = new Date() }: { invoiceId: string; t
                 Its visits go back to Ready to invoice. This can't be undone.
               </Text>
               <PendingButton
-                variant="primary"
-                className="min-h-12 w-full bg-danger"
+                variant="danger"
+                className="min-h-12 w-full"
                 label="Delete draft"
                 pendingLabel="Deleting…"
                 pending={deleting}
