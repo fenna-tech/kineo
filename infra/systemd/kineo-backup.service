@@ -11,6 +11,8 @@ After=docker.service kineo.service
 # The offsite copy (infra/backup/offsite.sh) needs the network.
 Wants=network-online.target
 After=network-online.target
+# If the backup or the offsite upload fails, send an alert (infra/backup/alert.sh).
+OnFailure=kineo-backup-alert.service
 
 [Service]
 Type=oneshot

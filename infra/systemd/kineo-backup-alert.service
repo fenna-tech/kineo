@@ -1,0 +1,12 @@
+# Sends a "backup failed" message (infra/backup/alert.sh). Started by
+# kineo-backup.service's OnFailure= when a nightly backup or offsite upload fails.
+# Installed by infra/systemd/install.sh, which fills in @KINEO_ROOT@.
+
+[Unit]
+Description=Kineō backup failure alert
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=@KINEO_ROOT@/infra/backup/alert.sh

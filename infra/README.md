@@ -30,6 +30,7 @@ It all runs as one Docker Compose project, `kineo`, so its containers, volumes a
 | `systemd/`                       | `kineo.service` (start on boot), nightly backup timer, and their installer                   |
 | `backup/backup.sh`, `restore.sh` | Encrypted backups and restore                                                                |
 | `backup/offsite.sh`              | Copies the encrypted backups to Oracle Cloud Object Storage in Canada                        |
+| `backup/alert.sh`                | Sends you a message when a nightly backup or offsite upload fails                            |
 
 Database changes live in `supabase/migrations/` at the repo root; `setup.sh` applies each one once. It starts the database and Storage first, because Storage creates its own tables (which the logo migration adds a bucket and access rules to), then applies migrations, then starts the rest.
 
@@ -118,6 +119,7 @@ From the repo folder (`cd ~/kineo`). `kineo.env` is readable by root only, hence
 | Restart everything     | `sudo systemctl restart kineo`                                                                                  |
 | Back up now            | `sudo systemctl start kineo-backup`                                                                             |
 | Next scheduled backup  | `systemctl list-timers kineo-backup`                                                                            |
+| Test backup alerts     | `sudo infra/backup/alert.sh --test`                                                                             |
 | Open Studio            | From your computer: `ssh -L 55323:127.0.0.1:55323 <server>`, then <http://localhost:55323>                      |
 | Clerk rotated its keys | `sudo infra/setup.sh` (rebuilds the key set; PostgREST and Storage restart briefly)                             |
 
@@ -198,6 +200,26 @@ shred -u ~/kineo-backup.key
 ```
 
 `fetch` checks the download against the bucket. Test this on a spare machine now and then, not the live server: `restore.sh` replaces all data where it runs.
+
+### Failure alerts
+
+When a nightly backup or its offsite upload fails, `kineo-backup.service` starts `kineo-backup-alert.service`, which runs `backup/alert.sh`. It sends one short message to `BACKUP_ALERT_URL`: which server, when, and the reason the backup gave (for example "Is the backup drive mounted?"). It never includes patient data or settings. `sudo infra/status.sh` also shows how old the newest backup is, and flags it after 36 hours, which catches a timer that stopped running altogether.
+
+The simplest setup is a push notification through [ntfy](https://ntfy.sh), with no account:
+
+1. Install the ntfy app on your phone and subscribe to a topic with a long random name, for example the output of `openssl rand -hex 16` prefixed with `kineo-`. Anyone who knows the topic name can read it, so don't use a guessable one.
+2. On the server:
+
+   ```bash
+   sudo nano infra/kineo.env
+   #   BACKUP_ALERT_URL=https://ntfy.sh/kineo-<random part>
+   sudo infra/systemd/install.sh       # installs the alert unit
+   sudo infra/backup/alert.sh --test   # your phone should get a test message
+   ```
+
+To post to Slack instead, create an incoming webhook for the channel (api.slack.com → Your apps → Incoming Webhooks) and use its `https://hooks.slack.com/services/…` URL as `BACKUP_ALERT_URL`.
+
+To check the whole path, make a backup fail on purpose: set `BACKUP_DIR` to a folder that doesn't exist, run `sudo systemctl start kineo-backup`, wait for the alert, then put `BACKUP_DIR` back.
 
 ## Where the data lives
 

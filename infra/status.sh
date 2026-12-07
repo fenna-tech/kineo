@@ -65,6 +65,22 @@ else
   bad "Postgres" "not accepting connections"
 fi
 
+echo "Backups"
+backup_dir="$(setting BACKUP_DIR)"
+if [[ -z "$backup_dir" ]]; then
+  row "Newest backup" "backups aren't set up (BACKUP_DIR is empty)"
+else
+  newest="$(find "${backup_dir%/}" -maxdepth 1 -type d -name 'kineo-*' 2>/dev/null | sort | tail -n 1)"
+  if [[ -z "$newest" ]]; then
+    bad "Newest backup" "none in $backup_dir"
+  else
+    age_hours=$((($(date +%s) - $(stat -c %Y "$newest")) / 3600))
+    # Nightly, so anything over a day and a half means at least one night was missed.
+    if [[ $age_hours -le 36 ]]; then ok "Newest backup" "${age_hours}h old"; else bad "Newest backup" "${age_hours}h old; see journalctl -u kineo-backup"; fi
+  fi
+  if [[ -n "$(setting BACKUP_ALERT_URL)" ]]; then ok "Failure alerts" "on"; else row "Failure alerts" "off (set BACKUP_ALERT_URL)"; fi
+fi
+
 if [[ "$PUBLIC" == true ]]; then
   echo "Public URLs (through Caddy)"
   check_http "API" "$(setting API_PUBLIC_URL)/rest/v1/patients" "401"
