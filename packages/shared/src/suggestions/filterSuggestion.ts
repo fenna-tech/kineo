@@ -1,3 +1,5 @@
+import { SHORTHAND_GLOSSARY, usesShorthand } from "./glossary";
+
 /** A suggestion longer than this is dropped: it's meant to finish a sentence, not write the note. */
 export const MAX_SUGGESTION_CHARS = 200;
 
@@ -62,6 +64,9 @@ const BODY_PARTS = new Set([
   "core",
 ]);
 
+// Plan shorthand that's safe to suggest even when the note hasn't used it yet.
+const PLAN_SHORTHAND = new Set(["rv", "f/u", "HEP", "prn"]);
+
 const MONTHS_AND_DAYS =
   /\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|jun(e)?|jul(y)?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
 
@@ -84,6 +89,14 @@ function numbers(text: string): string[] {
 
 /** Whether the suggestion states a number, date, side or body part the note doesn't already have. */
 function addsFacts(suggestion: string, noteText: string): boolean {
+  // Clinical shorthand (PROM, TTP, inv…) is a finding or a treatment: only one the note
+  // already uses may appear. The bench model borrowed it from other patients' notes.
+  for (const abbreviation of Object.keys(SHORTHAND_GLOSSARY)) {
+    if (PLAN_SHORTHAND.has(abbreviation)) continue;
+    if (usesShorthand(suggestion, abbreviation) && !usesShorthand(noteText, abbreviation)) {
+      return true;
+    }
+  }
   const noteNumbers = new Set(numbers(noteText));
   if (numbers(suggestion).some((value) => !noteNumbers.has(value))) return true;
   if (MONTHS_AND_DAYS.test(suggestion) && !MONTHS_AND_DAYS.test(noteText)) return true;
@@ -92,6 +105,15 @@ function addsFacts(suggestion: string, noteText: string): boolean {
     if ((SIDE_WORDS.has(word) || BODY_PARTS.has(word)) && !noteWords.has(word)) return true;
   }
   return false;
+}
+
+/** Whether every word of three or more letters in the suggestion is already in the note. */
+function addsNothing(suggestion: string, noteText: string): boolean {
+  const noteWords = words(noteText);
+  const content = [...words(suggestion)].filter(
+    (word) => word.length >= 3 && !["and", "with", "the", "for", "from"].includes(word),
+  );
+  return content.length > 0 && content.every((word) => noteWords.has(word));
 }
 
 /**
@@ -134,7 +156,8 @@ export function filterSuggestion(
   if (!/[a-z0-9]/i.test(sentence) || sentence.length > MAX_SUGGESTION_CHARS) return null;
   if (typed.toLowerCase().includes(sentence.toLowerCase())) return null;
   if (addsFacts(sentence, `${noteText}\n${typed}`)) return null;
-  const needsSpace =
-    typed !== "" && !/\s$/.test(typed) && (/^\s/.test(reply) || /[.,;:!?)]$/.test(typed));
+  if (addsNothing(sentence, `${noteText}\n${typed}`)) return null;
+  // The model answers with whole words, so they start after a space.
+  const needsSpace = typed !== "" && !/\s$/.test(typed);
   return needsSpace ? ` ${sentence}` : sentence;
 }
