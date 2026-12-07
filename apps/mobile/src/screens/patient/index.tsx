@@ -280,7 +280,9 @@ function PatientScreen({ patientId, today = new Date() }: { patientId: string; t
             <RepeatIcon size={12} />
             <Text className="text-[13px] text-accent-soft-foreground">Recurring</Text>
           </View>
-        ) : toInvoice.length > 0 ? (
+        ) : toInvoice.length > 0 && tab !== "visits" ? (
+          // The Visits tab lists every visit with its own Not invoiced tag, so this one
+          // would only repeat them; the other tabs don't show the visits.
           <StatusTag status="uninvoiced" />
         ) : null}
       </View>
