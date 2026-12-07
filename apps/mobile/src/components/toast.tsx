@@ -4,7 +4,7 @@ import {
   type ToastComponentProps,
   type ToastShowOptions,
 } from "heroui-native";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Pressable } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useThemeColors } from "@/theme/theme-colors";
@@ -29,6 +29,18 @@ export interface AppToastConfig {
   duration?: number | "persistent";
   id?: string;
   onHide?: () => void;
+  /**
+   * For Undo: true once the record changed since the toast was shown (another action,
+   * or another device). The action then only closes the toast, so it never acts on a
+   * record it no longer describes.
+   */
+  isStale?: () => boolean;
+  /**
+   * A toast with an action belongs to the screen it was shown on and goes when you
+   * leave it. Set this when the screen closes as the toast is shown (it belongs to the
+   * screen you land on instead).
+   */
+  shownWhileLeaving?: boolean;
 }
 
 export interface AppToastManager {
@@ -91,7 +103,10 @@ function AppToast({ config, ...props }: ToastComponentProps & { config: AppToast
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={config.actionLabel}
-          onPress={() => config.onActionPress?.({ hide: () => props.hide(props.id) })}
+          onPress={() => {
+            if (config.isStale?.()) props.hide(props.id);
+            else config.onActionPress?.({ hide: () => props.hide(props.id) });
+          }}
           className="min-h-11 justify-center px-2 active:opacity-70"
         >
           <Text className="text-sm font-medium" style={{ color: ink }}>
@@ -114,9 +129,32 @@ function AppToast({ config, ...props }: ToastComponentProps & { config: AppToast
 }
 
 /**
+ * The toast with an action showing now, and the screen (path) it belongs to: null until
+ * the screen it lands on is known (`shownWhileLeaving`). Only one toast shows at a time.
+ */
+let actionToast: { id: string; path: string | null; hide: () => void } | null = null;
+let currentPath: string | null = null;
+
+/** Tells the toasts which screen is in front; one with an action goes once you leave its screen. */
+export function toastScreenChanged(path: string): void {
+  currentPath = path;
+  if (!actionToast) return;
+  if (actionToast.path === null) actionToast.path = path;
+  else if (actionToast.path !== path) {
+    actionToast.hide();
+    actionToast = null;
+  }
+}
+
+/** Keeps the toasts told of the screen in front (the root layout calls it with the path). */
+export function useToastScreen(path: string): void {
+  useEffect(() => toastScreenChanged(path), [path]);
+}
+
+/**
  * The app's toasts: the same `toast.show` as HeroUI Native's, drawn as the redesign's
  * dark toast. Confirmations go after 4 seconds; ones with Undo pass `persistent` and
- * stay until used or dismissed (design brief).
+ * stay until used, dismissed, replaced by the next toast or their screen is left.
  */
 export function useToast(): { toast: AppToastManager } {
   const { toast } = useHeroToast();
@@ -127,13 +165,21 @@ export function useToast(): { toast: AppToastManager } {
   return useMemo(() => {
     const show = (input: string | AppToastConfig): string => {
       const config: AppToastConfig = typeof input === "string" ? { label: input } : input;
+      // One at a time: a new toast replaces the one showing, so Undo toasts never pile up.
+      latest.current.hide("all");
+      actionToast = null;
       const options: ToastShowOptions = {
         component: (props) => <AppToast {...props} config={config} />,
         ...(config.duration !== undefined ? { duration: config.duration } : {}),
         ...(config.id !== undefined ? { id: config.id } : {}),
         ...(config.onHide ? { onHide: config.onHide } : {}),
       };
-      return latest.current.show(options);
+      const id = latest.current.show(options);
+      if (config.actionLabel) {
+        const path = config.shownWhileLeaving ? null : currentPath;
+        actionToast = { id, path, hide: () => latest.current.hide(id) };
+      }
+      return id;
     };
     const hide = (ids?: string | string[]) => latest.current.hide(ids);
     return { toast: { show, hide } };

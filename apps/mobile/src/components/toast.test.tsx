@@ -4,7 +4,7 @@ import { HeroUINativeProvider } from "heroui-native";
 import { useEffect, useRef } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
-import { useToast, type AppToastConfig } from "./toast";
+import { toastScreenChanged, useToast, type AppToastConfig, type AppToastManager } from "./toast";
 
 const METRICS = initialWindowMetrics ?? {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -21,6 +21,36 @@ function Shows({ config }: { config: string | AppToastConfig }) {
     toast.show(config);
   }, [toast, config]);
   return null;
+}
+
+/** Hands the test the toast manager, to show several toasts in turn. */
+async function renderManager(): Promise<AppToastManager> {
+  let manager: AppToastManager | undefined;
+  function Grab() {
+    manager = useToast().toast;
+    return null;
+  }
+  await render(
+    <GestureHandlerRootView>
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <HeroUINativeProvider config={{ devInfo: { stylingPrinciples: false } }}>
+          <Grab />
+        </HeroUINativeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>,
+  );
+  if (!manager) throw new Error("No toast manager");
+  return manager;
+}
+
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  });
+}
+
+function undoToast(label: string, onActionPress = jest.fn()): AppToastConfig {
+  return { label, actionLabel: "Undo", duration: "persistent", onActionPress };
 }
 
 async function show(config: string | AppToastConfig) {
@@ -66,5 +96,51 @@ describe("useToast", () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
     });
     expect(screen.queryAllByText("Visit deleted")).toEqual([]);
+  });
+
+  it("shows one toast at a time: a new one replaces the one showing", async () => {
+    const toast = await renderManager();
+    await act(() => void toast.show(undoToast("Visit deleted")));
+    await act(() => void toast.show(undoToast("Item removed")));
+    await act(() => void toast.show("Note saved"));
+    await settle();
+    expect(screen.queryAllByText("Visit deleted")).toEqual([]);
+    expect(screen.queryAllByText("Item removed")).toEqual([]);
+    expect(screen.getAllByText("Note saved").length).toBeGreaterThan(0);
+  });
+
+  it("drops an Undo toast once its screen is left", async () => {
+    toastScreenChanged("/invoice/1");
+    const toast = await renderManager();
+    await act(() => void toast.show(undoToast("Marked paid")));
+    await act(() => toastScreenChanged("/invoice/1"));
+    await settle();
+    expect(screen.getAllByText("Marked paid").length).toBeGreaterThan(0);
+    await act(() => toastScreenChanged("/patients"));
+    await settle();
+    expect(screen.queryAllByText("Marked paid")).toEqual([]);
+  });
+
+  it("keeps a toast shown while leaving on the screen it lands on, until that's left", async () => {
+    toastScreenChanged("/patient/1/funding/2");
+    const toast = await renderManager();
+    await act(() => void toast.show({ ...undoToast("Funding ended"), shownWhileLeaving: true }));
+    await act(() => toastScreenChanged("/patient/1"));
+    await settle();
+    expect(screen.getAllByText("Funding ended").length).toBeGreaterThan(0);
+    await act(() => toastScreenChanged("/"));
+    await settle();
+    expect(screen.queryAllByText("Funding ended")).toEqual([]);
+  });
+
+  it("only closes the toast when its Undo no longer applies", async () => {
+    const onActionPress = jest.fn();
+    await show({ ...undoToast("Marked unpaid", onActionPress), isStale: () => true });
+    const [button] = await screen.findAllByRole("button", { name: "Undo" });
+    if (!button) throw new Error("No Undo button");
+    await fireEvent.press(button);
+    expect(onActionPress).not.toHaveBeenCalled();
+    await settle();
+    expect(screen.queryAllByText("Marked unpaid")).toEqual([]);
   });
 });

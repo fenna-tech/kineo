@@ -163,6 +163,7 @@ function PatientFundingScreen({
       toast.show({
         label: "Funding ended",
         duration: "persistent",
+        shownWhileLeaving: true,
         actionLabel: "Undo",
         onActionPress: ({ hide }) => {
           hide();
