@@ -1,4 +1,5 @@
 import { Button, Spinner } from "heroui-native";
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useThemeColors } from "@/theme/theme-colors";
 
@@ -15,6 +16,7 @@ export function PendingButton({
   isDisabled = false,
   variant = "primary",
   className = "min-h-11 self-start",
+  icon,
 }: {
   pending: boolean;
   pendingLabel: string;
@@ -24,6 +26,8 @@ export function PendingButton({
   isDisabled?: boolean;
   variant?: "primary" | "secondary" | "outline" | "ghost";
   className?: string;
+  /** Shown before the usual label, such as Google's "G" on Continue with Google. */
+  icon?: ReactNode;
 }) {
   const colors = useThemeColors();
   return (
@@ -38,9 +42,10 @@ export function PendingButton({
       {/* Both labels take space, so the button never changes width. */}
       <View className="items-center justify-center">
         <View
-          className={pending ? "opacity-0" : ""}
+          className={`flex-row items-center gap-2.5 ${pending ? "opacity-0" : ""}`}
           importantForAccessibility={pending ? "no-hide-descendants" : "auto"}
         >
+          {icon}
           <Button.Label>{label}</Button.Label>
         </View>
         {pending ? (
