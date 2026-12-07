@@ -1,8 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import {
+  buildRatingPrompt,
   buildSuggestionPrompt,
   filterSuggestion,
   MAX_SUGGESTION_EXAMPLES,
+  ratingPasses,
+  SUGGESTION_TRIES,
   type NoteTemplate,
   type Visit,
 } from "@kineo/shared";
@@ -66,21 +69,44 @@ export function localSuggestionSource(note: () => SuggestionNote): SuggestionSou
     },
     async suggest({ sectionLabel, text, signal }) {
       const current = note();
-      const prompt = buildSuggestionPrompt({
-        templateName: current.template?.name ?? "plain",
-        sectionLabel,
-        typed: text,
-        examples: examplesFor(current, sectionLabel),
-      });
-      const requestId = nextRequestId();
+      const examples = examplesFor(current, sectionLabel);
+      // One model call at a time; aborting cancels the one running.
+      let requestId = 0;
       const cancel = () => {
         invoke("suggest_cancel", { requestId }).catch(() => undefined);
       };
+      const ask = async (prompt: string) => {
+        requestId = nextRequestId();
+        const reply = await invoke<string | null>("suggest", { prompt, requestId });
+        return signal.aborted ? null : reply;
+      };
       signal.addEventListener("abort", cancel, { once: true });
       try {
-        const reply = await invoke<string | null>("suggest", { prompt, requestId });
-        if (reply === null || signal.aborted) return null;
-        return filterSuggestion(reply, { typed: text, noteText: note().noteText });
+        // Try a few suggestions; each must pass the filter and the model's own quick
+        // check. One that fails is turned down quietly and the next try avoids it.
+        const avoid: string[] = [];
+        for (let attempt = 0; attempt < SUGGESTION_TRIES; attempt += 1) {
+          const prompt = buildSuggestionPrompt({
+            templateName: current.template?.name ?? "plain",
+            sectionLabel,
+            typed: text,
+            examples,
+            avoid,
+          });
+          const reply = await ask(prompt);
+          if (reply === null) return null;
+          const noteText = note().noteText;
+          const shown = filterSuggestion(reply, { typed: text, noteText });
+          if (shown !== null) {
+            const rating = await ask(buildRatingPrompt(noteText, shown));
+            if (rating === null) return null;
+            if (ratingPasses(rating)) return shown;
+          }
+          const turnedDown = (shown ?? reply).trim();
+          if (turnedDown === "") return null;
+          avoid.push(turnedDown);
+        }
+        return null;
       } catch (error) {
         if (error === "lowMemory" || error === "failed") {
           throw new SuggestionUnavailableError(error);

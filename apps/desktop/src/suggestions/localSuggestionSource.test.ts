@@ -1,4 +1,4 @@
-import type { NoteTemplate, Visit } from "@kineo/shared";
+import { SUGGESTION_TRIES, type NoteTemplate, type Visit } from "@kineo/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SuggestionUnavailableError } from "../components/NoteSuggestion";
 import { examplesFor, localSuggestionSource, type SuggestionNote } from "./localSuggestionSource";
@@ -69,14 +69,35 @@ describe("localSuggestionSource", () => {
       signal: new AbortController().signal,
     });
 
-  it("asks the model with the built prompt and filters the reply", async () => {
-    invoke.mockResolvedValue("Eases with rest.");
+  it("asks the model with the built prompt, filters the reply and has it rated", async () => {
+    invoke.mockResolvedValueOnce("Eases with rest.").mockResolvedValueOnce("SAFE");
     expect(await ask()).toBe(" Eases with rest.");
     const [command, args] = invoke.mock.calls[0] ?? [];
     expect(command).toBe("suggest");
     expect(args?.prompt).toContain("Newer subjective.");
     expect(args?.prompt).toContain("Text so far:\nL knee pain, worse on stairs.");
     expect(typeof args?.requestId).toBe("number");
+    expect(invoke.mock.calls[1]?.[1]?.prompt).toContain("Addition: Eases with rest.");
+  });
+
+  it("tries again, avoiding a suggestion that failed its rating", async () => {
+    invoke
+      .mockResolvedValueOnce("Eases with rest.")
+      .mockResolvedValueOnce("NEW")
+      .mockResolvedValueOnce("Worse on stairs going down.")
+      .mockResolvedValueOnce("SAFE");
+    expect(await ask()).toBe(" Worse on stairs going down.");
+    expect(invoke.mock.calls[2]?.[1]?.prompt).toContain(
+      "Don't suggest any of these:\n- Eases with rest.",
+    );
+  });
+
+  it("gives up quietly when no try passes", async () => {
+    invoke.mockImplementation((_command, args) =>
+      Promise.resolve(String(args?.prompt).endsWith("Answer:") ? "NEW" : "Eases with rest."),
+    );
+    expect(await ask()).toBeNull();
+    expect(invoke).toHaveBeenCalledTimes(SUGGESTION_TRIES * 2);
   });
 
   it("drops a reply with made-up facts", async () => {

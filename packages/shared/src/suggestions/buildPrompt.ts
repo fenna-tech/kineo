@@ -19,6 +19,8 @@ export interface SuggestionPromptInput {
    */
   examples: readonly string[];
   glossary?: Readonly<Record<string, string>>;
+  /** Suggestions already turned down for this text, so a retry says something else. */
+  avoid?: readonly string[];
 }
 
 /** The writer's earlier notes that fit: non-empty, newest first, each within the limit. */
@@ -43,6 +45,7 @@ export function buildSuggestionPrompt({
   typed,
   examples,
   glossary = SHORTHAND_GLOSSARY,
+  avoid = [],
 }: SuggestionPromptInput): string {
   const picked = pickExamples(examples);
   const shorthand = glossaryFor([typed, ...picked], glossary);
@@ -69,6 +72,9 @@ export function buildSuggestionPrompt({
         "---",
       ].join("\n"),
     );
+  }
+  if (avoid.length > 0) {
+    parts.push(["Don't suggest any of these:", ...avoid.map((text) => `- ${text}`)].join("\n"));
   }
   parts.push(`Text so far:\n${typed}`);
   return parts.join("\n\n");

@@ -98,6 +98,7 @@ export {
   pickExamples,
 } from "./suggestions/buildPrompt";
 export type { SuggestionPromptInput } from "./suggestions/buildPrompt";
+export { buildRatingPrompt, ratingPasses, SUGGESTION_TRIES } from "./suggestions/rating";
 export {
   filterSuggestion,
   MAX_SUGGESTION_CHARS,
