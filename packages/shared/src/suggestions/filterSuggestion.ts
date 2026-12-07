@@ -71,6 +71,8 @@ function words(text: string): Set<string> {
   for (const match of text.toLowerCase().matchAll(/[a-z]+(?:\/[a-z]+)?/g)) {
     const word = match[0];
     found.add(word);
+    // "L/R" counts as both sides, as well as itself.
+    for (const part of word.split("/")) found.add(part);
     if (word.length > 3 && word.endsWith("s")) found.add(word.slice(0, -1));
   }
   return found;
@@ -107,7 +109,7 @@ export function filterSuggestion(
   const firstLine = raw.split("\n")[0] ?? "";
   const end = firstLine.search(/[.!?](\s|$)/);
   const sentence = (end === -1 ? firstLine : firstLine.slice(0, end + 1)).trim();
-  if (sentence === "" || sentence.length > MAX_SUGGESTION_CHARS) return null;
+  if (!/[a-z0-9]/i.test(sentence) || sentence.length > MAX_SUGGESTION_CHARS) return null;
   if (typed.toLowerCase().includes(sentence.toLowerCase())) return null;
   if (addsFacts(sentence, `${noteText}\n${typed}`)) return null;
   const needsSpace =

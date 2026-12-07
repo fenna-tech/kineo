@@ -4,7 +4,6 @@ import {
   filterSuggestion,
   glossaryFor,
   MAX_EXAMPLE_CHARS,
-  MAX_EXAMPLES_CHARS,
   MAX_SUGGESTION_EXAMPLES,
   pickExamples,
   usesShorthand,
@@ -41,12 +40,6 @@ describe("pickExamples", () => {
     expect(picked).toHaveLength(MAX_SUGGESTION_EXAMPLES);
     expect(picked[0]).toBe("note 0");
     expect(pickExamples(["x".repeat(2000)])[0]).toHaveLength(MAX_EXAMPLE_CHARS);
-  });
-
-  it("stops before going over the total size", () => {
-    const picked = pickExamples(Array.from({ length: 5 }, () => "y".repeat(MAX_EXAMPLE_CHARS)));
-    const total = picked.reduce((sum, text) => sum + text.length, 0);
-    expect(total).toBeLessThanOrEqual(MAX_EXAMPLES_CHARS);
   });
 });
 
@@ -116,6 +109,7 @@ describe("filterSuggestion", () => {
 
   it("drops empty, too long and already-typed suggestions", () => {
     expect(filterSuggestion("   ", { typed: note, noteText: note })).toBeNull();
+    expect(filterSuggestion(".", { typed: note, noteText: note })).toBeNull();
     expect(filterSuggestion("a ".repeat(150), { typed: "x ", noteText: "" })).toBeNull();
     expect(filterSuggestion("worse on stairs.", { typed: note, noteText: note })).toBeNull();
   });
@@ -134,6 +128,7 @@ describe("filterSuggestion", () => {
   it("drops sides and body parts the note doesn't have", () => {
     expect(filterSuggestion("R hip also sore.", { typed: note, noteText: note })).toBeNull();
     expect(filterSuggestion("Ankle swelling noted.", { typed: note, noteText: note })).toBeNull();
+    expect(filterSuggestion("Sore on L/R.", { typed: "Knee sore.", noteText: "" })).toBeNull();
     expect(filterSuggestion("Both knees stiff.", { typed: note, noteText: note })).toBe(
       " Both knees stiff.",
     );

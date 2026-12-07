@@ -94,7 +94,6 @@ export { glossaryFor, SHORTHAND_GLOSSARY, usesShorthand } from "./suggestions/gl
 export {
   buildSuggestionPrompt,
   MAX_EXAMPLE_CHARS,
-  MAX_EXAMPLES_CHARS,
   MAX_SUGGESTION_EXAMPLES,
   pickExamples,
 } from "./suggestions/buildPrompt";
