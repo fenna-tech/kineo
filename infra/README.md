@@ -133,7 +133,7 @@ Each night `kineo-backup.timer` writes `BACKUP_DIR/kineo-<UTC time>/` with three
 - `storage.dump.age`: Storage's bucket and file records
 - `files.tar.age`: the uploaded files
 
-Nothing unencrypted is written to disk, and the server can't read its own backups. The newest `BACKUP_KEEP` are kept. Not included: PowerSync's working database (it rebuilds itself) and `kineo.env` (keep your own copy).
+Nothing unencrypted is written to disk, and the server can't read its own backups. The newest `BACKUP_KEEP` are kept. Create `BACKUP_DIR` once on the backup drive: the backup refuses to run if that folder is missing or sits on the system disk or the data drive (an unmounted drive), rather than writing backups to the wrong disk. Not included: PowerSync's working database (it rebuilds itself) and `kineo.env` (keep your own copy).
 
 To restore, onto this server or a new one where `setup.sh` has already run:
 
