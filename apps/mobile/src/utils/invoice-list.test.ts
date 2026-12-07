@@ -72,4 +72,24 @@ describe("invoiceRows", () => {
   it("is empty when there are no invoices", () => {
     expect(invoiceRows({ ...createDemoPractice(), invoices: [] })).toEqual([]);
   });
+
+  it("says the number is given online for an invoice not yet on the server", () => {
+    const practice = createDemoPractice();
+    const draft = practice.invoices.find((invoice) => invoice.status === "draft");
+    if (!draft) throw new Error("The demo practice has no draft.");
+    const rows = invoiceRows(practice, new Set([draft.id]));
+    expect(rows.find((row) => row.id === draft.id)?.number).toBe("Given when you're online");
+    for (const other of rows.filter((row) => row.id !== draft.id)) {
+      expect(other.number).toMatch(/^INV-\d{4}$/);
+    }
+  });
+
+  it("shows the real number once the invoice is on the server", () => {
+    const practice = createDemoPractice();
+    const draft = practice.invoices.find((invoice) => invoice.status === "draft");
+    if (!draft) throw new Error("The demo practice has no draft.");
+    expect(invoiceRows(practice, new Set()).find((row) => row.id === draft.id)?.number).toMatch(
+      /^INV-\d{4}$/,
+    );
+  });
 });

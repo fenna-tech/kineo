@@ -104,6 +104,9 @@ export class PracticeStore {
    */
   isInvoicePending = (invoiceId: string): boolean => this.pendingInvoices.has(invoiceId);
 
+  /** Every invoice that hasn't reached the server yet; a new set each time that changes. */
+  pendingInvoiceIds = (): ReadonlySet<string> => this.pendingInvoices;
+
   /** Whether some row couldn't be read this session, so it's missing from the screens. */
   hasRowsLeftOut = (): boolean => this.rowsLeftOut;
 
