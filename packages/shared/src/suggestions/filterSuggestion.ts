@@ -99,9 +99,11 @@ function addsFacts(suggestion: string, noteText: string): boolean {
  * restates "worse on stairs and" before continuing). Only whole words are cut.
  */
 export function stripRepeatedStart(reply: string, typed: string): string {
+  // Lower-cases A to Z only, so indexes still line up with the original reply.
+  const lower = (text: string) => text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
   const lead = reply.length - reply.trimStart().length;
-  const body = reply.slice(lead).toLowerCase();
-  const tail = typed.trimEnd().toLowerCase();
+  const body = lower(reply.slice(lead));
+  const tail = lower(typed.trimEnd());
   for (let length = Math.min(body.length, tail.length); length >= 3; length -= 1) {
     const repeated = body.slice(0, length);
     const endsWord = length === body.length || !/[a-z0-9]/.test(body.charAt(length));

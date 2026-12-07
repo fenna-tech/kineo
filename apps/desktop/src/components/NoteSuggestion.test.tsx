@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import {
   GhostText,
@@ -165,6 +166,32 @@ describe("note suggestions", () => {
       const user = setup(failing);
       await typeAndWait(user, "Walks");
       expect(screen.queryByText(message)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("points to Settings when the model won't run", async () => {
+    resetShownProblems();
+    const failing = {
+      suggest: () => Promise.reject(new SuggestionUnavailableError("failed")),
+    } satisfies SuggestionSource;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <MemoryRouter>
+          <NoteSuggestionProvider source={failing}>
+            <Box />
+          </NoteSuggestionProvider>
+        </MemoryRouter>,
+      );
+      await typeAndWait(user, "Walks well");
+      expect(screen.getByText(/aren't working right now/)).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Note suggestions" })).toHaveProperty(
+        "href",
+        expect.stringContaining("/settings/note-suggestions"),
+      );
     } finally {
       vi.useRealTimers();
     }

@@ -668,7 +668,8 @@ export function NoteEditor({
     </section>
   );
 
-  // With suggestions off, an outer provider (if any) still applies.
+  // With suggestions off this adds no provider: the app has none above it, so there are
+  // no suggestions; tests can supply their own source from outside.
   return suggestionSource ? (
     <NoteSuggestionProvider source={suggestionSource}>{card}</NoteSuggestionProvider>
   ) : (
