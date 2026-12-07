@@ -6,8 +6,8 @@ import {
   signInNextStep,
   type SignInError,
 } from "@kineo/shared";
-import { Button, FieldError, Input, Label, TextField } from "heroui-native";
-import { useState } from "react";
+import { Button, FieldError, Input, type InputRef, Label, TextField } from "heroui-native";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 import { ContinueWithGoogle } from "@/auth/continue-with-google";
 import { PendingButton } from "@/components/pending-button";
@@ -39,6 +39,7 @@ export function SignIn({
   const [code, setCode] = useState("");
   const [error, setError] = useState<SignInError | null>(null);
   const [busy, setBusy] = useState(false);
+  const passwordInput = useRef<InputRef>(null);
   /** The code step is Clerk asking for an email code after the password (a new device or a second factor). */
   const [secondFactor, setSecondFactor] = useState(false);
 
@@ -157,7 +158,9 @@ export function SignIn({
         autoComplete="email"
         textContentType="emailAddress"
         returnKeyType={step === "email" ? "send" : "next"}
-        onSubmitEditing={step === "email" ? sendCode : undefined}
+        // On the password step, Return moves on to the password field.
+        submitBehavior={step === "email" ? "blurAndSubmit" : "submit"}
+        onSubmitEditing={step === "email" ? sendCode : () => passwordInput.current?.focus()}
         accessibilityLabel="Email"
       />
       <FieldError>{errorFor("email")}</FieldError>
@@ -255,6 +258,7 @@ export function SignIn({
           <TextField isRequired isInvalid={errorFor("password") !== null}>
             <Label>Password</Label>
             <Input
+              ref={passwordInput}
               value={password}
               onChangeText={(value) => {
                 setPassword(value);

@@ -2,6 +2,7 @@ import { useClerk } from "@clerk/react";
 import { clerkErrorDetails, signInError } from "@kineo/shared";
 import { useState } from "react";
 import { PendingButton } from "../components/PendingButton";
+import { GoogleLogo } from "./GoogleLogo";
 import { GoogleSignInError, openGoogleSignIn } from "./googleSignIn";
 
 /**
@@ -44,7 +45,10 @@ export function ContinueWithGoogle({
       pendingLabel="Opening Google…"
       onPress={() => void continueWithGoogle()}
     >
-      Continue with Google
+      <span className="inline-flex items-center gap-2.5">
+        <GoogleLogo />
+        Continue with Google
+      </span>
     </PendingButton>
   );
 }

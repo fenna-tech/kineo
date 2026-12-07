@@ -195,6 +195,20 @@ describe("Sign in", () => {
     });
   });
 
+  it("moves on from the email to the password with Return, without sending anything", async () => {
+    await show(<SignIn onCreateAccount={() => {}} onNeedsTerms={() => {}} />);
+    await fireEvent.press(screen.getByText("Use a password instead"));
+    const email = screen.getByLabelText("Email");
+    expect(email.props.returnKeyType).toBe("next");
+    // Keeps the keyboard up while focus moves to the password field.
+    expect(email.props.submitBehavior).toBe("submit");
+    await fireEvent.changeText(email, "sam@example.com");
+    await fireEvent(email, "submitEditing");
+    expect(mockSignIn.emailCode.sendCode).not.toHaveBeenCalled();
+    expect(mockSignIn.password).not.toHaveBeenCalled();
+    expect(screen.queryByText("Enter your password.")).toBeNull();
+  });
+
   it("shows a wrong password under the password field", async () => {
     mockSignIn.password.mockResolvedValue({
       error: { errors: [{ code: "form_password_incorrect" }] },
