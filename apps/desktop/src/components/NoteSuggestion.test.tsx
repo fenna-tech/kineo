@@ -5,14 +5,17 @@ import { describe, expect, it, vi } from "vitest";
 import {
   GhostText,
   NoteSuggestionProvider,
+  resetShownProblems,
   SuggestionHint,
+  SuggestionProblemLine,
+  SuggestionUnavailableError,
   useNoteSuggestion,
   type SuggestionSource,
 } from "./NoteSuggestion";
 
 function Box() {
   const [text, setText] = useState("");
-  const { suggestion, accept, dismiss } = useNoteSuggestion(text, "Subjective");
+  const { suggestion, accept, dismiss, problem } = useNoteSuggestion(text, "Subjective");
   return (
     <div>
       <textarea
@@ -29,6 +32,7 @@ function Box() {
       />
       <GhostText suggestion={suggestion} />
       <SuggestionHint suggestion={suggestion} />
+      <SuggestionProblemLine problem={problem} />
     </div>
   );
 }
@@ -71,7 +75,7 @@ describe("note suggestions", () => {
       expect(screen.getByText("Suggestion")).toBeTruthy();
       expect(screen.getByText("Tab")).toBeTruthy();
       expect(screen.getByText("Esc")).toBeTruthy();
-      expect(screen.getByText("On-device · nothing leaves this computer")).toBeTruthy();
+      expect(screen.getByText("Made on this computer")).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
@@ -135,6 +139,32 @@ describe("note suggestions", () => {
       await typeAndWait(user, "Walks");
       expect(quiet.suggest).toHaveBeenCalled();
       expect(screen.queryByText("Suggestion")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says once per session when suggestions can't run, then stays quiet", async () => {
+    resetShownProblems();
+    const failing = {
+      suggest: vi.fn<SuggestionSource["suggest"]>(() =>
+        Promise.reject(new SuggestionUnavailableError("lowMemory")),
+      ),
+    } satisfies SuggestionSource;
+    const message = /low on memory/;
+    try {
+      const user = setup(failing);
+      await typeAndWait(user, "Walks well");
+      expect(screen.getByText(message)).toBeTruthy();
+      expect(screen.queryByText("Suggestion")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+    try {
+      document.body.innerHTML = "";
+      const user = setup(failing);
+      await typeAndWait(user, "Walks");
+      expect(screen.queryByText(message)).toBeNull();
     } finally {
       vi.useRealTimers();
     }

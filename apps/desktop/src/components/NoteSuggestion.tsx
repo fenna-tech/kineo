@@ -1,10 +1,11 @@
-import { Sparkles } from "@gravity-ui/icons";
+import { CircleInfo, Sparkles } from "@gravity-ui/icons";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 
 /**
- * Where inline suggestions come from. Nothing ships a model yet; a source is
- * provided later. Return null for "nothing to suggest". Never log `text`.
+ * Where inline suggestions come from. Return null for "nothing to suggest"; throw
+ * SuggestionUnavailableError when suggestions can't run right now. Never log `text`.
  */
 export interface SuggestionSource {
   suggest(context: {
@@ -12,6 +13,25 @@ export interface SuggestionSource {
     text: string;
     signal: AbortSignal;
   }): Promise<string | null>;
+  /** Get ready ahead of the first suggestion, as a note box gets focus. */
+  warm?(): void;
+}
+
+/** Why suggestions can't run right now. */
+export type SuggestionProblem = "lowMemory" | "failed";
+
+export class SuggestionUnavailableError extends Error {
+  constructor(readonly problem: SuggestionProblem) {
+    super("Suggestions aren't available right now.");
+  }
+}
+
+// Each problem is shown once per session, then suggestions just stay quiet.
+const shownProblems = new Set<SuggestionProblem>();
+
+/** For tests: show problems again. */
+export function resetShownProblems(): void {
+  shownProblems.clear();
 }
 
 const SuggestionContext = createContext<SuggestionSource | null>(null);
@@ -35,13 +55,16 @@ export const SUGGESTION_DELAY_MS = 600;
  * aborts a request that's gone stale. `accept` returns the suggestion (to append to
  * the text) and clears it; `dismiss` just clears it. Typing clears it at once.
  */
-export function useNoteSuggestion(text: string, sectionLabel: string) {
+export function useNoteSuggestion(text: string, sectionLabel: string, enabled = true) {
   const source = useContext(SuggestionContext);
   const [state, setState] = useState<{ forText: string; value: string } | null>(null);
+  const [problem, setProblem] = useState<SuggestionProblem | null>(null);
   const dismissedFor = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!source || text.trim() === "" || dismissedFor.current === text) return undefined;
+    if (!source || !enabled || text.trim() === "" || dismissedFor.current === text) {
+      return undefined;
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => {
       source
@@ -50,18 +73,23 @@ export function useNoteSuggestion(text: string, sectionLabel: string) {
           if (controller.signal.aborted) return;
           setState(value ? { forText: text, value } : null);
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           // A failed or aborted request just means no suggestion.
-          if (!controller.signal.aborted) setState(null);
+          if (controller.signal.aborted) return;
+          setState(null);
+          if (error instanceof SuggestionUnavailableError && !shownProblems.has(error.problem)) {
+            shownProblems.add(error.problem);
+            setProblem(error.problem);
+          }
         });
     }, SUGGESTION_DELAY_MS);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [source, text, sectionLabel]);
+  }, [source, enabled, text, sectionLabel]);
 
-  const suggestion = state && state.forText === text ? state.value : null;
+  const suggestion = enabled && state && state.forText === text ? state.value : null;
 
   const accept = useCallback((): string | null => {
     const accepted = suggestion;
@@ -74,7 +102,9 @@ export function useNoteSuggestion(text: string, sectionLabel: string) {
     setState(null);
   }, [text]);
 
-  return { suggestion, accept, dismiss };
+  const warm = useCallback(() => source?.warm?.(), [source]);
+
+  return { suggestion, accept, dismiss, warm, problem: source ? problem : null };
 }
 
 /** Whether a suggestion source is provided (the hint row is hidden without one). */
@@ -111,7 +141,32 @@ export function SuggestionHint({ suggestion }: { suggestion: string | null }) {
       <span>to accept</span>
       <Key>Esc</Key>
       <span>to dismiss</span>
-      <span className="ml-auto text-xs">On-device · nothing leaves this computer</span>
+      <span className="ml-auto text-xs">Made on this computer</span>
     </div>
+  );
+}
+
+const PROBLEM_TEXT: Record<SuggestionProblem, ReactNode> = {
+  lowMemory:
+    "Suggestions are paused because this computer is low on memory. They'll come back once other apps free some up.",
+  failed: (
+    <>
+      Suggestions aren't working right now. Restart Kineō, or check{" "}
+      <Link to="/settings/note-suggestions" className="text-accent underline">
+        Note suggestions
+      </Link>{" "}
+      in Settings.
+    </>
+  ),
+};
+
+/** The quiet line under a note box when suggestions can't run. Shown once per session. */
+export function SuggestionProblemLine({ problem }: { problem: SuggestionProblem | null }) {
+  if (!problem) return null;
+  return (
+    <p role="status" className="flex min-h-9 items-center gap-2 text-sm text-muted">
+      <CircleInfo aria-hidden className="size-4 shrink-0" />
+      <span>{PROBLEM_TEXT[problem]}</span>
+    </p>
   );
 }

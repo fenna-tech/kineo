@@ -101,3 +101,33 @@ describe("NoteEditor suggestions", () => {
     expect(screen.queryByText("to accept")).toBeNull();
   });
 });
+
+describe("NoteEditor keys", () => {
+  const box = () => screen.getByRole("textbox", { name: "Assessment" });
+
+  it("types a tab when no suggestion is showing", async () => {
+    const user = setup(null);
+    await user.type(box(), "Good{Tab}progress");
+    expect(box()).toHaveProperty("value", "Good\tprogress");
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("moves to the next field with Esc then Tab, and back with Shift+Tab", async () => {
+    const user = setup(null);
+    await user.click(box());
+    await user.keyboard("{Escape}{Tab}");
+    expect(document.activeElement).not.toBe(box());
+    expect(box()).toHaveProperty("value", "");
+    await user.click(box());
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.activeElement).not.toBe(box());
+    expect(box()).toHaveProperty("value", "");
+  });
+
+  it("starts a new line with Enter and doesn't save", async () => {
+    const user = setup(null);
+    await user.type(box(), "Good{Enter}progress");
+    expect(box()).toHaveProperty("value", "Good\nprogress");
+    expect(screen.queryByText("Note saved")).toBeNull();
+  });
+});
