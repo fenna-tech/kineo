@@ -9,6 +9,7 @@ import {
   IBMPlexSans_700Bold,
   useFonts,
 } from "@expo-google-fonts/ibm-plex-sans";
+import { syncDot, syncDotLabel, type SyncDot } from "@kineo/shared";
 import { nativeFontFaces } from "@kineo/tokens";
 import { SyncStreamConnectionMethod } from "@powersync/react-native";
 import { NativeTabs } from "expo-router/native-tabs";
@@ -23,7 +24,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountContext, type Account } from "@/auth/account";
 import { AuthGate } from "@/auth/auth-gate";
-import { useThemeColors } from "@/theme/theme-colors";
+import { useThemeColors, useThemeStatusTags } from "@/theme/theme-colors";
 import { AuthProvider, savedSession } from "@/auth/auth-provider";
 import { SignUpProfileName } from "@/auth/sign-up-profile-name";
 import { signOut } from "@/auth/sign-out";
@@ -32,7 +33,12 @@ import { PracticeDataProvider } from "@/data/practice-data";
 import { LogoProvider } from "@/invoice/logo-context";
 import { clearLogoFiles } from "@/invoice/logo-files";
 import { OnboardingGate } from "@/screens/onboarding/gate";
-import { FirstSyncGateFor } from "@/sync/first-sync-gate";
+import { FirstSyncGateFor, useSyncStatus } from "@/sync/first-sync-gate";
+import {
+  PendingChangesProvider,
+  usePendingChanges,
+  usePendingChangesOf,
+} from "@/sync/pending-changes";
 import { RejectionToasts } from "@/sync/rejection-toasts";
 
 // Light or dark from the Appearance setting (Match system by default), applied at start.
@@ -64,12 +70,74 @@ const PLEX = {
 };
 
 /**
- * The app's root: HeroUI Native, IBM Plex Sans, and the bottom tab bar (design brief: Home,
- * Patients, Invoices, Settings), shown once signed in. The active tab is the teal accent.
+ * The bottom tab bar (design brief: Home, Patients, Invoices, Settings). The active tab is
+ * the teal accent. A quiet dot on Settings shows while changes haven't synced or the
+ * phone is offline, and is gone once everything has synced.
+ */
+function AppTabs() {
+  const colors = useThemeColors();
+  const statusTags = useThemeStatusTags();
+  const dot = syncDot(useSyncStatus(), usePendingChanges());
+  const dotColors: Record<SyncDot, string> = {
+    pending: colors.mutedText,
+    offline: statusTags.sent.text,
+    refused: colors.error,
+  };
+  const dotColor = dot ? dotColors[dot] : colors.mutedText;
+  // Active tab: teal icon and label (accent); the accent reaches 4.5:1 on the tab bar in
+  // both modes.
+  return (
+    <NativeTabs
+      tintColor={colors.primary}
+      badgeBackgroundColor={dotColor}
+      iconColor={{ selected: colors.primary }}
+      labelStyle={{ selected: { color: colors.primaryStrong } }}
+      // Android draws its bar and the active-tab pill in Material's lavender
+      // unless told otherwise.
+      backgroundColor={colors.surface}
+      indicatorColor={colors.tint}
+      // With four tabs, Android would label only the selected one.
+      labelVisibilityMode="labeled"
+    >
+      <NativeTabs.Trigger name="(home)" disableAutomaticContentInsets={OWN_SPACING}>
+        <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(patients)" disableAutomaticContentInsets={OWN_SPACING}>
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "person.2", selected: "person.2.fill" }}
+          md="group"
+        />
+        <NativeTabs.Trigger.Label>Patients</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(invoices)" disableAutomaticContentInsets={OWN_SPACING}>
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "doc.text", selected: "doc.text.fill" }}
+          md="receipt_long"
+        />
+        <NativeTabs.Trigger.Label>Invoices</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger
+        name="(settings)"
+        disableAutomaticContentInsets={OWN_SPACING}
+        accessibilityLabel={dot ? `Settings. ${syncDotLabel(dot, "phone")}` : "Settings"}
+      >
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "gearshape", selected: "gearshape.fill" }}
+          md="settings"
+        />
+        <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Badge hidden={dot === null} />
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}
+
+/**
+ * The app's root: HeroUI Native, IBM Plex Sans, and the bottom tab bar, shown once signed in.
  */
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(PLEX);
-  const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const toastBottom = useToastBottom() ?? insets.bottom + FALLBACK_TOAST_SPACE;
   // Hold the first frame until IBM Plex Sans is ready (it's bundled, so this is brief), so
@@ -94,48 +162,7 @@ export default function RootLayout() {
           <AuthGate>
             {(userId) => (
               <SignedInPractice userId={userId}>
-                {/* Active tab: teal icon and label (accent); the accent reaches
-              4.5:1 on the tab bar in both modes. */}
-                <NativeTabs
-                  tintColor={colors.primary}
-                  iconColor={{ selected: colors.primary }}
-                  labelStyle={{ selected: { color: colors.primaryStrong } }}
-                  // Android draws its bar and the active-tab pill in Material's lavender
-                  // unless told otherwise.
-                  backgroundColor={colors.surface}
-                  indicatorColor={colors.tint}
-                  // With four tabs, Android would label only the selected one.
-                  labelVisibilityMode="labeled"
-                >
-                  <NativeTabs.Trigger name="(home)" disableAutomaticContentInsets={OWN_SPACING}>
-                    <NativeTabs.Trigger.Icon
-                      sf={{ default: "house", selected: "house.fill" }}
-                      md="home"
-                    />
-                    <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-                  </NativeTabs.Trigger>
-                  <NativeTabs.Trigger name="(patients)" disableAutomaticContentInsets={OWN_SPACING}>
-                    <NativeTabs.Trigger.Icon
-                      sf={{ default: "person.2", selected: "person.2.fill" }}
-                      md="group"
-                    />
-                    <NativeTabs.Trigger.Label>Patients</NativeTabs.Trigger.Label>
-                  </NativeTabs.Trigger>
-                  <NativeTabs.Trigger name="(invoices)" disableAutomaticContentInsets={OWN_SPACING}>
-                    <NativeTabs.Trigger.Icon
-                      sf={{ default: "doc.text", selected: "doc.text.fill" }}
-                      md="receipt_long"
-                    />
-                    <NativeTabs.Trigger.Label>Invoices</NativeTabs.Trigger.Label>
-                  </NativeTabs.Trigger>
-                  <NativeTabs.Trigger name="(settings)" disableAutomaticContentInsets={OWN_SPACING}>
-                    <NativeTabs.Trigger.Icon
-                      sf={{ default: "gearshape", selected: "gearshape.fill" }}
-                      md="settings"
-                    />
-                    <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
-                  </NativeTabs.Trigger>
-                </NativeTabs>
+                <AppTabs />
               </SignedInPractice>
             )}
           </AuthGate>
@@ -178,6 +205,7 @@ function SignedInPractice({ userId, children }: { userId: string; children: Reac
       void db.disconnect().catch(() => {});
     };
   }, [practice]);
+  const pendingChanges = usePendingChangesOf(practice.db);
   const clerk = useClerk();
   const { user } = useUser();
   const email = user?.primaryEmailAddress?.emailAddress ?? null;
@@ -204,9 +232,11 @@ function SignedInPractice({ userId, children }: { userId: string; children: Reac
         <RejectionToasts connector={practice.connector} />
         <SignUpProfileName />
         <LogoProvider logos={practice.logos}>
-          <FirstSyncGateFor db={practice.db}>
-            <OnboardingGate>{children}</OnboardingGate>
-          </FirstSyncGateFor>
+          <PendingChangesProvider value={pendingChanges}>
+            <FirstSyncGateFor db={practice.db}>
+              <OnboardingGate>{children}</OnboardingGate>
+            </FirstSyncGateFor>
+          </PendingChangesProvider>
         </LogoProvider>
       </PracticeDataProvider>
     </AccountContext.Provider>

@@ -1,5 +1,6 @@
 import { useAuth, useClerk, useUser } from "@clerk/react";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { watchPendingChanges } from "@kineo/shared";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccountContext, type Account } from "../auth/account";
 import { keychainTokenStore } from "../auth/sessionToken";
 import { notifyError } from "../components/Toasts";
@@ -9,7 +10,12 @@ import { browserOwnerStore, LocalSession } from "./localSession";
 import { clearLogos } from "./logos";
 import { FirstSyncGate } from "./FirstSyncGate";
 import { PracticeStoreProvider } from "./PracticeStoreProvider";
-import { SyncStatusProvider, SyncStatusStore, useSyncStatus } from "./syncStatus";
+import {
+  PendingChangesProvider,
+  SyncStatusProvider,
+  SyncStatusStore,
+  useSyncStatus,
+} from "./syncStatus";
 import { startSync, type GetToken } from "./sync";
 
 /**
@@ -66,6 +72,13 @@ export function LocalSessionProvider({ children }: { children: ReactNode }) {
     };
   }, [session, store, userId]);
 
+  // For the sidebar's sync dot: whether some changes haven't reached the server yet.
+  const [pendingChanges, setPendingChanges] = useState(false);
+  useEffect(() => {
+    if (!userId) return undefined;
+    return watchPendingChanges(() => session.hasUnsyncedChanges(), setPendingChanges);
+  }, [session, userId]);
+
   const account = useMemo<Account>(
     () => ({
       email: user?.primaryEmailAddress?.emailAddress ?? null,
@@ -78,7 +91,9 @@ export function LocalSessionProvider({ children }: { children: ReactNode }) {
     <AccountContext.Provider value={account}>
       <PracticeStoreProvider store={store}>
         <SyncStatusProvider value={firstSync}>
-          <FirstSyncGate status={firstSync}>{children}</FirstSyncGate>
+          <PendingChangesProvider value={pendingChanges}>
+            <FirstSyncGate status={firstSync}>{children}</FirstSyncGate>
+          </PendingChangesProvider>
         </SyncStatusProvider>
       </PracticeStoreProvider>
     </AccountContext.Provider>

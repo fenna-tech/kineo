@@ -28,6 +28,15 @@ const SyncStatusContext = createContext<SyncStatusSummary | null>(null);
 
 export const SyncStatusProvider = SyncStatusContext.Provider;
 
+/** Whether local changes are waiting to reach the server (see watchPendingChanges). */
+const PendingChangesContext = createContext(false);
+
+export const PendingChangesProvider = PendingChangesContext.Provider;
+
+export function usePendingChanges(): boolean {
+  return useContext(PendingChangesContext);
+}
+
 const noopSubscribe = () => () => {};
 const returnNull = () => null;
 

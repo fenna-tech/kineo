@@ -1,9 +1,9 @@
-import { personWords, resolvedPersonTerm, todoCounts } from "@kineo/shared";
-import type { SyncStatusSummary } from "@kineo/shared";
+import { personWords, resolvedPersonTerm, syncDot, syncDotLabel, todoCounts } from "@kineo/shared";
+import type { SyncDot } from "@kineo/shared";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useOptionalPracticeData } from "../data/PracticeStoreProvider";
-import { useSyncStatus } from "../data/syncStatus";
+import { usePendingChanges, useSyncStatus } from "../data/syncStatus";
 import {
   FundingIcon,
   HomeIcon,
@@ -12,7 +12,6 @@ import {
   ReadyToInvoiceIcon,
   SearchIcon,
   SettingsIcon,
-  SyncIcon,
 } from "./icons";
 import { requestPatientSearchFocus } from "./searchFocus";
 
@@ -28,37 +27,24 @@ interface NavItem {
 const itemClass =
   "flex h-8 items-center gap-2 rounded-md px-2 text-sm text-muted hover:bg-(--muted-fill) focus-visible:outline-2 focus-visible:outline-focus aria-[current=page]:bg-surface aria-[current=page]:text-foreground aria-[current=page]:hover:bg-surface";
 
-/** What the sync line says. Without a report (offline demo, tests) it says only what's true. */
-export function syncLabel(status: SyncStatusSummary | null): string {
-  if (status === null) return "Stored on this device";
-  if (status.uploadRefused) return "Changes not saved";
-  if (!status.hasSynced) return status.connected ? "Syncing…" : "Stored on this device";
-  return status.connected ? "Synced" : "Offline · stored on this device";
-}
-
-/** Colour of the sync line: quiet normally, amber offline, red when changes are refused. */
-export function syncTone(status: SyncStatusSummary | null): "quiet" | "offline" | "refused" {
-  if (status?.uploadRefused) return "refused";
-  if (status?.hasSynced && !status.connected) return "offline";
-  return "quiet";
-}
-
-const syncToneClass = {
-  quiet: "text-muted",
-  offline: "text-warning",
-  refused: "text-danger",
-} as const;
+/** The dot's colour: quiet while syncing, amber offline, red when changes are refused. */
+const syncDotClass: Record<SyncDot, string> = {
+  pending: "bg-muted",
+  offline: "bg-warning",
+  refused: "bg-danger",
+};
 
 /**
  * The left sidebar on every screen: the practice, patient search (also Ctrl or Cmd+K),
- * the main places, then Settings and the sync line. Runs before the practice data has
- * loaded too, with plain defaults.
+ * the main places, then Settings. A quiet dot by the practice name shows while changes
+ * haven't synced or the computer is offline, and is gone once everything has synced.
+ * Runs before the practice data has loaded too, with plain defaults.
  */
 export function Sidebar() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const data = useOptionalPracticeData();
-  const status = useSyncStatus();
+  const dot = syncDot(useSyncStatus(), usePendingChanges());
 
   const settings = data?.settings;
   const personTerm = settings ? resolvedPersonTerm(settings) : "patient";
@@ -141,6 +127,15 @@ export function Sidebar() {
             {practiceName || "Your practice"}
           </span>
         </div>
+        {dot ? (
+          <span
+            role="img"
+            aria-label={syncDotLabel(dot, "computer")}
+            title={syncDotLabel(dot, "computer")}
+            data-sync-dot={dot}
+            className={`size-2 flex-none rounded-full ${syncDotClass[dot]}`}
+          />
+        ) : null}
       </div>
 
       <button
@@ -174,13 +169,6 @@ export function Sidebar() {
             current: settingsCurrent,
           }}
         />
-        <p
-          data-sync-tone={syncTone(status)}
-          className={`flex items-center gap-2 px-2 py-2 text-xs leading-4 ${syncToneClass[syncTone(status)]}`}
-        >
-          <SyncIcon />
-          {syncLabel(status)}
-        </p>
       </div>
     </aside>
   );
