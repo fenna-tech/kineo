@@ -40,6 +40,22 @@ jest.mock("expo-router", () => ({
   useIsFocused: () => true,
 }));
 
+// gorhom's test mock ignores snapToIndex and close, so record them: HeroUI slides a
+// sheet up (snapToIndex) only when its isOpen changes to true, and down (close) after.
+const mockSnapToIndex = jest.fn<(index: number) => void>();
+const mockClose = jest.fn<() => void>();
+jest.mock("@gorhom/bottom-sheet", () => {
+  const mock = jest.requireActual<{ useBottomSheet: () => object }>("@gorhom/bottom-sheet/mock");
+  return {
+    ...mock,
+    useBottomSheet: () => ({
+      ...mock.useBottomSheet(),
+      snapToIndex: (index: number) => mockSnapToIndex(index),
+      close: () => mockClose(),
+    }),
+  };
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockRouter.canGoBack.mockReturnValue(true);
@@ -160,7 +176,10 @@ describe("Note editor", () => {
 
     it("switches templates from the sheet, and to a blank note", async () => {
       await renderNote(WITH_TEMPLATES);
+      expect(mockSnapToIndex).not.toHaveBeenCalled();
       await fireEvent.press(screen.getByRole("button", { name: "Template, SOAP note" }));
+      // Mounted closed, so it slides up (MAR-99).
+      expect(mockSnapToIndex).toHaveBeenCalledTimes(1);
       const sheet = within(screen.getByLabelText("Templates"));
       expect(sheet.getAllByRole("radio").map((node) => node.props.accessibilityState)).toEqual([
         { checked: true },
@@ -258,8 +277,12 @@ describe("Note editor", () => {
 
     it("changes the date from the Change visit date sheet", async () => {
       await renderNote(ROWS, V_NEW);
-      await fireEvent.press(screen.getByRole("button", { name: "Change date" }));
+      expect(mockSnapToIndex).not.toHaveBeenCalled();
+      // The screen's Change date, before the closed sheet's own.
+      await fireEvent.press(screen.getAllByRole("button", { name: "Change date" })[0]!);
       expect(screen.getByText("Change visit date")).toBeTruthy();
+      // Mounted closed, so it slides up (MAR-99).
+      expect(mockSnapToIndex).toHaveBeenCalledTimes(1);
     });
 
     it("keeps an invoiced visit's date and items, and points to the invoice", async () => {

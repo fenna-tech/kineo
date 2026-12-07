@@ -132,8 +132,10 @@ function PatientScreen({ patientId, today = new Date() }: { patientId: string; t
   const { toast } = useToast();
   const [tab, setTab] = useState<Tab>("visits");
   const [editing, setEditing] = useState(false);
-  // The visit whose sheet is open, and the one whose date is being changed.
+  // The visit whose sheet is open (kept after closing so it slides away whole), and
+  // the one whose date is being changed.
   const [chosen, setChosen] = useState<Visit | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const [redating, setRedating] = useState<Visit | null>(null);
 
   const patient = patients.find((candidate) => candidate.id === patientId);
@@ -241,20 +243,25 @@ function PatientScreen({ patientId, today = new Date() }: { patientId: string; t
         </Button>
       }
     >
-      {editing ? <PatientDetailsSheet patient={patient} onClose={() => setEditing(false)} /> : null}
-      {chosen ? (
-        <VisitActionsSheet
-          visit={chosen}
-          status={visitStatus(chosen, invoices)}
-          today={todayDate}
-          noteWord={notes.singular}
-          onAction={(action) => act(chosen, action)}
-          onClose={() => setChosen(null)}
-        />
-      ) : null}
-      {redating ? (
-        <VisitDateSheet visit={redating} today={todayDate} onClose={() => setRedating(null)} />
-      ) : null}
+      {/* Mounted closed: HeroUI's sheet only slides up when isOpen changes to true. */}
+      <PatientDetailsSheet patient={patient} isOpen={editing} onClose={() => setEditing(false)} />
+      <VisitActionsSheet
+        visit={chosen}
+        status={chosen && visitStatus(chosen, invoices)}
+        isOpen={choosing}
+        today={todayDate}
+        noteWord={notes.singular}
+        onAction={(action) => {
+          if (chosen) act(chosen, action);
+        }}
+        onClose={() => setChoosing(false)}
+      />
+      <VisitDateSheet
+        visit={redating}
+        isOpen={redating !== null}
+        today={todayDate}
+        onClose={() => setRedating(null)}
+      />
 
       <View className="-mt-3 flex-row flex-wrap items-center gap-2">
         {active.length === 0 ? (
@@ -363,7 +370,10 @@ function PatientScreen({ patientId, today = new Date() }: { patientId: string; t
                     accessibilityRole="button"
                     accessibilityLabel={`${formatNoteTitle(visit.visitDate, todayDate)}, ${excerpt}`}
                     accessibilityHint="Opens what you can do with this visit"
-                    onPress={() => setChosen(visit)}
+                    onPress={() => {
+                      setChosen(visit);
+                      setChoosing(true);
+                    }}
                     className={`gap-1 px-4 py-3 active:opacity-70 ${
                       index > 0 ? "border-t border-separator" : ""
                     }`}

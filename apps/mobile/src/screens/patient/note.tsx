@@ -259,11 +259,13 @@ function ChevronDown() {
 
 /** The template sheet: the practice's templates, then Blank note. */
 function TemplateSheet({
+  isOpen,
   templates,
   selected,
   onPick,
   onClose,
 }: {
+  isOpen: boolean;
   templates: readonly NoteTemplate[];
   selected: string | null;
   onPick: (templateId: string | null) => void;
@@ -275,7 +277,7 @@ function TemplateSheet({
   ];
   return (
     <BottomSheet
-      isOpen
+      isOpen={isOpen}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -704,8 +706,10 @@ function NoteScreen({
         </Text>
       ) : null}
 
-      {picking ? (
+      {/* Mounted closed: HeroUI's sheet only slides up when isOpen changes to true. */}
+      {locked ? null : (
         <TemplateSheet
+          isOpen={picking}
           templates={templates}
           selected={templateId}
           onPick={(next) => {
@@ -714,9 +718,14 @@ function NoteScreen({
           }}
           onClose={() => setPicking(false)}
         />
-      ) : null}
-      {redating && visit ? (
-        <VisitDateSheet visit={visit} today={today} onClose={() => setRedating(false)} />
+      )}
+      {visit && canRedate ? (
+        <VisitDateSheet
+          visit={visit}
+          isOpen={redating}
+          today={today}
+          onClose={() => setRedating(false)}
+        />
       ) : null}
     </Screen>
   );

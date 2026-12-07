@@ -38,6 +38,22 @@ jest.mock("expo-router", () => ({
   useIsFocused: () => true,
 }));
 
+// gorhom's test mock ignores snapToIndex and close, so record them: HeroUI slides a
+// sheet up (snapToIndex) only when its isOpen changes to true, and down (close) after.
+const mockSnapToIndex = jest.fn<(index: number) => void>();
+const mockClose = jest.fn<() => void>();
+jest.mock("@gorhom/bottom-sheet", () => {
+  const mock = jest.requireActual<{ useBottomSheet: () => object }>("@gorhom/bottom-sheet/mock");
+  return {
+    ...mock,
+    useBottomSheet: () => ({
+      ...mock.useBottomSheet(),
+      snapToIndex: (index: number) => mockSnapToIndex(index),
+      close: () => mockClose(),
+    }),
+  };
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
@@ -167,7 +183,7 @@ describe("Patient", () => {
         pathname: "/note/[patientId]",
         params: { patientId: RILEY, visit: V_NEW },
       });
-      expect(screen.queryByLabelText("Visit actions")).toBeNull();
+      expect(mockClose).toHaveBeenCalledTimes(1);
     });
 
     it("offers Open invoice instead of Change date and Delete on an invoiced visit", async () => {
@@ -195,12 +211,14 @@ describe("Patient", () => {
     it("changes the date of a visit from the Change visit date sheet", async () => {
       const { writes } = await renderPatient(ROWS);
       await openVisit("4 Nov");
-      await fireEvent.press(screen.getByText("Change date"));
+      await fireEvent.press(
+        within(screen.getByLabelText("Visit actions")).getByText("Change date"),
+      );
       expect(screen.getByText("Change visit date")).toBeTruthy();
       expect(screen.getByText("Typed like 11 Nov 2026")).toBeTruthy();
       expect(screen.getByLabelText("Visit date").props.value).toBe("4 Nov 2026");
       await fireEvent.changeText(screen.getByLabelText("Visit date"), "3 Nov 2026");
-      await fireEvent.press(screen.getByRole("button", { name: "Change date" }));
+      await fireEvent.press(screen.getAllByRole("button", { name: "Change date" }).at(-1)!);
       await waitFor(() => expect(writes.length).toBe(1));
       expect(writes[0]?.sql).toMatch(/^UPDATE visits SET visit_date/);
       expect(writes[0]?.parameters).toEqual(["2026-11-03", TEST_NOW, V_NEW]);
@@ -210,9 +228,11 @@ describe("Patient", () => {
     it("won't move a visit after today, and says so at the date", async () => {
       const { writes } = await renderPatient(ROWS);
       await openVisit("4 Nov");
-      await fireEvent.press(screen.getByText("Change date"));
+      await fireEvent.press(
+        within(screen.getByLabelText("Visit actions")).getByText("Change date"),
+      );
       await fireEvent.changeText(screen.getByLabelText("Visit date"), "13 Nov 2026");
-      await fireEvent.press(screen.getByRole("button", { name: "Change date" }));
+      await fireEvent.press(screen.getAllByRole("button", { name: "Change date" }).at(-1)!);
       expect(screen.getByText("A visit can't be dated after today.")).toBeTruthy();
       expect(writes).toEqual([]);
     });
@@ -412,6 +432,47 @@ describe("Patient", () => {
     await renderScreen(<Patient patientId="33333333-3333-4333-8333-333333333333" />, ROWS);
     expect(screen.getByRole("header", { name: "Patient not found" })).toBeTruthy();
     expect(screen.getByLabelText("Back")).toBeTruthy();
+  });
+
+  // HeroUI's sheet only slides up when isOpen changes to true, so one mounted open
+  // never appears (MAR-99): each must be mounted closed, then opened.
+  describe("sheets slide up", () => {
+    it("opens Edit details from Edit at the top", async () => {
+      await renderPatient(ROWS);
+      expect(mockSnapToIndex).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByLabelText("Edit details"));
+      await waitFor(() => expect(mockSnapToIndex).toHaveBeenCalledTimes(1));
+    });
+
+    it("opens Edit details from Edit on the Details tab", async () => {
+      await renderPatient(ROWS);
+      await fireEvent.press(screen.getByRole("tab", { name: "Details" }));
+      expect(mockSnapToIndex).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByRole("button", { name: "Edit" }));
+      await waitFor(() => expect(mockSnapToIndex).toHaveBeenCalledTimes(1));
+    });
+
+    it("opens a visit's sheet, then hands off to Change date", async () => {
+      await renderPatient(ROWS);
+      await openVisit("4 Nov");
+      expect(mockSnapToIndex).toHaveBeenCalledTimes(1);
+      await fireEvent.press(
+        within(screen.getByLabelText("Visit actions")).getByText("Change date"),
+      );
+      // The visit's sheet slides down and Change visit date slides up.
+      expect(mockClose).toHaveBeenCalledTimes(1);
+      expect(mockSnapToIndex).toHaveBeenCalledTimes(2);
+      expect(screen.getByLabelText("Visit date").props.value).toBe("4 Nov 2026");
+    });
+
+    it("closes a visit's sheet on Delete visit, and opens it again", async () => {
+      await renderPatient(ROWS);
+      await openVisit("4 Nov");
+      await fireEvent.press(screen.getByText("Delete visit"));
+      expect(mockClose).toHaveBeenCalledTimes(1);
+      await openVisit("14 Oct");
+      expect(mockSnapToIndex).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe("Edit details", () => {
