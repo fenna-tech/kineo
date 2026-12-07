@@ -24,3 +24,9 @@ Pushing a `v*` tag makes a draft GitHub Release (see `docs/tech-stack.md`) whose
 - Never mention patient data or real people; use made-up examples.
 
 Edit the body with `gh release edit <tag> --notes-file <file>`. Don't change the draft or pre-release state unless asked.
+
+## Unreleased
+
+### New
+
+- **Note suggestions.** On desktop, Settings has a new Note suggestions page. Download the suggestion model once, then turn suggestions on to get the rest of a sentence offered as you write. Everything stays on your computer.

@@ -2,6 +2,7 @@ import { Navigate } from "react-router";
 import { AccountSection } from "../components/AccountSection";
 import { AppearanceSection } from "../components/AppearanceSection";
 import { LegalFooter } from "../components/LegalFooter";
+import { NoteSuggestionsSection } from "../components/NoteSuggestionsSection";
 import { SettingsScreen } from "../components/SettingsScreen";
 
 /** Settings opens on its first page, Practice profile. */
@@ -19,6 +20,18 @@ export function AccountSettings() {
       <AppearanceSection />
       <AccountSection />
       <LegalFooter />
+    </SettingsScreen>
+  );
+}
+
+/** Settings › Note suggestions: the on-device model and the on/off switch for this computer. */
+export function NoteSuggestionsSettings() {
+  return (
+    <SettingsScreen
+      title="Note suggestions"
+      subtitle="Suggest the rest of a sentence while you write notes."
+    >
+      <NoteSuggestionsSection />
     </SettingsScreen>
   );
 }

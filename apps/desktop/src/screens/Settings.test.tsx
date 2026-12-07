@@ -101,6 +101,7 @@ describe("Settings", () => {
       "Invoice numbers",
       "Invoice style",
       "Note templates",
+      "Note suggestions",
       "Funding types",
       "Appearance and account",
     ]);
