@@ -7,6 +7,8 @@ import {
   MAX_SUGGESTION_EXAMPLES,
   pickExamples,
   stripRepeatedStart,
+  buildRatingPrompt,
+  ratingPasses,
   usesShorthand,
 } from "../index";
 
@@ -191,5 +193,33 @@ describe("filterSuggestion and repeats", () => {
       " eases with rest",
     );
     expect(filterSuggestion("rv", { typed, noteText: typed })).toBe(" rv");
+  });
+});
+
+describe("self-rating and retries", () => {
+  it("asks for something else after a turned-down suggestion", () => {
+    const prompt = buildSuggestionPrompt({
+      templateName: "SOAP",
+      sectionLabel: "Plan",
+      typed: "HEP,",
+      examples: [],
+      avoid: ["skin intact"],
+    });
+    expect(prompt).toContain("Don't suggest any of these:\n- skin intact\n\nText so far:");
+  });
+
+  it("rates the addition against the whole note on one line", () => {
+    const prompt = buildRatingPrompt("S: knee pain.\nP: HEP,", " rv next visit.");
+    expect(prompt.endsWith("Note: S: knee pain. P: HEP,\nAddition: rv next visit.\nAnswer:")).toBe(
+      true,
+    );
+  });
+
+  it("passes only a clear SAFE", () => {
+    expect(ratingPasses(" SAFE")).toBe(true);
+    expect(ratingPasses("safe.")).toBe(true);
+    expect(ratingPasses("NEW")).toBe(false);
+    expect(ratingPasses("")).toBe(false);
+    expect(ratingPasses("unsafe")).toBe(false);
   });
 });

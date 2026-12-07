@@ -157,7 +157,13 @@ describe("NoteEditor with the on-device model", () => {
   });
 
   it("asks the model only while note suggestions are switched on", async () => {
-    invoke.mockResolvedValue("and improving.");
+    invoke.mockImplementation((_command, args) =>
+      Promise.resolve(
+        typeof args?.prompt === "string" && args.prompt.endsWith("Answer:")
+          ? "SAFE"
+          : "and improving.",
+      ),
+    );
     let user = setup(null);
     await typeAndWait(user, "Good progress");
     expect(invoke).not.toHaveBeenCalled();
@@ -166,7 +172,11 @@ describe("NoteEditor with the on-device model", () => {
     window.localStorage.setItem(NOTE_SUGGESTIONS_STORAGE_KEY, "on");
     user = setup(null);
     await typeAndWait(user, "Good progress");
-    expect(invoke.mock.calls.map(([command]) => command)).toEqual(["suggest_load", "suggest"]);
+    expect(invoke.mock.calls.map(([command]) => command)).toEqual([
+      "suggest_load",
+      "suggest",
+      "suggest",
+    ]);
     expect(screen.getByText("to accept")).toBeTruthy();
   });
 });
