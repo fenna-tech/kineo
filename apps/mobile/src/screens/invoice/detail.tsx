@@ -12,7 +12,7 @@ import {
 import { router } from "expo-router";
 import { BottomSheet, Button, Card } from "heroui-native";
 import { useToast } from "@/components/toast";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 import { openInvoicePreview } from "@/components/open-invoice";
@@ -56,6 +56,9 @@ export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Dat
   const patientName = patient?.fullName ?? "Unknown patient";
   const billTo = resolvedBillTo(invoice, patient ?? null);
   const colors = useThemeColors();
+  // The status now, for an Undo toast shown earlier to check it still applies.
+  const status = useRef(invoice.status);
+  status.current = invoice.status;
 
   // The sheet unmounts once the invoice isn't paid (Undo, or another device). Close it
   // too, or it would mount already open when the invoice is paid again, and never slide up.
@@ -67,12 +70,13 @@ export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Dat
     setRecording(true);
     try {
       await writer.recordPayment(invoice.id);
-      // Undo moves it back to sent (unpaid), even after leaving this screen.
+      // Undo moves it back to sent (unpaid), unless it has changed since.
       // Stays until used or swiped away: it may be the only way back (design brief).
       toast.show({
         label: "Marked paid",
         duration: "persistent",
         actionLabel: "Undo",
+        isStale: () => status.current !== "paid",
         onActionPress: ({ hide }) => {
           hide();
           writer.undoPayment(invoice.id).catch((caught: unknown) => {
@@ -93,11 +97,13 @@ export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Dat
     try {
       await writer.undoPayment(invoice.id);
       setConfirmingUnpaid(false);
-      // Undo records the payment again; it stays until used or swiped away.
+      // Undo records the payment again (unless it has changed since); it stays until used
+      // or swiped away.
       toast.show({
         label: "Marked unpaid",
         duration: "persistent",
         actionLabel: "Undo",
+        isStale: () => status.current !== "sent",
         onActionPress: ({ hide }) => {
           hide();
           writer.recordPayment(invoice.id).catch((caught: unknown) => {

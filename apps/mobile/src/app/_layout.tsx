@@ -14,6 +14,7 @@ import { syncDot, syncDotLabel, type SyncDot } from "@kineo/shared";
 import { nativeFontFaces } from "@kineo/tokens";
 import { WORDMARK_FONT } from "@/components/wordmark";
 import { SyncStreamConnectionMethod } from "@powersync/react-native";
+import { usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { StatusBar } from "expo-status-bar";
 import { HeroUINativeProvider } from "heroui-native";
@@ -21,6 +22,7 @@ import { useAuth, useClerk, useUser } from "@clerk/expo";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { MAX_TEXT_SCALE } from "@/components/text";
 import { useToastBottom } from "@/components/toast-offset";
+import { useToastScreen } from "@/components/toast";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -79,6 +81,8 @@ const PLEX = {
  * phone is offline, and is gone once everything has synced.
  */
 function AppTabs() {
+  // Undo toasts go when you leave the screen they were shown on.
+  useToastScreen(usePathname());
   const colors = useThemeColors();
   const statusTags = useThemeStatusTags();
   const dot = syncDot(useSyncStatus(), usePendingChanges());

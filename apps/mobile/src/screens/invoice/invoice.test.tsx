@@ -536,7 +536,7 @@ describe("Invoice detail", () => {
   it("undoes a payment from the toast, back to sent", async () => {
     // The payment was recorded: writes now read the invoice as paid.
     let status: Status = "sent";
-    const { writes } = await renderScreen(
+    const { writes, setRows } = await renderScreen(
       <Invoice invoiceId={INVOICE} today={TODAY} />,
       rows("sent"),
       (sql, p) => lookupFor(status)(sql, p),
@@ -544,6 +544,7 @@ describe("Invoice detail", () => {
     await fireEvent.press(screen.getByText("Record payment"));
     await waitFor(() => expect(writes.length).toBe(1));
     status = "paid";
+    await setRows(rows("paid"));
     const [undo] = await screen.findAllByText("Undo");
     if (!undo) throw new Error("The toast has no Undo.");
     await fireEvent.press(undo);
@@ -620,7 +621,7 @@ describe("Invoice detail", () => {
 
     it("records the payment again from Undo", async () => {
       let status: Status = "paid";
-      const { writes } = await renderScreen(
+      const { writes, setRows } = await renderScreen(
         <Invoice invoiceId={INVOICE} today={TODAY} />,
         rows("paid"),
         (sql, p) => lookupFor(status)(sql, p),
@@ -632,11 +633,39 @@ describe("Invoice detail", () => {
       await fireEvent.press(confirm);
       await waitFor(() => expect(writes.length).toBe(1));
       status = "sent";
+      await setRows(rows("sent"));
       const [undo] = await screen.findAllByText("Undo");
       if (!undo) throw new Error("The toast has no Undo.");
       await fireEvent.press(undo);
       await waitFor(() => expect(writes.length).toBe(2));
       expect(writes[1]?.parameters?.[0]).toBe("paid");
+    });
+
+    it("does nothing from an old Undo once the invoice has changed since", async () => {
+      let status: Status = "paid";
+      const { writes, setRows } = await renderScreen(
+        <Invoice invoiceId={INVOICE} today={TODAY} />,
+        rows("paid"),
+        (sql, p) => lookupFor(status)(sql, p),
+      );
+      await fireEvent.press(screen.getAllByText("Mark as unpaid")[0]!);
+      await screen.findByText("Mark INV-0004 as unpaid?");
+      const confirm = screen.getAllByText("Mark as unpaid").at(-1);
+      if (!confirm) throw new Error("The sheet has no Mark as unpaid button.");
+      await fireEvent.press(confirm);
+      await waitFor(() => expect(writes.length).toBe(1));
+      // Cancelled since (another device): the toast's Undo no longer applies.
+      status = "cancelled";
+      await setRows(rows("cancelled"));
+      const [undo] = await screen.findAllByText("Undo");
+      if (!undo) throw new Error("The toast has no Undo.");
+      await fireEvent.press(undo);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      });
+      expect(writes.length).toBe(1);
+      expect(screen.queryAllByText("Marked unpaid")).toEqual([]);
+      expect(screen.queryAllByRole("alert")).toEqual([]);
     });
 
     it("shows an error toast when it can't be saved", async () => {
