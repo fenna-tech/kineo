@@ -1,7 +1,7 @@
 //! The on-device model for note suggestions: downloaded only when the practitioner
 //! chooses to, into the app's data folder, with pause, resume, cancel and remove.
-//! The model's host is the only address this feature ever contacts, and nothing is
-//! sent to it but the file request.
+//! Hugging Face (and the download servers it redirects to) is the only place this
+//! feature ever contacts, and nothing is sent to it but the file request.
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -32,6 +32,10 @@ pub const GEMMA: ModelSpec = ModelSpec {
 /// Room left over on the disk after the download, so it never fills the disk.
 pub const SPARE_BYTES: u64 = 500 * 1024 * 1024;
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
+/// How often a download waiting on the network looks for pause or cancel.
+const CONTROL_EVERY: Duration = Duration::from_secs(1);
+/// A connection that sends nothing for this long counts as dropped.
+const STALL_LIMIT: Duration = Duration::from_secs(30);
 const EVENT: &str = "kineo://model-status";
 
 const RUN: u8 = 0;
@@ -191,11 +195,21 @@ pub async fn download(
                 }
                 _ => {}
             }
-            let Some(chunk) = response
-                .chunk()
-                .await
-                .map_err(|_| (Failure::Network, done))?
-            else {
+            let waited = Instant::now();
+            let next = loop {
+                match tokio::time::timeout(CONTROL_EVERY, response.chunk()).await {
+                    Ok(next) => break next.map_err(|_| (Failure::Network, done))?,
+                    // Nothing yet: give up on a stall, else look at pause and cancel again.
+                    Err(_) if waited.elapsed() >= STALL_LIMIT => {
+                        return Err((Failure::Network, done));
+                    }
+                    Err(_) if control.load(Ordering::SeqCst) != RUN => {
+                        break Some(Default::default());
+                    }
+                    Err(_) => {}
+                }
+            };
+            let Some(chunk) = next else {
                 break;
             };
             file.write_all(&chunk)
@@ -222,6 +236,10 @@ pub async fn download(
         .await
         .map_err(|_| (Failure::Damaged, 0))?
         .unwrap_or_default();
+    if control.load(Ordering::SeqCst) == CANCEL {
+        std::fs::remove_file(&part).ok();
+        return Ok(Outcome::Cancelled);
+    }
     if hash != spec.sha256 {
         std::fs::remove_file(&part).ok();
         return Err((Failure::Damaged, 0));
