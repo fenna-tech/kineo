@@ -2,6 +2,9 @@ import { View } from "react-native";
 import { useThemeColors } from "@/theme/theme-colors";
 import { Text } from "./text";
 
+/** The name the wordmark's Sora 600 is loaded under (app/_layout.tsx). */
+export const WORDMARK_FONT = "Sora-SemiBold";
+
 /**
  * The Kineō wordmark: "kine" + "o", with the macron drawn as a separate rounded
  * bar, never the font's own ō (docs/brand.md). `size` is the font size.
@@ -10,6 +13,7 @@ export function Wordmark({ size = 32 }: { size?: number }) {
   const colors = useThemeColors();
   const textStyle = {
     color: colors.textOnTint,
+    fontFamily: WORDMARK_FONT,
     fontSize: size,
     lineHeight: size * 1.2,
     letterSpacing: -0.02 * size,
@@ -21,11 +25,11 @@ export function Wordmark({ size = 32 }: { size?: number }) {
       accessibilityLabel="Kineō"
       className="flex-row items-baseline"
     >
-      <Text accessibilityElementsHidden className="font-semibold" style={textStyle}>
+      <Text accessibilityElementsHidden style={textStyle}>
         kine
       </Text>
       <View>
-        <Text accessibilityElementsHidden className="font-semibold" style={textStyle}>
+        <Text accessibilityElementsHidden style={textStyle}>
           o
         </Text>
         {/* The macron: inset 10% each side, 0.12em from the top, 0.085em tall. */}
