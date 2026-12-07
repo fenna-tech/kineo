@@ -8,6 +8,7 @@ mod logos;
 mod model;
 mod pdf;
 mod session_store;
+mod suggest;
 mod sync;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -29,10 +30,12 @@ pub fn run() {
         .manage(reqwest::Client::new())
         // The note suggestion model's download (src/model.rs).
         .manage(model::ModelState::default())
+        .manage(suggest::state())
         // The local database lives in the app's data folder, which Tauri doesn't create.
         .setup(|app| {
             std::fs::create_dir_all(app.path().app_data_dir()?)?;
             sync::init(app.handle());
+            suggest::start_idle_unload(app.handle());
             // Windows and Linux learn about kineo:// links from the app itself (an
             // AppImage or a dev build isn't installed); macOS reads them from Info.plist.
             #[cfg(any(windows, target_os = "linux"))]
@@ -69,7 +72,10 @@ pub fn run() {
             model::model_download,
             model::model_pause,
             model::model_cancel,
-            model::model_remove
+            model::model_remove,
+            suggest::suggest_load,
+            suggest::suggest,
+            suggest::suggest_cancel
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
