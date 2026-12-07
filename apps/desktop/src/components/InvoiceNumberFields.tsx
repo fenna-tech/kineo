@@ -42,6 +42,7 @@ export function InvoiceNumberFields({
   nextError,
   example,
   today,
+  onTypedBlur,
 }: {
   format: InvoiceNumberFormat;
   onFormatChange: (format: InvoiceNumberFormat) => void;
@@ -53,6 +54,8 @@ export function InvoiceNumberFields({
   example: string;
   /** Today (YYYY-MM-DD), for the year and month examples. */
   today: string;
+  /** The prefix or next number lost focus (typed fields save then). */
+  onTypedBlur: () => void;
 }) {
   const exampleNumber = /^\d+$/.test(next) ? Number(next) : 1;
   const update = (changes: Partial<InvoiceNumberFormat>) =>
@@ -92,7 +95,7 @@ export function InvoiceNumberFields({
         maxLength={MAX_INVOICE_NUMBER_PREFIX}
       >
         <Label>Prefix text (optional)</Label>
-        <Input className="h-11" placeholder="e.g. INV" autoComplete="off" />
+        <Input className="h-11" placeholder="e.g. INV" autoComplete="off" onBlur={onTypedBlur} />
       </TextField>
 
       <div className="flex flex-col gap-2">
@@ -157,7 +160,7 @@ export function InvoiceNumberFields({
 
       <TextField value={next} onChange={onNextChange} isInvalid={nextError !== null}>
         <Label>Next invoice number</Label>
-        <Input className="h-11 w-40" inputMode="numeric" autoComplete="off" />
+        <Input className="h-11 w-40" inputMode="numeric" autoComplete="off" onBlur={onTypedBlur} />
         <FieldError>{nextError}</FieldError>
       </TextField>
       <p className="-mt-2 text-sm text-muted">

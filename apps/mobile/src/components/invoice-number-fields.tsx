@@ -35,6 +35,7 @@ export function InvoiceNumberFields({
   nextError,
   example,
   today,
+  onTypedBlur,
 }: {
   format: InvoiceNumberFormat;
   onFormatChange: (format: InvoiceNumberFormat) => void;
@@ -46,6 +47,8 @@ export function InvoiceNumberFields({
   example: string;
   /** Today (YYYY-MM-DD), for the year and month examples. */
   today: string;
+  /** The prefix or next number lost focus (typed fields save then). */
+  onTypedBlur: () => void;
 }) {
   const exampleNumber = /^\d+$/.test(next) ? Number(next) : 1;
   const update = (changes: Partial<InvoiceNumberFormat>) =>
@@ -82,6 +85,7 @@ export function InvoiceNumberFields({
         <Input
           value={format.prefix}
           onChangeText={(prefix) => update({ prefix })}
+          onBlur={onTypedBlur}
           maxLength={MAX_INVOICE_NUMBER_PREFIX}
           placeholder="e.g. INV"
           autoCapitalize="characters"
@@ -119,6 +123,7 @@ export function InvoiceNumberFields({
           <Input
             value={next}
             onChangeText={onNextChange}
+            onBlur={onTypedBlur}
             keyboardType="number-pad"
             autoComplete="off"
             accessibilityLabel="Next invoice number"

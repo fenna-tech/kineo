@@ -193,20 +193,21 @@ describe("Price list and tax", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("has Add item as a text button beside the Price list heading, and Save settings pinned", async () => {
+  it("has Add item as a text button beside the Price list heading, and no Save settings button", async () => {
     await renderScreen(<PriceList />, ROWS);
     expect(screen.getByRole("header", { name: "Price list" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add item" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save settings" })).toBeTruthy();
+    expect(screen.queryByText("Save settings")).toBeNull();
   });
 
-  it("goes back to Save settings and Save item once each has saved", async () => {
+  it("saves the tax rate when it loses focus, and Save item goes back once it has saved", async () => {
     const { writes } = await renderScreen(<PriceList />, ROWS, lookup);
-    await fireEvent.changeText(screen.getByLabelText("Default tax rate (%)"), "6");
-    await fireEvent.press(screen.getByText("Save settings"));
+    const rate = screen.getByLabelText("Default tax rate (%)");
+    await fireEvent.changeText(rate, "6");
+    expect(writes).toEqual([]);
+    await fireEvent(rate, "blur");
     await waitFor(() => expect(writes.length).toBe(1));
-    await waitFor(() => expect(screen.queryAllByText("Saving…")).toHaveLength(0));
-    expect(screen.getByRole("button", { name: "Save settings" })).toBeTruthy();
+    expect(writes[0]?.parameters[0]).toBe(600);
 
     await fireEvent.press(screen.getByLabelText("Edit Taping"));
     const editing = within(screen.getByLabelText("Editing Taping"));
@@ -230,12 +231,13 @@ describe("Price list and tax", () => {
     expect(screen.getByRole("radio", { name: "6 December 2026" }).props.accessibilityState).toEqual(
       { checked: true },
     );
+    // Each choice saves as it's made, with the typed fields as they stand.
     await fireEvent.press(screen.getByRole("radio", { name: "6 Dec 2026" }));
-    await fireEvent.press(screen.getByText("Save settings"));
 
-    await waitFor(() => expect(writes.length).toBe(1));
-    expect(writes[0]?.sql).toMatch(/^UPDATE practice_settings SET /);
-    expect(writes[0]?.parameters).toEqual([
+    await waitFor(() => expect(writes.length).toBe(5));
+    const last = writes.at(-1);
+    expect(last?.sql).toMatch(/^UPDATE practice_settings SET /);
+    expect(last?.parameters).toEqual([
       1250,
       "KIN",
       "year,prefix,month,number",
@@ -256,7 +258,7 @@ describe("Price list and tax", () => {
   it("says what to enter for a next number it can't use, and saves nothing", async () => {
     const { writes } = await renderScreen(<PriceList />, ROWS, lookup);
     await fireEvent.changeText(screen.getByLabelText("Next invoice number"), "abc");
-    await fireEvent.press(screen.getByText("Save settings"));
+    await fireEvent(screen.getByLabelText("Next invoice number"), "blur");
     expect(await screen.findByText("Enter a whole number of at least 1.")).toBeTruthy();
     expect(writes).toEqual([]);
   });
@@ -268,7 +270,7 @@ describe("Price list and tax", () => {
     ).toBeTruthy();
     expect(screen.getByLabelText("Default tax rate (%)").props.value).toBe("0");
     await fireEvent.changeText(screen.getByLabelText("Default tax rate (%)"), "5");
-    await fireEvent.press(screen.getByText("Save settings"));
+    await fireEvent(screen.getByLabelText("Default tax rate (%)"), "blur");
     await waitFor(() => expect(writes.length).toBe(1));
     expect(writes[0]?.sql).toMatch(/^INSERT INTO practice_settings \(id, owner_id, /);
     expect(writes[0]?.parameters.slice(0, 4)).toEqual([
@@ -283,7 +285,7 @@ describe("Price list and tax", () => {
     const { writes } = await renderScreen(<PriceList />, ROWS, lookup);
     for (const typed of ["abc", "101", "-1", "5.555"]) {
       await fireEvent.changeText(screen.getByLabelText("Default tax rate (%)"), typed);
-      await fireEvent.press(screen.getByText("Save settings"));
+      await fireEvent(screen.getByLabelText("Default tax rate (%)"), "blur");
       expect(
         await screen.findByText("Enter a tax rate from 0 to 100, like 5 or 12.5."),
       ).toBeTruthy();
@@ -291,7 +293,7 @@ describe("Price list and tax", () => {
     expect(writes).toEqual([]);
     // 0 and 100 are both allowed.
     await fireEvent.changeText(screen.getByLabelText("Default tax rate (%)"), "100");
-    await fireEvent.press(screen.getByText("Save settings"));
+    await fireEvent(screen.getByLabelText("Default tax rate (%)"), "blur");
     await waitFor(() => expect(writes.length).toBe(1));
     expect(writes[0]?.parameters[0]).toBe(10000);
   });
