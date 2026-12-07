@@ -180,6 +180,7 @@ Kineō stores personal health information. Treat every change with that in mind.
 - `visits` carries `unique (id, owner_id)` so composite foreign keys (`visit_items` and `invoice_lines`) can reference a visit and its owner together.
 - `invoice_lines_only_on_draft` treats any update that changes only `price_item_id` and/or `visit_id` as bookkeeping, so it is allowed on any invoice.
 - `visit_items` has its own RLS and lock tests in `supabase/tests/visit_items.test.sql` rather than `rls.test.sql`, because its uninvoiced-visit lock trigger fires before `rls.test.sql`'s generic checks can run.
+- `one_monthly_charge_per_month` on `invoice_lines` refuses a second care-home monthly line (`billing_month`) for the same patient and month on any of their invoices that isn't cancelled, so two devices running the monthly invoices step before syncing can't bill a month twice; the losing device's upload is refused with a 23514 message and PowerSync restores the server's copy.
 
 ## Writing style (UI copy)
 
