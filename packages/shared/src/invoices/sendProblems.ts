@@ -1,4 +1,4 @@
-import { PROFILE_FIELD_LABELS, profileErrors } from "../profile/rules";
+import { PROFILE_FIELD_LABELS, hasInvoiceSender, profileErrors } from "../profile/rules";
 import { billToProblems } from "../funding/billTo";
 import type { BillToTarget } from "../funding/billTo";
 import type { Invoice, InvoiceBillTo, LineItem, Profile } from "../types/models";
@@ -12,6 +12,10 @@ export interface SendProblem {
   /** For Bill to problems: the field the screen should take the person to. */
   target?: BillToTarget;
 }
+
+/** Neither the full name nor the clinic name would be printed, so the invoice wouldn't say who it's from. */
+export const NO_SENDER_MESSAGE =
+  "Show your full name or clinic name on invoices before sending, so each invoice says who it's from.";
 
 /** "phone", "address and phone", "name, address and phone". */
 function listOf(words: readonly string[]): string {
@@ -60,6 +64,11 @@ export function sendProblems({
       message: `Add your ${listOf(fields)} before sending. ${shown}`,
       inProfile: true,
     });
+  }
+  // A name shown but empty is already asked for above.
+  const nameAskedFor = missing.some((e) => e.field === "fullName" || e.field === "clinicName");
+  if (!hasInvoiceSender(profile) && !nameAskedFor) {
+    problems.push({ message: NO_SENDER_MESSAGE, inProfile: true });
   }
   if (pending) {
     problems.push({

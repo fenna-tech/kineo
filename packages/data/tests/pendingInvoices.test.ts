@@ -48,7 +48,6 @@ describe("watchPendingInvoices", () => {
 
   it("finds only invoice creations in the queue's JSON, once each", () => {
     const { run, all } = testDatabase();
-    run("CREATE TABLE ps_crud (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT)");
     const add = (op: string, type: string, id: string) =>
       run("INSERT INTO ps_crud (data) VALUES (?)", JSON.stringify({ op, type, id, data: {} }));
     add("PUT", "invoices", "inv-new");

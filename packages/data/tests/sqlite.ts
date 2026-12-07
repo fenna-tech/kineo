@@ -20,6 +20,10 @@ export function testDatabase() {
     const columns = table.columns.map((column) => `${column.name} ${column.type}`).join(", ");
     sqlite.exec(`CREATE TABLE ${table.name} (id TEXT PRIMARY KEY, ${columns})`);
   }
+  // PowerSync's upload queue, as PowerSync creates it; empty unless a test queues a change.
+  sqlite.exec(
+    "CREATE TABLE ps_crud (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT, tx_id INTEGER)",
+  );
 
   const tx: WriteContext = {
     execute: async (sql, values) => {
@@ -60,5 +64,20 @@ export function testDatabase() {
   const run = (sql: string, ...values: SQLInputValue[]) => sqlite.prepare(sql).run(...values);
   /** Runs any query and returns its rows, for checking SQL the code uses. */
   const all = (sql: string, ...values: SQLInputValue[]) => sqlite.prepare(sql).all(...values);
-  return { db, rows, run, all };
+  /** Queues an invoice's creation for upload, as PowerSync does until it reaches the server. */
+  const queueInvoiceUpload = (invoiceId: string) =>
+    run(
+      "INSERT INTO ps_crud (data) VALUES (?)",
+      JSON.stringify({ op: "PUT", type: "invoices", id: invoiceId, data: {} }),
+    );
+  return { db, rows, run, all, queueInvoiceUpload };
 }
+
+/** A profile with a made-up name shown on invoices, so sends have a sender. */
+export const SENDER_PROFILE = {
+  fullName: { value: "Sam Example", showOnInvoice: true },
+  title: { value: "", showOnInvoice: false },
+  clinicName: { value: "", showOnInvoice: false },
+  address: { value: "", showOnInvoice: false },
+  phone: { value: "", showOnInvoice: false },
+};

@@ -9,7 +9,7 @@ import {
   assertVisitRedatable,
   addVisitToInvoice,
   billToFor,
-  billToProblems,
+  sendProblems,
   billingMonthFor,
   BUILT_IN_TEMPLATES,
   followPracticeFields,
@@ -103,11 +103,13 @@ import {
   toPatient,
   toPatientFunding,
   toPriceItem,
+  toProfile,
   toSettings,
   toVisit,
   toVisitItem,
 } from "./mappers";
 import { ownRowId, type OwnRowTable } from "./ownRowId";
+import { PENDING_INVOICES_QUERY } from "./pendingInvoices";
 import type {
   FundingTypeRow,
   InvoiceLineRow,
@@ -117,6 +119,7 @@ import type {
   PatientRow,
   PracticeSettingsRow,
   PriceItemRow,
+  ProfileRow,
   VisitItemRow,
   VisitRow,
 } from "./schema";
@@ -809,7 +812,11 @@ export class PracticeWriter {
     });
   }
 
-  /** Marks a draft invoice sent. It needs at least one line. */
+  /**
+   * Marks a draft invoice sent, following every rule the send screens show
+   * (`sendProblems`): a line, Bill to, the profile details printed on it, and that
+   * the invoice has reached the server. Refuses with the first problem's message.
+   */
   sendInvoice(invoiceId: string): Promise<Invoice> {
     return this.db.writeTransaction(async (tx) => {
       const invoice = await this.loadInvoice(tx, invoiceId);
@@ -817,12 +824,19 @@ export class PracticeWriter {
         "SELECT COUNT(*) AS count FROM invoice_lines WHERE invoice_id = ? AND owner_id = ?",
         [invoiceId, this.env.ownerId],
       );
-      // markSent checks the status and that there's a line, before anything about Bill to.
-      const sent = markSent(invoice, count?.count ?? 0, this.env.now());
-      const [problem] = billToProblems({
-        billTo: await this.billToOf(tx, invoice),
-        lines: await this.invoiceLines(tx, invoiceId),
-        visitDates: await this.visitDates(tx, invoiceId),
+      const lineCount = count?.count ?? 0;
+      // markSent checks the status and that there's a line, before anything else.
+      const sent = markSent(invoice, lineCount, this.env.now());
+      const [problem] = sendProblems({
+        invoice,
+        lineCount,
+        profile: await this.readProfile(tx),
+        pending: await this.isInvoicePending(tx, invoiceId),
+        billing: {
+          billTo: await this.billToOf(tx, invoice),
+          lines: await this.invoiceLines(tx, invoiceId),
+          visitDates: await this.visitDates(tx, invoiceId),
+        },
       });
       if (problem) throw new InvoiceRuleError(problem.message);
       // The number as printed today, kept from now on whatever the settings later say.
@@ -1660,6 +1674,23 @@ export class PracticeWriter {
     );
     if (!row) throw new WriteError("That line no longer exists.");
     return toLineItem(row);
+  }
+
+  /** This practitioner's profile, or the defaults (nothing shown) before they've saved one. */
+  private async readProfile(tx: WriteContext): Promise<Profile> {
+    const row = await tx.getOptional<ProfileRow>("SELECT * FROM profiles WHERE owner_id = ?", [
+      this.env.ownerId,
+    ]);
+    return toProfile(row ?? undefined, this.env.ownerId, this.env.now());
+  }
+
+  /**
+   * Whether the invoice's creation is still in PowerSync's upload queue, read in the
+   * same transaction as the send so it can't change in between.
+   */
+  private async isInvoicePending(tx: WriteContext, invoiceId: string): Promise<boolean> {
+    const pending = await tx.getAll<{ id: unknown }>(PENDING_INVOICES_QUERY);
+    return pending.some((row) => row.id === invoiceId);
   }
 
   /** This practitioner's settings, or the defaults before they've saved any. */

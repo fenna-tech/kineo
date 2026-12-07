@@ -72,6 +72,16 @@ export function isProfileComplete(profile: ProfileFields): boolean {
   return profileErrors(profile).length === 0;
 }
 
+/**
+ * Whether an invoice would say who it's from: the full name or the clinic name is
+ * shown on invoices. A new account shows neither until Your profile is filled in.
+ */
+export function hasInvoiceSender(profile: ProfileFields): boolean {
+  return (["fullName", "clinicName"] as const).some(
+    (key) => profile[key].showOnInvoice && !isBlank(profile[key]),
+  );
+}
+
 /** The fields to print on an invoice, in order, with trimmed values. */
 export function invoiceProfileLines(
   profile: ProfileFields,
