@@ -1,13 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
 import { todoCounts } from "@kineo/shared";
+import type { SyncStatusSummary } from "@kineo/shared";
 import { describe, expect, it } from "vitest";
 import { RouterProvider } from "react-router";
 import { createDemoPractice } from "@kineo/data/demo";
 import { PracticeStoreProvider } from "../data/PracticeStoreProvider";
 import { createAppRouter } from "../router";
-import { SyncStatusProvider } from "../data/syncStatus";
+import { PendingChangesProvider, SyncStatusProvider } from "../data/syncStatus";
 import { renderApp } from "../test/render";
-import { syncLabel, syncTone } from "./Sidebar";
 import { TestStore } from "../test/testStore";
 
 function mainNav() {
@@ -138,49 +138,54 @@ describe("sidebar", () => {
     expect(router.state.location.pathname).toBe("/patients/new");
   });
 
-  it("says only what's true about syncing", () => {
-    expect(syncLabel(null)).toBe("Stored on this device");
-    expect(syncLabel({ hasSynced: true, connected: true })).toBe("Synced");
-    expect(syncLabel({ hasSynced: true, connected: false })).toBe(
-      "Offline · stored on this device",
+  function renderWithSync(status: SyncStatusSummary | null, pending: boolean) {
+    render(
+      <SyncStatusProvider value={status}>
+        <PendingChangesProvider value={pending}>
+          <PracticeStoreProvider store={new TestStore()}>
+            <RouterProvider router={createAppRouter(["/"])} />
+          </PracticeStoreProvider>
+        </PendingChangesProvider>
+      </SyncStatusProvider>,
     );
-    expect(syncLabel({ hasSynced: false, connected: true })).toBe("Syncing…");
-    expect(syncLabel({ hasSynced: true, connected: true, uploadRefused: true })).toBe(
-      "Changes not saved",
-    );
-  });
+  }
 
-  it("tones the sync line: quiet, amber offline, red when refused", () => {
-    expect(syncTone(null)).toBe("quiet");
-    expect(syncTone({ hasSynced: true, connected: true })).toBe("quiet");
-    expect(syncTone({ hasSynced: false, connected: true })).toBe("quiet");
-    expect(syncTone({ hasSynced: true, connected: false })).toBe("offline");
-    expect(syncTone({ hasSynced: true, connected: true, uploadRefused: true })).toBe("refused");
+  function syncDotElement() {
+    return screen.getByRole("complementary", { name: "Sidebar" }).querySelector("[data-sync-dot]");
+  }
+
+  it.each([
+    [{ hasSynced: true, connected: true }, false],
+    [null, true],
+  ] as const)("shows no sync dot for %j with pending changes %j", (status, pending) => {
+    renderWithSync(status, pending);
+    expect(syncDotElement()).toBeNull();
+    expect(screen.queryByText("Synced")).toBeNull();
   });
 
   it.each([
-    [{ hasSynced: true, connected: false }, "Offline · stored on this device", "offline"],
-    [{ hasSynced: false, connected: true }, "Syncing…", "quiet"],
-    [{ hasSynced: true, connected: true, uploadRefused: true }, "Changes not saved", "refused"],
-  ] as const)("shows %j on the sync line", (status, label, tone) => {
-    render(
-      <SyncStatusProvider value={status}>
-        <PracticeStoreProvider store={new TestStore()}>
-          <RouterProvider router={createAppRouter(["/"])} />
-        </PracticeStoreProvider>
-      </SyncStatusProvider>,
-    );
-    expect(screen.getByText(label).closest("p")?.getAttribute("data-sync-tone")).toBe(tone);
-  });
-
-  it("shows the sync status reported to the app", () => {
-    render(
-      <SyncStatusProvider value={{ hasSynced: true, connected: true }}>
-        <PracticeStoreProvider store={new TestStore()}>
-          <RouterProvider router={createAppRouter(["/"])} />
-        </PracticeStoreProvider>
-      </SyncStatusProvider>,
-    );
-    expect(screen.getByText("Synced")).toBeTruthy();
-  });
+    [{ hasSynced: true, connected: true }, true, "pending", "Syncing changes"],
+    [{ hasSynced: false, connected: true }, false, "pending", "Syncing changes"],
+    [
+      { hasSynced: true, connected: false },
+      false,
+      "offline",
+      "Offline. Changes are saved on this computer.",
+    ],
+    [
+      { hasSynced: true, connected: true, uploadRefused: true },
+      false,
+      "refused",
+      "Changes not saved. Kineō will keep trying.",
+    ],
+  ] as const)(
+    "shows a quiet dot by the practice name for %j with pending changes %j",
+    (status, pending, dot, label) => {
+      renderWithSync(status, pending);
+      const sidebar = within(screen.getByRole("complementary", { name: "Sidebar" }));
+      const element = sidebar.getByRole("img", { name: label });
+      expect(element.getAttribute("data-sync-dot")).toBe(dot);
+      expect(element.getAttribute("title")).toBe(label);
+    },
+  );
 });

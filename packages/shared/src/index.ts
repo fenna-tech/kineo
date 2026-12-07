@@ -187,6 +187,13 @@ export {
   firstSyncPhase,
 } from "./loading/firstSync";
 export type { FirstSyncPhase, SyncStatusSummary } from "./loading/firstSync";
+export {
+  PENDING_CHANGES_CHECK_MS,
+  syncDot,
+  syncDotLabel,
+  watchPendingChanges,
+} from "./loading/syncDot";
+export type { SyncDot } from "./loading/syncDot";
 export { notYetOnServerCopy } from "./invoices/offline";
 export { recentRows } from "./patients/recentRows";
 export type { RecentRow } from "./patients/recentRows";

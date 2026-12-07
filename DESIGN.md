@@ -127,7 +127,8 @@ Tauri, 1440 reference width, 1024 minimum.
   - Invoices
   - Ready to invoice, with a count
   - Funding
-  - At the bottom: Settings and the sync status
+  - At the bottom: Settings
+  - Sync status: a small dot by the practice name, shown only while changes haven't synced or the app is offline (muted while syncing, amber offline, red when changes are refused), and gone once everything has synced
 - **Content:** list-detail.
   - Tables have a toolbar of tabs and filters.
   - Detail pages have a facts column (320px) and a main column.
@@ -138,6 +139,7 @@ Tauri, 1440 reference width, 1024 minimum.
 Expo, 390 reference width.
 
 - A bottom tab bar: Home · Patients · Invoices · Settings.
+- Sync status: a dot badge on the Settings tab, shown only while changes haven't synced or the phone is offline.
 - Large title headers.
 - Lists instead of tables.
 - Dialogs become sheets.
