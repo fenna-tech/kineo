@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildSuggestionPrompt,
+  filterSuggestion,
+  glossaryFor,
+  MAX_EXAMPLE_CHARS,
+  MAX_EXAMPLES_CHARS,
+  MAX_SUGGESTION_EXAMPLES,
+  pickExamples,
+  usesShorthand,
+} from "../index";
+
+// Made-up test data only.
+
+describe("usesShorthand", () => {
+  it("matches whole words, case-sensitively", () => {
+    expect(usesShorthand("HA since MVA", "HA")).toBe(true);
+    expect(usesShorthand("ha ha", "HA")).toBe(false);
+    expect(usesShorthand("HAD pain", "HA")).toBe(false);
+    expect(usesShorthand("cont HEP, rv next wk", "rv")).toBe(true);
+    expect(usesShorthand("nerve", "rv")).toBe(false);
+  });
+
+  it("matches shorthand that starts or ends with a symbol", () => {
+    expect(usesShorthand("since 2/52", "/52")).toBe(true);
+    expect(usesShorthand("post # NOF", "#")).toBe(true);
+    expect(usesShorthand("f/u 1/12", "f/u")).toBe(true);
+  });
+});
+
+describe("glossaryFor", () => {
+  it("picks only the entries used", () => {
+    const entries = glossaryFor(["HEP: SLR x10", "nothing here"]);
+    expect(entries.map(([short]) => short).toSorted()).toEqual(["HEP", "SLR"]);
+  });
+});
+
+describe("pickExamples", () => {
+  it("keeps at most five, skips blanks, and cuts long ones", () => {
+    const picked = pickExamples(["", "  ", ...Array.from({ length: 8 }, (_, i) => `note ${i}`)]);
+    expect(picked).toHaveLength(MAX_SUGGESTION_EXAMPLES);
+    expect(picked[0]).toBe("note 0");
+    expect(pickExamples(["x".repeat(2000)])[0]).toHaveLength(MAX_EXAMPLE_CHARS);
+  });
+
+  it("stops before going over the total size", () => {
+    const picked = pickExamples(Array.from({ length: 5 }, () => "y".repeat(MAX_EXAMPLE_CHARS)));
+    const total = picked.reduce((sum, text) => sum + text.length, 0);
+    expect(total).toBeLessThanOrEqual(MAX_EXAMPLES_CHARS);
+  });
+});
+
+describe("buildSuggestionPrompt", () => {
+  it("works at cold start with only the template section and glossary", () => {
+    const prompt = buildSuggestionPrompt({
+      templateName: "SOAP",
+      sectionLabel: "Plan",
+      typed: "HEP: quads sets, SLR,",
+      examples: [],
+    });
+    expect(prompt).toContain('"Plan" section of a SOAP note');
+    expect(prompt).toContain("- HEP: home exercise program");
+    expect(prompt).toContain("- SLR: straight leg raise");
+    expect(prompt).not.toContain("earlier");
+    expect(prompt.endsWith("Text so far:\nHEP: quads sets, SLR,")).toBe(true);
+  });
+
+  it("adds the writer's earlier notes and their shorthand", () => {
+    const prompt = buildSuggestionPrompt({
+      templateName: "SOAP",
+      sectionLabel: "Subjective",
+      typed: "Knee pain worse on stairs.",
+      examples: ["LBP since MVA, eases with walking.", "Neck stiff in mornings."],
+    });
+    expect(prompt).toContain("earlier Subjective sections");
+    expect(prompt).toContain("---\nLBP since MVA, eases with walking.");
+    expect(prompt).toContain("- MVA: motor vehicle accident");
+    expect(prompt).not.toContain("Shorthand:\n- HEP");
+  });
+
+  it("leaves out the shorthand list when none is used", () => {
+    const prompt = buildSuggestionPrompt({
+      templateName: "SOAP",
+      sectionLabel: "Assessment",
+      typed: "Improving",
+      examples: [],
+    });
+    expect(prompt).not.toContain("Shorthand:");
+  });
+});
+
+describe("filterSuggestion", () => {
+  const note = "L knee pain since a fall at soccer, worse on stairs.";
+
+  it("keeps a safe first sentence and adds the space it needs", () => {
+    expect(
+      filterSuggestion("Eases with walking and rest. Also something else.", {
+        typed: note,
+        noteText: note,
+      }),
+    ).toBe(" Eases with walking and rest.");
+    expect(filterSuggestion("and rest.", { typed: "Eases with walking ", noteText: "" })).toBe(
+      "and rest.",
+    );
+    expect(filterSuggestion(" and rest.", { typed: "Eases with walking", noteText: "" })).toBe(
+      " and rest.",
+    );
+    expect(filterSuggestion("ing well.", { typed: "Progress", noteText: "" })).toBe("ing well.");
+  });
+
+  it("keeps only the first line", () => {
+    expect(filterSuggestion("eases with rest\nS: more", { typed: "Pain ", noteText: "" })).toBe(
+      "eases with rest",
+    );
+  });
+
+  it("drops empty, too long and already-typed suggestions", () => {
+    expect(filterSuggestion("   ", { typed: note, noteText: note })).toBeNull();
+    expect(filterSuggestion("a ".repeat(150), { typed: "x ", noteText: "" })).toBeNull();
+    expect(filterSuggestion("worse on stairs.", { typed: note, noteText: note })).toBeNull();
+  });
+
+  it("drops numbers the note doesn't have", () => {
+    expect(filterSuggestion("Pain 4/10 at rest.", { typed: note, noteText: note })).toBeNull();
+    expect(filterSuggestion("rv 2/52.", { typed: "Plan: ", noteText: "rv 2/52 agreed" })).toBe(
+      "rv 2/52.",
+    );
+  });
+
+  it("drops dates and days the note doesn't have", () => {
+    expect(filterSuggestion("Seen again on Monday.", { typed: note, noteText: note })).toBeNull();
+  });
+
+  it("drops sides and body parts the note doesn't have", () => {
+    expect(filterSuggestion("R hip also sore.", { typed: note, noteText: note })).toBeNull();
+    expect(filterSuggestion("Ankle swelling noted.", { typed: note, noteText: note })).toBeNull();
+    expect(filterSuggestion("Both knees stiff.", { typed: note, noteText: note })).toBe(
+      " Both knees stiff.",
+    );
+  });
+
+  it("allows facts from other sections of the same note", () => {
+    expect(
+      filterSuggestion("Ice to L knee.", { typed: "Plan: HEP,", noteText: "S: L knee pain." }),
+    ).toBe(" Ice to L knee.");
+  });
+});
