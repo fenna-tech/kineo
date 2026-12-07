@@ -5,6 +5,7 @@ mod browser;
 mod clerk_http;
 mod focus;
 mod logos;
+mod model;
 mod pdf;
 mod session_store;
 mod sync;
@@ -26,6 +27,8 @@ pub fn run() {
         .plugin(tauri_plugin_powersync::init())
         // One shared HTTP client for Clerk requests. It keeps no cookies.
         .manage(reqwest::Client::new())
+        // The note suggestion model's download (src/model.rs).
+        .manage(model::ModelState::default())
         // The local database lives in the app's data folder, which Tauri doesn't create.
         .setup(|app| {
             std::fs::create_dir_all(app.path().app_data_dir()?)?;
@@ -60,7 +63,13 @@ pub fn run() {
             logos::logo_clear_cache,
             browser::open_in_browser,
             browser::open_sign_in_page,
-            pdf::save_pdf
+            pdf::save_pdf,
+            model::model_status,
+            model::model_machine_memory,
+            model::model_download,
+            model::model_pause,
+            model::model_cancel,
+            model::model_remove
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
