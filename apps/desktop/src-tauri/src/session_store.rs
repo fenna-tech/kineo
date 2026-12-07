@@ -3,7 +3,13 @@
 //! The page can only read, replace or clear this one entry.
 
 /// The keychain entry: service is the app's bundle ID, account names what it holds.
+/// Dev builds get their own entry: they're signed ad hoc, so an entry one of them
+/// creates trusts only that build, and the installed app would then have to ask for
+/// the Mac password to read it. They also sign in to Clerk's dev instance.
+#[cfg(not(debug_assertions))]
 const SERVICE: &str = "tech.fenna.kineo";
+#[cfg(debug_assertions)]
+const SERVICE: &str = "tech.fenna.kineo.dev";
 const ACCOUNT: &str = "clerk-client-token";
 
 /// Clerk's client tokens are JWTs of a few hundred bytes; anything far bigger isn't one.
