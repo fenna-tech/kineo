@@ -1,6 +1,6 @@
 ---
 title: Privacy policy
-last_updated: 2026-11-13
+last_updated: 2026-12-07
 status: production
 ---
 
@@ -39,7 +39,7 @@ Kineō stores the patient information you enter: names, reasons for visit, visit
 ## Where your data is stored
 
 - **On your devices.** Each device you sign in on keeps a copy of your practice, so Kineō works without an internet connection. Signing out removes it from that device. On a phone, it's protected by the phone's own encryption, which is on whenever the phone has a passcode. On a computer, it's protected by your computer's disk encryption (FileVault on a Mac, BitLocker on Windows); turn that on.
-- **On our server, in British Columbia, Canada.** Changes you make are sent over an encrypted connection to a server we operate in British Columbia. If we move to another host, your data will stay in Canada, and we'll update this policy first.
+- **On our server, in Toronto, Ontario, Canada.** Changes you make are sent over an encrypted connection to a server we operate in Toronto, Ontario, in Oracle Cloud's Canada Southeast region. If we move to another host, your data will stay in Canada, and we'll update this policy first.
 - **Backups.** We back up the server's data every night. Backups are encrypted, and only we hold the key that can read them. They're kept in Canada.
 - **Your sign-in details** are held by Clerk, in the United States (see below). Patient information never goes to Clerk.
 
