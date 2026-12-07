@@ -10,6 +10,12 @@ import {
   type SuggestionSource,
 } from "./NoteSuggestion";
 import { TestStore } from "../test/testStore";
+import { NOTE_SUGGESTIONS_STORAGE_KEY } from "./NoteSuggestionsSection";
+
+const { invoke } = vi.hoisted(() => ({
+  invoke: vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>(),
+}));
+vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => false }));
 
 const morgan = "5eed0000-0000-4000-8000-000000000201";
 
@@ -99,5 +105,68 @@ describe("NoteEditor suggestions", () => {
     await typeAndWait(user, "Good progress");
     await user.click(screen.getByRole("textbox", { name: "Plan" }));
     expect(screen.queryByText("to accept")).toBeNull();
+  });
+});
+
+describe("NoteEditor keys", () => {
+  const box = () => screen.getByRole("textbox", { name: "Assessment" });
+
+  it("types a tab when no suggestion is showing", async () => {
+    const user = setup(null);
+    await user.type(box(), "Good{Tab}progress");
+    expect(box()).toHaveProperty("value", "Good\tprogress");
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("replaces a selection with the tab and leaves the caret after it", async () => {
+    const user = setup(null);
+    await user.type(box(), "Good progress");
+    const field = box() as HTMLTextAreaElement;
+    field.setSelectionRange(4, 13);
+    await user.keyboard("{Tab}");
+    expect(field.value).toBe("Good\t");
+    expect(field.selectionStart).toBe(5);
+    await user.keyboard("x");
+    expect(field.value).toBe("Good\tx");
+  });
+
+  it("moves to the next field with Esc then Tab, and back with Shift+Tab", async () => {
+    const user = setup(null);
+    await user.click(box());
+    await user.keyboard("{Escape}{Tab}");
+    expect(document.activeElement).not.toBe(box());
+    expect(box()).toHaveProperty("value", "");
+    await user.click(box());
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.activeElement).not.toBe(box());
+    expect(box()).toHaveProperty("value", "");
+  });
+
+  it("starts a new line with Enter and doesn't save", async () => {
+    const user = setup(null);
+    await user.type(box(), "Good{Enter}progress");
+    expect(box()).toHaveProperty("value", "Good\nprogress");
+    expect(screen.queryByText("Note saved")).toBeNull();
+  });
+});
+
+describe("NoteEditor with the on-device model", () => {
+  afterEach(() => {
+    window.localStorage.removeItem(NOTE_SUGGESTIONS_STORAGE_KEY);
+    invoke.mockReset();
+  });
+
+  it("asks the model only while note suggestions are switched on", async () => {
+    invoke.mockResolvedValue("and improving.");
+    let user = setup(null);
+    await typeAndWait(user, "Good progress");
+    expect(invoke).not.toHaveBeenCalled();
+
+    document.body.innerHTML = "";
+    window.localStorage.setItem(NOTE_SUGGESTIONS_STORAGE_KEY, "on");
+    user = setup(null);
+    await typeAndWait(user, "Good progress");
+    expect(invoke.mock.calls.map(([command]) => command)).toEqual(["suggest_load", "suggest"]);
+    expect(screen.getByText("to accept")).toBeTruthy();
   });
 });

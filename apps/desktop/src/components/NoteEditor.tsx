@@ -20,9 +20,17 @@ import {
   writtenSections,
   type SectionValues,
 } from "@kineo/shared";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
-import { GhostText, SuggestionHint, useNoteSuggestion } from "./NoteSuggestion";
+import { localSuggestionSource, type SuggestionNote } from "../suggestions/localSuggestionSource";
+import {
+  GhostText,
+  NoteSuggestionProvider,
+  SuggestionHint,
+  SuggestionProblemLine,
+  useNoteSuggestion,
+} from "./NoteSuggestion";
+import { useNoteSuggestionsOn } from "./NoteSuggestionsSection";
 import { PendingButton } from "./PendingButton";
 import { notify } from "./Toasts";
 import { userMessage } from "./userMessage";
@@ -56,7 +64,8 @@ const textClass = "px-3 py-2.5 text-[15px] leading-6 break-words whitespace-pre-
 
 /**
  * A growing text box. While a suggestion is showing it appears as ghost text after
- * what's typed; Tab accepts it and Esc dismisses it.
+ * what's typed; Tab accepts it and Esc dismisses it. With no suggestion, Tab types a
+ * tab; Esc then Tab, or Shift+Tab, moves to another field, so it never traps the keyboard.
  */
 function GrowingText({
   label,
@@ -77,13 +86,21 @@ function GrowingText({
   const id = useId();
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const [focused, setFocused] = useState(false);
-  const { suggestion, accept, dismiss } = useNoteSuggestion(value, label);
+  const { suggestion, accept, dismiss, warm, problem } = useNoteSuggestion(value, label, focused);
+  // Esc arms the next Tab to move focus instead of typing a tab.
+  const escaped = useRef(false);
+  // Where the caret goes after a typed tab, once the new value is in the box.
+  const caret = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     const box = ref.current;
     if (!box) return;
     box.style.height = "auto";
     box.style.height = `${box.scrollHeight}px`;
+    if (caret.current !== null) {
+      box.setSelectionRange(caret.current, caret.current);
+      caret.current = null;
+    }
   }, [value]);
 
   return (
@@ -103,25 +120,50 @@ function GrowingText({
           value={value}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onFocus={() => {
+            setFocused(true);
+            warm();
+          }}
+          onBlur={() => {
+            setFocused(false);
+            escaped.current = false;
+          }}
           onKeyDown={(event) => {
-            if (suggestion === null) return;
-            if (event.key === "Tab" && !event.shiftKey) {
+            if (event.key === "Escape") {
+              if (suggestion !== null) {
+                event.preventDefault();
+                dismiss();
+              }
+              escaped.current = true;
+              return;
+            }
+            if (event.key !== "Tab") {
+              if (event.key !== "Shift") escaped.current = false;
+              return;
+            }
+            if (event.shiftKey) return;
+            if (suggestion !== null) {
               const added = accept();
               if (added !== null) {
                 event.preventDefault();
                 onChange(value + added);
+                return;
               }
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              dismiss();
             }
+            if (escaped.current) {
+              escaped.current = false;
+              return;
+            }
+            event.preventDefault();
+            const { selectionStart, selectionEnd } = event.currentTarget;
+            caret.current = selectionStart + 1;
+            onChange(`${value.slice(0, selectionStart)}\t${value.slice(selectionEnd)}`);
           }}
           className={`relative block w-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-(--field-placeholder) ${textClass}`}
         />
       </div>
       {focused ? <SuggestionHint suggestion={suggestion} /> : null}
+      <SuggestionProblemLine problem={problem} />
     </div>
   );
 }
@@ -291,6 +333,7 @@ export function NoteEditor({
       : (invoices.find((invoice) => invoice.id === target.invoiceId)?.status ?? null);
   const locked = target !== null && isNoteLocked(invoiceStatus);
   const itemsEditable = mode !== "append" && (visit === null || visit.invoiceId === null);
+  const suggestionsOn = useNoteSuggestionsOn();
 
   const [values, setValues] = useState<SectionValues>(() => ({ ...visit?.sections }));
   const [plain, setPlain] = useState(() => (visit && visit.templateId === null ? visit.note : ""));
@@ -309,6 +352,29 @@ export function NoteEditor({
   const noteDate =
     mode === "new" ? (typedDate?.ok ? typedDate.value : today) : (target?.visitDate ?? today);
   const title = formatNoteTitle(noteDate, today);
+
+  // Read by the suggestion source when it asks, so it never goes stale.
+  const suggestionNote = useRef<SuggestionNote | null>(null);
+  suggestionNote.current = {
+    template: mode === "append" ? null : template,
+    visits,
+    visitId: target?.id ?? null,
+    noteText: [
+      todays?.note ?? "",
+      plain,
+      ...Object.values(values).flatMap((value) => (Array.isArray(value) ? value : [value])),
+    ].join("\n"),
+  };
+  const suggestionSource = useMemo(
+    () =>
+      suggestionsOn
+        ? localSuggestionSource(() => {
+            if (suggestionNote.current === null) throw new Error("No note to suggest for.");
+            return suggestionNote.current;
+          })
+        : null,
+    [suggestionsOn],
+  );
   const dateLabel =
     noteDate === today ? "today" : formatNoteTitle(noteDate, today).replace(/^Visit on /, "");
   const templateName = template === null ? "Blank note" : template.name;
@@ -457,7 +523,7 @@ export function NoteEditor({
     visitItems.filter((item) => target !== null && item.visitId === target.id),
   );
 
-  return (
+  const card = (
     <section
       aria-labelledby="note-title"
       className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface"
@@ -600,5 +666,13 @@ export function NoteEditor({
         <VisitDateDialog visit={visit} inEditor onClose={() => setRedating(false)} />
       ) : null}
     </section>
+  );
+
+  // With suggestions off this adds no provider: the app has none above it, so there are
+  // no suggestions; tests can supply their own source from outside.
+  return suggestionSource ? (
+    <NoteSuggestionProvider source={suggestionSource}>{card}</NoteSuggestionProvider>
+  ) : (
+    card
   );
 }

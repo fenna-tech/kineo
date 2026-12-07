@@ -95,6 +95,27 @@ function addsFacts(suggestion: string, noteText: string): boolean {
 }
 
 /**
+ * The reply without any start that repeats the end of `typed` (the model sometimes
+ * restates "worse on stairs and" before continuing). Only whole words are cut.
+ */
+export function stripRepeatedStart(reply: string, typed: string): string {
+  // Lower-cases A to Z only, so indexes still line up with the original reply.
+  const lower = (text: string) => text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+  const lead = reply.length - reply.trimStart().length;
+  const body = lower(reply.slice(lead));
+  const tail = lower(typed.trimEnd());
+  for (let length = Math.min(body.length, tail.length); length >= 3; length -= 1) {
+    const repeated = body.slice(0, length);
+    const endsWord = length === body.length || !/[a-z0-9]/.test(body.charAt(length));
+    const startsWord = !/[a-z0-9]/.test(tail.charAt(tail.length - length - 1));
+    if (endsWord && startsWord && tail.endsWith(repeated)) {
+      return reply.slice(lead + length);
+    }
+  }
+  return reply;
+}
+
+/**
  * Turns the model's raw reply into ghost text, or null when it shouldn't be shown.
  * It keeps only the first sentence and drops anything empty, too long, already typed,
  * or stating facts the note doesn't have (the bench model invented facts in 2 of 8 notes).
@@ -106,13 +127,14 @@ export function filterSuggestion(
   raw: string,
   { typed, noteText }: { typed: string; noteText: string },
 ): string | null {
-  const firstLine = raw.split("\n")[0] ?? "";
+  const reply = stripRepeatedStart(raw, typed);
+  const firstLine = reply.split("\n")[0] ?? "";
   const end = firstLine.search(/[.!?](\s|$)/);
   const sentence = (end === -1 ? firstLine : firstLine.slice(0, end + 1)).trim();
   if (!/[a-z0-9]/i.test(sentence) || sentence.length > MAX_SUGGESTION_CHARS) return null;
   if (typed.toLowerCase().includes(sentence.toLowerCase())) return null;
   if (addsFacts(sentence, `${noteText}\n${typed}`)) return null;
   const needsSpace =
-    typed !== "" && !/\s$/.test(typed) && (/^\s/.test(raw) || /[.,;:!?)]$/.test(typed));
+    typed !== "" && !/\s$/.test(typed) && (/^\s/.test(reply) || /[.,;:!?)]$/.test(typed));
   return needsSpace ? ` ${sentence}` : sentence;
 }

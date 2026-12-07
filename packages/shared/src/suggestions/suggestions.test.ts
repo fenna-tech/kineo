@@ -6,6 +6,7 @@ import {
   MAX_EXAMPLE_CHARS,
   MAX_SUGGESTION_EXAMPLES,
   pickExamples,
+  stripRepeatedStart,
   usesShorthand,
 } from "../index";
 
@@ -138,5 +139,31 @@ describe("filterSuggestion", () => {
     expect(
       filterSuggestion("Ice to L knee.", { typed: "Plan: HEP,", noteText: "S: L knee pain." }),
     ).toBe(" Ice to L knee.");
+  });
+});
+
+describe("stripRepeatedStart", () => {
+  it("cuts a start that repeats the end of the typed text", () => {
+    expect(
+      stripRepeatedStart(
+        "worse on stairs and prolonged standing.",
+        "L knee pain, worse on stairs and",
+      ),
+    ).toBe(" prolonged standing.");
+    expect(stripRepeatedStart(" Stairs and more.", "worse on stairs and")).toBe(" more.");
+  });
+
+  it("cuts only whole words of three or more letters", () => {
+    expect(stripRepeatedStart("and rest.", "walking and")).toBe(" rest.");
+    expect(stripRepeatedStart("ing well.", "Progress")).toBe("ing well.");
+    expect(stripRepeatedStart("rest.", "interest")).toBe("rest.");
+    expect(stripRepeatedStart("ok.", "ok")).toBe("ok.");
+  });
+
+  it("is applied by filterSuggestion", () => {
+    const typed = "L knee pain, worse on stairs and";
+    expect(
+      filterSuggestion("worse on stairs and prolonged standing.", { typed, noteText: typed }),
+    ).toBe(" prolonged standing.");
   });
 });

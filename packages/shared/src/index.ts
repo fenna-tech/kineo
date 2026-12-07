@@ -98,7 +98,11 @@ export {
   pickExamples,
 } from "./suggestions/buildPrompt";
 export type { SuggestionPromptInput } from "./suggestions/buildPrompt";
-export { filterSuggestion, MAX_SUGGESTION_CHARS } from "./suggestions/filterSuggestion";
+export {
+  filterSuggestion,
+  MAX_SUGGESTION_CHARS,
+  stripRepeatedStart,
+} from "./suggestions/filterSuggestion";
 export type { NoteInvoiceStatus } from "./notes/rules";
 export {
   PROFILE_FIELD_KEYS,
