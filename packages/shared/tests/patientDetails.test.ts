@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   invoicePatientDetails,
   invoiceSchema,
+  isPatientEmail,
+  MAX_PATIENT_EMAIL_LENGTH,
   normalisePatientDetails,
   patientDetailsErrors,
   patientSchema,
@@ -517,6 +519,88 @@ describe("patientDetailsErrors", () => {
     ).toEqual({
       customDetails: "Each detail needs its own label.",
     });
+  });
+  it("checks lengths and counts at the limits, ignoring outer spaces", () => {
+    const detail = (n: number, label: string, value: string) => ({
+      id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+      label,
+      value,
+      showOnInvoice: false,
+    });
+    const atLimits = {
+      fullName: "Jordan Example",
+      isChild: true,
+      parentNames: ["  " + "P".repeat(200) + "  ", "B", "C", "D", "   "],
+      email: `  ${"a".repeat(242)}@example.com  `,
+      phone: ` ${"6".repeat(40)} `,
+      customDetails: Array.from({ length: 20 }, (_, n) =>
+        detail(n, `${n} ${"L".repeat(78)}`.slice(0, 80), "v".repeat(500)),
+      ),
+    };
+    expect(atLimits.email.trim()).toHaveLength(254);
+    expect(patientDetailsErrors(atLimits, { required: true })).toEqual({});
+
+    expect(
+      patientDetailsErrors(
+        {
+          ...atLimits,
+          parentNames: ["A", "B", "C", "D", "E"],
+          email: `${"a".repeat(243)}@example.com`,
+          phone: "6".repeat(41),
+          customDetails: Array.from({ length: 21 }, (_, n) => detail(n, `Detail ${n}`, "x")),
+        },
+        { required: true },
+      ),
+    ).toEqual({
+      parentNames: "Add up to 4 parents.",
+      email: "Shorten the email to 254 characters or fewer.",
+      phone: "Shorten the phone number to 40 characters or fewer.",
+      customDetails: "Add up to 20 details.",
+    });
+
+    expect(
+      patientDetailsErrors(
+        {
+          fullName: "Jordan Example",
+          isChild: true,
+          parentNames: ["P".repeat(201)],
+          phone: "6".repeat(41),
+          customDetails: [detail(1, "L".repeat(81), "x")],
+        },
+        { required: false },
+      ),
+    ).toEqual({
+      parentNames: "Shorten each parent's name to 200 characters or fewer.",
+      phone: "Shorten the phone number to 40 characters or fewer.",
+      customDetails: "Shorten each label to 80 characters or fewer.",
+    });
+
+    expect(
+      patientDetailsErrors(
+        { fullName: "Jordan Example", customDetails: [detail(1, "Room", "v".repeat(501))] },
+        { required: false },
+      ),
+    ).toEqual({ customDetails: "Shorten each value to 500 characters or fewer." });
+  });
+});
+
+describe("isPatientEmail", () => {
+  it("accepts emails up to the limit and rejects longer ones without testing the pattern", () => {
+    expect(isPatientEmail("jordan@example.com")).toBe(true);
+    expect(isPatientEmail(`${"a".repeat(242)}@example.com`)).toBe(true);
+    expect(isPatientEmail(`${"a".repeat(243)}@example.com`)).toBe(false);
+    expect(isPatientEmail("not-an-email")).toBe(false);
+  });
+
+  it("returns quickly for a very long malformed email", () => {
+    const hostile = `a@${"a.".repeat(50_000)}@`;
+    expect(hostile.length).toBeGreaterThan(MAX_PATIENT_EMAIL_LENGTH);
+    const started = performance.now();
+    expect(isPatientEmail(hostile)).toBe(false);
+    expect(
+      patientDetailsErrors({ fullName: "Jordan Example", email: hostile }, { required: false }),
+    ).toEqual({ email: "Shorten the email to 254 characters or fewer." });
+    expect(performance.now() - started).toBeLessThan(50);
   });
 });
 

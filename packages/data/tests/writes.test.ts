@@ -156,6 +156,44 @@ describe("addPatient", () => {
     ).rejects.toThrow(new WriteError("Add a parent's name."));
     expect(patients()).toEqual([]);
   });
+
+  it("turns over-long or too many details into a WriteError, writing nothing", async () => {
+    const detail = (n: number, label = `Detail ${n}`, value = "x") => ({
+      id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+      label,
+      value,
+      showOnInvoice: false,
+    });
+    await expect(
+      writer.addPatient({ ...basePatient, email: `${"a".repeat(250)}@example.com` }),
+    ).rejects.toThrow(new WriteError("Shorten the email to 254 characters or fewer."));
+    await expect(writer.addPatient({ ...basePatient, phone: "6".repeat(41) })).rejects.toThrow(
+      new WriteError("Shorten the phone number to 40 characters or fewer."),
+    );
+    await expect(
+      writer.addPatient({
+        ...basePatient,
+        isChild: true,
+        parentNames: ["A", "B", "C", "D", "E"],
+      }),
+    ).rejects.toThrow(new WriteError("Add up to 4 parents."));
+    await expect(
+      writer.addPatient({ ...basePatient, isChild: true, parentNames: ["P".repeat(201)] }),
+    ).rejects.toThrow(new WriteError("Shorten each parent's name to 200 characters or fewer."));
+    await expect(
+      writer.addPatient({
+        ...basePatient,
+        customDetails: Array.from({ length: 21 }, (_, n) => detail(n)),
+      }),
+    ).rejects.toThrow(new WriteError("Add up to 20 details."));
+    await expect(
+      writer.addPatient({ ...basePatient, customDetails: [detail(1, "L".repeat(81))] }),
+    ).rejects.toThrow(new WriteError("Shorten each label to 80 characters or fewer."));
+    await expect(
+      writer.addPatient({ ...basePatient, customDetails: [detail(1, "Room", "v".repeat(501))] }),
+    ).rejects.toThrow(new WriteError("Shorten each value to 500 characters or fewer."));
+    expect(patients()).toEqual([]);
+  });
 });
 
 describe("updatePatient", () => {

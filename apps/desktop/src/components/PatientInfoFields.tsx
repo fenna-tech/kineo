@@ -1,7 +1,10 @@
 import { CircleExclamation, Plus, TrashBin } from "@gravity-ui/icons";
 import { Button, FieldError, Input, Label, Switch, TextField } from "@heroui/react";
 import {
+  MAX_PARENT_NAME_LENGTH,
   MAX_PARENT_NAMES,
+  MAX_PATIENT_CUSTOM_DETAIL_LABEL_LENGTH,
+  MAX_PATIENT_CUSTOM_DETAIL_VALUE_LENGTH,
   MAX_PATIENT_CUSTOM_DETAILS,
   patientDetailsErrorRow,
   type PatientFieldGroup,
@@ -75,10 +78,12 @@ export function PatientInfoFields({
   const parentErrorRow = patientDetailsErrorRow(
     value.parentNames.map((name) => [name]),
     errors.parentNames,
+    [MAX_PARENT_NAME_LENGTH],
   );
   const detailErrorRow = patientDetailsErrorRow(
     value.customDetails.map((detail) => [detail.label, detail.value]),
     errors.customDetails,
+    [MAX_PATIENT_CUSTOM_DETAIL_LABEL_LENGTH, MAX_PATIENT_CUSTOM_DETAIL_VALUE_LENGTH],
   );
 
   function setParent(index: number, name: string) {

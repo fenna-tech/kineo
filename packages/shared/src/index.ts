@@ -112,6 +112,7 @@ export {
   MAX_PATIENT_EMAIL_LENGTH,
   MAX_PATIENT_PHONE_LENGTH,
   PATIENT_EMAIL_PATTERN,
+  isPatientEmail,
   emptyPatientInfo,
   invoicePatientDetails,
   normalisePatientDetails,

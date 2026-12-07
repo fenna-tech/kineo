@@ -9,7 +9,7 @@ import {
   MAX_PATIENT_CUSTOM_DETAILS,
   MAX_PATIENT_EMAIL_LENGTH,
   MAX_PATIENT_PHONE_LENGTH,
-  PATIENT_EMAIL_PATTERN,
+  isPatientEmail,
 } from "../patients/details";
 import { profileDetailsSchema } from "../practice/details";
 import {
@@ -87,7 +87,7 @@ export const patientSchema = z
         message: "Only child patients can have parent names.",
       });
     }
-    if (patient.email !== "" && !PATIENT_EMAIL_PATTERN.test(patient.email)) {
+    if (patient.email !== "" && !isPatientEmail(patient.email)) {
       ctx.addIssue({
         code: "custom",
         path: ["email"],

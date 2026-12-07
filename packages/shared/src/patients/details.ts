@@ -11,6 +11,15 @@ export const MAX_PATIENT_CUSTOM_DETAIL_LABEL_LENGTH = 80;
 export const MAX_PATIENT_CUSTOM_DETAIL_VALUE_LENGTH = 500;
 export const PATIENT_EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+/**
+ * Whether a trimmed email is short enough and looks like an email. The length is
+ * checked first so the pattern never runs on a very long string, where it can
+ * backtrack for a long time.
+ */
+export function isPatientEmail(email: string): boolean {
+  return email.length <= MAX_PATIENT_EMAIL_LENGTH && PATIENT_EMAIL_PATTERN.test(email);
+}
+
 export type PatientDetailsErrorField =
   "fullName" | "parentNames" | "email" | "phone" | "customDetails";
 
@@ -95,10 +104,16 @@ export function patientDetailsErrors(
     errors.fullName = "Add the patient's name.";
   }
 
-  if (options.required && input.isChild) {
-    const hasParent = (input.parentNames ?? []).some((name) => name.trim() !== "");
-    if (!hasParent) {
+  if (input.isChild) {
+    const parentNames = (input.parentNames ?? [])
+      .map((name) => name.trim())
+      .filter((name) => name !== "");
+    if (options.required && parentNames.length === 0) {
       errors.parentNames = "Add a parent's name.";
+    } else if (parentNames.length > MAX_PARENT_NAMES) {
+      errors.parentNames = `Add up to ${MAX_PARENT_NAMES} parents.`;
+    } else if (parentNames.some((name) => name.length > MAX_PARENT_NAME_LENGTH)) {
+      errors.parentNames = `Shorten each parent's name to ${MAX_PARENT_NAME_LENGTH} characters or fewer.`;
     }
   }
 
@@ -107,13 +122,17 @@ export function patientDetailsErrors(
     if (options.required) {
       errors.email = "Add an email so you can reach this patient.";
     }
-  } else if (!PATIENT_EMAIL_PATTERN.test(email)) {
+  } else if (email.length > MAX_PATIENT_EMAIL_LENGTH) {
+    errors.email = `Shorten the email to ${MAX_PATIENT_EMAIL_LENGTH} characters or fewer.`;
+  } else if (!isPatientEmail(email)) {
     errors.email = "Enter an email like name@example.com.";
   }
 
   const phone = (input.phone ?? "").trim();
   if (options.required && phone === "") {
     errors.phone = "Add a phone number so you can reach this patient.";
+  } else if (phone.length > MAX_PATIENT_PHONE_LENGTH) {
+    errors.phone = `Shorten the phone number to ${MAX_PATIENT_PHONE_LENGTH} characters or fewer.`;
   }
 
   const customDetails = input.customDetails ?? [];
@@ -122,6 +141,20 @@ export function patientDetailsErrors(
   );
   if (hasBlankDetail) {
     errors.customDetails = "Give each detail a label and a value.";
+  } else if (customDetails.length > MAX_PATIENT_CUSTOM_DETAILS) {
+    errors.customDetails = `Add up to ${MAX_PATIENT_CUSTOM_DETAILS} details.`;
+  } else if (
+    customDetails.some(
+      (detail) => detail.label.trim().length > MAX_PATIENT_CUSTOM_DETAIL_LABEL_LENGTH,
+    )
+  ) {
+    errors.customDetails = `Shorten each label to ${MAX_PATIENT_CUSTOM_DETAIL_LABEL_LENGTH} characters or fewer.`;
+  } else if (
+    customDetails.some(
+      (detail) => detail.value.trim().length > MAX_PATIENT_CUSTOM_DETAIL_VALUE_LENGTH,
+    )
+  ) {
+    errors.customDetails = `Shorten each value to ${MAX_PATIENT_CUSTOM_DETAIL_VALUE_LENGTH} characters or fewer.`;
   } else {
     const labels = new Set<string>();
     for (const detail of customDetails) {
@@ -218,14 +251,25 @@ export function withoutError(
   return next;
 }
 
-/** Which form row an error belongs under: the first blank one, or the first repeated label. */
+/**
+ * Which form row an error belongs under: the first blank one, the first with a value
+ * longer than its limit in `maxLengths` (one per column), or the first repeated label.
+ */
 export function patientDetailsErrorRow(
   rows: readonly string[][],
   message: string | undefined,
+  maxLengths: readonly number[] = [],
 ): number | null {
   if (message === undefined) return null;
   const blank = rows.findIndex((values) => values.some((value) => value.trim() === ""));
   if (blank !== -1) return blank;
+  const tooLong = rows.findIndex((values) =>
+    values.some((value, column) => {
+      const max = maxLengths[column];
+      return max !== undefined && value.trim().length > max;
+    }),
+  );
+  if (tooLong !== -1) return tooLong;
   const seen = new Set<string>();
   for (const [index, values] of rows.entries()) {
     const key = (values[0] ?? "").trim().toLowerCase();
