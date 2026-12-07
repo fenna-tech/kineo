@@ -187,3 +187,4 @@ Kineō stores personal health information. Treat every change with that in mind.
 - Plain, warm and short. Sentence case. No exclamation marks on system messages.
 - Buttons start with a verb: "Save note", "Preview and send", "Record payment".
 - Errors say what happened and what to do: "Add at least one line item before sending."
+- Release notes are for practitioners: what changed in the app, grouped as New, Improved and Fixed, never a commit list. See `docs/release-notes.md`.
