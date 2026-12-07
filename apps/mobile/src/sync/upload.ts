@@ -192,11 +192,26 @@ export class Uploader {
         (value: unknown) => (typeof value === "object" && value !== null ? value : {}),
         () => ({}),
       );
+      // Only `code` and, for Kineō's own trigger messages, `message` are kept.
+      // PostgREST's `details`, `hint` and `context` (and Postgres's own messages)
+      // can quote the failing row, so they're never read.
       const code = "code" in error && typeof error.code === "string" ? error.code : null;
-      const message =
-        "message" in error && typeof error.message === "string" ? error.message : null;
+      const raw = "message" in error && typeof error.message === "string" ? error.message : null;
+      const message = safeMessage(code, raw);
       return { table: change.table, operation: change.op, status, code, message };
     }
     return null;
   }
+}
+
+/**
+ * The server's message, only when it is one of Kineō's own trigger messages (a
+ * check violation that doesn't come from a named constraint). Postgres's own
+ * messages can include values from the row, so anything else becomes `null`.
+ */
+function safeMessage(code: string | null, message: string | null): string | null {
+  const trimmed = message?.trim() ?? "";
+  if (code !== "23514" || trimmed === "") return null;
+  if (trimmed.startsWith("new row ") || trimmed.includes("Failing row")) return null;
+  return trimmed;
 }

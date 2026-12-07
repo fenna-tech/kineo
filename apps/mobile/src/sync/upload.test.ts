@@ -283,6 +283,35 @@ describe("Uploader", () => {
     });
   });
 
+  it.each([
+    {
+      code: "23514",
+      message: 'new row for relation "patients" violates check constraint "x"',
+      details: "Failing row contains (made-up row data)",
+      hint: null,
+    },
+    {
+      code: "22P02",
+      message: "invalid input syntax for type json",
+      details: 'Token "Sky" is invalid.',
+      hint: "Made-up hint",
+      context: "JSON data, line 1: Sky...",
+    },
+    { code: "23505", message: "duplicate key value", details: "Key (id)=(x)" },
+  ])("never keeps Postgres's message, details, hint or context ($code)", async (error) => {
+    const { uploader } = setUp(() => Response.json(error, { status: 400 }));
+    const rejection = await uploader.upload("t", [
+      { op: "PUT", table: "patients", id: ID, opData: { full_name: "Sky Example" } },
+    ]);
+    expect(rejection).toEqual({
+      table: "patients",
+      operation: "PUT",
+      status: 400,
+      code: error.code,
+      message: null,
+    });
+  });
+
   it.each([401, 408, 429, 500, 503])("retries later when the server answers %i", async (status) => {
     const { uploader } = setUp(() => new Response(null, { status }));
     await expect(

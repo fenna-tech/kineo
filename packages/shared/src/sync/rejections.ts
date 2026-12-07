@@ -5,7 +5,11 @@ export interface UploadRejection {
   status: number;
   /** Postgres error code, e.g. 23514 for a failed check. */
   code?: string | null;
-  /** The database's message. Kineō's own triggers write ones meant for people. */
+  /**
+   * Kineō's own trigger message for a refused check (23514), written for people.
+   * Null for anything else: Postgres's messages, details, hint and context can
+   * quote row data, so the uploaders never keep them.
+   */
   message?: string | null;
 }
 
