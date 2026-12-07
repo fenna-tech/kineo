@@ -29,6 +29,7 @@ It all runs as one Docker Compose project, `kineo`, so its containers, volumes a
 | `status.sh`                      | Health check                                                                                 |
 | `systemd/`                       | `kineo.service` (start on boot), nightly backup timer, and their installer                   |
 | `backup/backup.sh`, `restore.sh` | Encrypted backups and restore                                                                |
+| `backup/offsite.sh`              | Copies the encrypted backups to Oracle Cloud Object Storage in Canada                        |
 
 Database changes live in `supabase/migrations/` at the repo root; `setup.sh` applies each one once. It starts the database and Storage first, because Storage creates its own tables (which the logo migration adds a bucket and access rules to), then applies migrations, then starts the rest.
 
@@ -145,6 +146,59 @@ sudo infra/status.sh
 
 `restore.sh` first checks the key and reads every part all the way through; if anything is damaged it stops with nothing changed. The database is then restored in a single transaction (all or nothing), the files are replaced, and the API, Storage and PowerSync are restarted. On a new server, restore your saved `kineo.env` into `infra/` before running `setup.sh`, so the passwords match. Test a restore now and then (a spare machine works) so you know the key and backups are good.
 
+### Offsite copy
+
+`BACKUP_DIR` is on the same machine as the data, so one fire, theft or account problem could take both. When `BACKUP_OFFSITE_BUCKET` is set in `kineo.env`, `backup.sh` ends by running `backup/offsite.sh`, which copies each backup folder to an Oracle Cloud (OCI) Object Storage bucket in Toronto (`ca-toronto-1`):
+
+- The files are already `age`-encrypted, so the bucket only holds ciphertext. The private key never goes near the server or Oracle.
+- Only `ca-toronto-1` and `ca-montreal-1` are accepted, because the privacy policy promises backups stay in Canada.
+- Each upload is checked against the local copy. A backup cut off halfway is uploaded again on the next run, and so is any night the upload failed.
+- The newest `BACKUP_KEEP` backups are kept in the bucket, the same as on disk. The bucket is never mirrored from `BACKUP_DIR`, so an empty or replaced backup drive can't wipe it.
+- If the upload fails, the local backup is still written, and `kineo-backup` shows as failed in `journalctl -u kineo-backup`.
+
+Set it up once, in the OCI console, in the Canada Southeast (Toronto) region:
+
+1. **Bucket.** Storage → Buckets → Create bucket: name `kineo-backups`, Standard tier, encryption with Oracle-managed keys. Leave it private and leave versioning **off** (old versions would outlive the 14 days the privacy policy promises).
+2. **A backup-only user.** Identity & Security → Domains → Default domain: create a group `kineo-backup` and a user `kineo-backup` in it. Under the user's **Edit user capabilities**, leave only **Customer secret keys** on.
+3. **Policy.** Identity & Security → Policies, in the bucket's compartment:
+
+   ```text
+   Allow group 'Default'/'kineo-backup' to read buckets in compartment <compartment> where target.bucket.name = 'kineo-backups'
+   Allow group 'Default'/'kineo-backup' to manage objects in compartment <compartment> where target.bucket.name = 'kineo-backups'
+   ```
+
+   The key can then only reach that one bucket.
+
+4. **Key.** On the `kineo-backup` user: Customer secret keys → Generate secret key. Copy the secret straight away (it's shown once) along with the access key.
+5. **Namespace.** Profile menu → Tenancy → Object storage namespace.
+6. **Server.**
+
+   ```bash
+   sudo apt install rclone
+   sudo nano infra/kineo.env
+   #   BACKUP_OFFSITE_BUCKET=kineo-backups
+   #   BACKUP_OFFSITE_NAMESPACE=<namespace from step 5>
+   #   BACKUP_OFFSITE_REGION=ca-toronto-1
+   #   BACKUP_OFFSITE_ACCESS_KEY=<access key>
+   #   BACKUP_OFFSITE_SECRET_KEY=<secret key>
+   sudo infra/systemd/install.sh       # picks up the updated backup unit
+   sudo infra/backup/offsite.sh        # uploads the backups already on disk
+   sudo infra/backup/offsite.sh list
+   ```
+
+Afterwards, `sudo systemctl start kineo-backup` makes a backup and uploads it; `journalctl -u kineo-backup` should end with `Uploaded offsite: kineo-…`.
+
+To restore from the offsite copy (for example on a new server after losing the old one), run `setup.sh` with your saved `kineo.env`, then:
+
+```bash
+sudo infra/backup/offsite.sh list
+sudo infra/backup/offsite.sh fetch kineo-20261207T031500Z /root/restore
+sudo infra/backup/restore.sh /root/restore/kineo-20261207T031500Z ~/kineo-backup.key
+shred -u ~/kineo-backup.key
+```
+
+`fetch` checks the download against the bucket. Test this on a spare machine now and then, not the live server: `restore.sh` replaces all data where it runs.
+
 ## Where the data lives
 
 Everything Kineō stores is in `KINEO_DATA_DIR` (on this server `/mnt/nvme/kineo`, on the SSD):
@@ -177,4 +231,4 @@ The folder is `drwx------` (root only). `setup.sh` refuses to create it on the s
 | Apps get 401 from the API                              | The Clerk Supabase integration is off (no `role` claim), or Clerk rotated keys: run `sudo infra/setup.sh`.                                                                                                                                                                      |
 | Apps can't sync (PowerSync 401)                        | The PowerSync JWT template's `aud` doesn't match `POWERSYNC_JWT_AUDIENCE`, or its lifetime is over 60 minutes.                                                                                                                                                                  |
 | `migration … changed after it was applied`             | An applied migration file was edited. Put changes in a new migration instead.                                                                                                                                                                                                   |
-| Backup failed                                          | `journalctl -u kineo-backup`. Usually `age` not installed, `BACKUP_DIR` not mounted or writable, or `BACKUP_AGE_RECIPIENT` not set.                                                                                                                                             |
+| Backup failed                                          | `journalctl -u kineo-backup`. Usually `age` not installed, `BACKUP_DIR` not mounted or writable, or `BACKUP_AGE_RECIPIENT` not set. If only the offsite step failed, the local backup is fine: check the `BACKUP_OFFSITE_*` settings and run `sudo infra/backup/offsite.sh`.    |

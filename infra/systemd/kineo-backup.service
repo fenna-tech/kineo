@@ -8,6 +8,9 @@ Requires=docker.service
 # Wait for the drive holding the data (e.g. the SSD) to be mounted.
 RequiresMountsFor=@KINEO_DATA_DIR@
 After=docker.service kineo.service
+# The offsite copy (infra/backup/offsite.sh) needs the network.
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=oneshot
