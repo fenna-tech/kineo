@@ -128,7 +128,8 @@ export function groupVisitDates(dates: readonly string[]): VisitDay[] {
 /**
  * Visit dates as one line, each day once, oldest first, with a count when a day has
  * more than one visit: "4 Nov, 12 Nov (2)". `format` turns a YYYY-MM-DD date into its
- * wording, so the invoice itself can use its long dates ("12 November 2026 (2)").
+ * wording, so the invoice itself can print the practice's chosen date format
+ * ("12 November 2026 (2)", see formatInvoiceDate).
  */
 export function formatVisitDays(
   dates: readonly string[],

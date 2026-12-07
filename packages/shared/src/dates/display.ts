@@ -50,6 +50,38 @@ export function formatLongDate(date: string): string {
   return `${day} ${MONTHS_LONG[month - 1] ?? ""} ${year}`;
 }
 
+/**
+ * How dates are printed on invoices, chosen in Price list and tax. The keys are stored
+ * (practice_settings.invoice_date_format, invoices.date_format); the server allows
+ * exactly these four.
+ */
+export const INVOICE_DATE_FORMATS = [
+  "month_day_year",
+  "day_month_year",
+  "day_mon_year",
+  "iso",
+] as const;
+export type InvoiceDateFormat = (typeof INVOICE_DATE_FORMATS)[number];
+/** What invoices printed before the setting existed. */
+export const DEFAULT_INVOICE_DATE_FORMAT: InvoiceDateFormat = "day_month_year";
+/** Each format as the picker shows it: an example date. */
+export const INVOICE_DATE_FORMAT_LABELS: Readonly<Record<InvoiceDateFormat, string>> = {
+  month_day_year: "December 6, 2026",
+  day_month_year: "6 December 2026",
+  day_mon_year: "6 Dec 2026",
+  iso: "2026-12-06",
+};
+
+/** A YYYY-MM-DD date as an invoice prints it, in the given format. */
+export function formatInvoiceDate(date: string, format: InvoiceDateFormat): string {
+  const { year, month, day } = parseDate(date);
+  const long = MONTHS_LONG[month - 1] ?? "";
+  if (format === "month_day_year") return `${long} ${day}, ${year}`;
+  if (format === "day_month_year") return `${day} ${long} ${year}`;
+  if (format === "day_mon_year") return `${day} ${MONTHS[month - 1] ?? ""} ${year}`;
+  return date;
+}
+
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** "Sunday, 6 December": the weekday, day and whole month, for desktop's Home header. */

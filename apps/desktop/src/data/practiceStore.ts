@@ -13,6 +13,7 @@ import type {
   HeaderLayout,
   Invoice,
   InvoiceFont,
+  InvoiceDateFormat,
   InvoiceNumberFormat,
   InvoiceStyle,
   LineItem,
@@ -34,6 +35,7 @@ export interface SettingsInput {
   defaultTaxRateBasisPoints: number;
   invoiceNumberFormat: InvoiceNumberFormat;
   invoiceNumberStart: number;
+  invoiceDateFormat: InvoiceDateFormat;
 }
 
 export interface InvoiceStyleInput {

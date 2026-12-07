@@ -1,7 +1,6 @@
 import {
   formatCad,
-  formatDayMonthYear,
-  formatLongDate,
+  formatInvoiceDate,
   localDateString,
   formatPercent,
   formatVisitDays,
@@ -11,6 +10,7 @@ import {
   lineTotalCents,
   resolvedBillTo,
   type Invoice,
+  type InvoiceDateFormat,
   type InvoiceStyle,
   type LineItem,
   type Patient,
@@ -35,7 +35,7 @@ export interface InvoiceTemplateInput {
   /** Visits on this invoice (any order). A cancelled invoice has none: it shows `cancelledVisitDates`. */
   visits: readonly Pick<Visit, "visitDate">[];
   profile: Profile;
-  settings: Pick<PracticeSettings, "invoiceNumberFormat">;
+  settings: Pick<PracticeSettings, "invoiceNumberFormat" | "invoiceDateFormat">;
   style: InvoiceStyle;
   /** URL or data: URI for the logo; omitted when the style has no logo. */
   logoSrc?: string | null;
@@ -82,10 +82,10 @@ export function escapeHtml(value: string): string {
 }
 
 /** The date shown on the invoice: when it was sent, or when it was created for a draft. */
-function issuedDate(invoice: Invoice): string {
+function issuedDate(invoice: Invoice, format: InvoiceDateFormat): string {
   const iso = invoice.sentAt ?? invoice.createdAt;
   // The calendar day in the practitioner's own time zone.
-  return formatLongDate(localDateString(new Date(iso)));
+  return formatInvoiceDate(localDateString(new Date(iso)), format);
 }
 
 /** Each line of a multi-line value as its own paragraph; blank lines are dropped. */
@@ -106,6 +106,9 @@ export function renderInvoiceHtml(input: InvoiceTemplateInput): string {
   const totals = invoiceTotals(lines, invoice);
   const number =
     input.numberText ?? invoiceNumberLabel(invoice, input.settings.invoiceNumberFormat);
+  // Every date in the practice's chosen format; a sent invoice keeps the one it was sent with.
+  const dateFormat = invoice.dateFormat ?? input.settings.invoiceDateFormat;
+  const formatDate = (date: string) => formatInvoiceDate(date, dateFormat);
   const accent = invoiceAccents[style.accentColor].hex;
   const fontStack = invoiceFonts[style.font].stack;
   const centred = style.headerLayout === "centred";
@@ -145,7 +148,7 @@ export function renderInvoiceHtml(input: InvoiceTemplateInput): string {
       : rowLines
           .map((line) => {
             const date = funded
-              ? `<td>${line.serviceDate ? escapeHtml(formatDayMonthYear(line.serviceDate)) : "\u2014"}</td>`
+              ? `<td>${line.serviceDate ? escapeHtml(formatDate(line.serviceDate)) : "\u2014"}</td>`
               : "";
             return `<tr>
           ${date}<td>${escapeHtml(line.name)}</td>
@@ -164,7 +167,7 @@ export function renderInvoiceHtml(input: InvoiceTemplateInput): string {
       ? ""
       : `<p class="muted">${visitDates.length === 1 ? "Visit on " : "Visits on "}${formatVisitDays(
           visitDates,
-          formatLongDate,
+          formatDate,
         )}</p>`;
 
   const patientDetailsHtml = (invoice.patientDetails ?? [])
@@ -282,7 +285,7 @@ ${input.forPdf ? PRINT_LAYOUT_RULES : `@media print {\n${PRINT_LAYOUT_RULES}\n}`
       <div class="meta">
         <p class="title">Invoice</p>
         <p>${escapeHtml(number)}</p>
-        <p class="muted">${issuedDate(invoice)}</p>
+        <p class="muted">${issuedDate(invoice, dateFormat)}</p>
         ${cancelled ? '<p class="cancelled-mark">Cancelled</p>' : ""}
       </div>
     </header>

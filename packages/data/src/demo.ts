@@ -1,4 +1,8 @@
-import { BUILT_IN_TEMPLATES, DEFAULT_INVOICE_NUMBER_FORMAT } from "@kineo/shared";
+import {
+  BUILT_IN_TEMPLATES,
+  DEFAULT_INVOICE_DATE_FORMAT,
+  DEFAULT_INVOICE_NUMBER_FORMAT,
+} from "@kineo/shared";
 import type {
   FundingType,
   Invoice,
@@ -37,6 +41,7 @@ export const demoSettings: PracticeSettings = {
   defaultTaxRateBasisPoints: 500,
   invoiceNumberFormat: { ...DEFAULT_INVOICE_NUMBER_FORMAT, prefix: "INV" },
   invoiceNumberStart: 1,
+  invoiceDateFormat: DEFAULT_INVOICE_DATE_FORMAT,
   personTerm: null,
   patientFieldGroups: null,
   customFields: [],

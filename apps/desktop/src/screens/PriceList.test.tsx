@@ -245,6 +245,17 @@ describe("Price list and tax", () => {
     });
   });
 
+  it("saves how invoices print dates", async () => {
+    const { user, store } = renderApp(PATH);
+    const group = screen.getByRole("radiogroup", { name: "Invoice dates" });
+    expect(
+      within(group).getByRole("radio", { name: "6 December 2026" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    await user.click(within(group).getByRole("radio", { name: "6 Dec 2026" }));
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(store.getState().settings.invoiceDateFormat).toBe("day_mon_year");
+  });
+
   it("carries on from a next number typed in, never below one already used", async () => {
     const { user, store } = renderApp(PATH);
     const next = screen.getByRole("textbox", { name: "Next invoice number" });

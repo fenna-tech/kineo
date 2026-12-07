@@ -1,4 +1,5 @@
 import {
+  DEFAULT_INVOICE_DATE_FORMAT,
   DEFAULT_INVOICE_NUMBER_FORMAT,
   FundingRuleError,
   InvoiceRuleError,
@@ -66,6 +67,7 @@ import {
   type InvoiceBillTo,
   type Invoice,
   type InvoiceFont,
+  type InvoiceDateFormat,
   type InvoiceNumberFormat,
   type InvoiceStatus,
   type InvoiceStyle,
@@ -839,13 +841,19 @@ export class PracticeWriter {
         },
       });
       if (problem) throw new InvoiceRuleError(problem.message);
-      // The number as printed today, kept from now on whatever the settings later say.
+      // The number and dates as printed today, kept from now on whatever the settings
+      // later say.
+      const settings = await this.readSettings(tx);
       const displayNumber = buildInvoiceNumber(
-        (await this.readSettings(tx)).invoiceNumberFormat,
+        settings.invoiceNumberFormat,
         sent.number,
         this.env.today(),
       );
-      return this.writeStatus(tx, { ...sent, displayNumber }, { withNumber: true });
+      return this.writeStatus(
+        tx,
+        { ...sent, displayNumber, dateFormat: settings.invoiceDateFormat },
+        { withNumber: true },
+      );
     });
   }
 
@@ -1080,6 +1088,7 @@ export class PracticeWriter {
         (await this.readSettings(tx)).invoiceNumberStart,
       ),
       displayNumber: null,
+      dateFormat: null,
       status: "draft",
       taxEnabled: false,
       taxRateBasisPoints: await this.defaultTaxRate(tx),
@@ -1736,7 +1745,7 @@ export class PracticeWriter {
       invoice.cancelledVisitDates === null ? null : JSON.stringify(invoice.cancelledVisitDates);
     await tx.execute(
       `UPDATE invoices SET status = ?, sent_at = ?, paid_at = ?, cancelled_at = ?,
-         cancelled_visit_dates = ?,${withNumber ? " display_number = ?," : ""} updated_at = ?
+         cancelled_visit_dates = ?,${withNumber ? " display_number = ?, date_format = ?," : ""} updated_at = ?
        WHERE id = ?`,
       [
         invoice.status,
@@ -1744,7 +1753,7 @@ export class PracticeWriter {
         invoice.paidAt,
         invoice.cancelledAt,
         cancelledVisitDates,
-        ...(withNumber ? [invoice.displayNumber ?? null] : []),
+        ...(withNumber ? [invoice.displayNumber ?? null, invoice.dateFormat ?? null] : []),
         invoice.updatedAt,
         invoice.id,
       ],
@@ -2140,14 +2149,16 @@ export class PracticeWriter {
   }
 
   /**
-   * Saves the default tax rate (basis points) and how invoice numbers are built,
-   * including the starting number (never below a number already used). Drafts show
-   * the new format straight away; sent invoices keep the number they were sent with.
+   * Saves the default tax rate (basis points), how invoice numbers are built, including
+   * the starting number (never below a number already used), and how invoices print
+   * dates. Drafts show the new formats straight away; sent invoices keep the number
+   * and date format they were sent with.
    */
   async saveSettings(input: {
     defaultTaxRateBasisPoints: number;
     invoiceNumberFormat: InvoiceNumberFormat;
     invoiceNumberStart: number;
+    invoiceDateFormat: InvoiceDateFormat;
   }): Promise<PracticeSettings> {
     const parsed = practiceSettingsSchema.safeParse({
       ownerId: this.env.ownerId,
@@ -2164,7 +2175,9 @@ export class PracticeWriter {
             : field === "invoiceNumberStart"
               ? (invoiceNumberStartProblem(input.invoiceNumberStart, 1) ??
                 "Enter a whole number of at least 1.")
-              : "Enter a tax rate from 0 to 100%.",
+              : field === "invoiceDateFormat"
+                ? "Choose one of the listed date formats."
+                : "Enter a tax rate from 0 to 100%.",
       );
     }
     const settings = parsed.data;
@@ -2192,6 +2205,7 @@ export class PracticeWriter {
         invoice_number_separator: format.separator,
         invoice_number_digits: format.digits,
         invoice_number_start: settings.invoiceNumberStart,
+        invoice_date_format: settings.invoiceDateFormat,
         updated_at: settings.updatedAt,
       });
     });
@@ -2290,6 +2304,7 @@ const SETTINGS_DEFAULTS: Readonly<Record<string, string | number>> = {
   invoice_number_separator: DEFAULT_INVOICE_NUMBER_FORMAT.separator,
   invoice_number_digits: DEFAULT_INVOICE_NUMBER_FORMAT.digits,
   invoice_number_start: 1,
+  invoice_date_format: DEFAULT_INVOICE_DATE_FORMAT,
   custom_fields: "[]",
   billing_payers: '["patient"]',
   invoice_frequency: "per_visit",

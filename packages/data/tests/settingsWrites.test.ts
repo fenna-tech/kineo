@@ -1,4 +1,8 @@
-import { DEFAULT_INVOICE_NUMBER_FORMAT, type ProfileFields } from "@kineo/shared";
+import {
+  DEFAULT_INVOICE_NUMBER_FORMAT,
+  type InvoiceDateFormat,
+  type ProfileFields,
+} from "@kineo/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PracticeWriter, WriteError } from "../src";
 import { toInvoiceStyle, toPriceItem, toProfile, toSettings } from "../src/mappers";
@@ -156,10 +160,12 @@ const settingsInput = (
   defaultTaxRateBasisPoints: number,
   format: Partial<typeof DEFAULT_INVOICE_NUMBER_FORMAT> = {},
   invoiceNumberStart = 1,
+  invoiceDateFormat: InvoiceDateFormat = "month_day_year",
 ) => ({
   defaultTaxRateBasisPoints,
   invoiceNumberFormat: { ...DEFAULT_INVOICE_NUMBER_FORMAT, ...format },
   invoiceNumberStart,
+  invoiceDateFormat,
 });
 
 describe("saveSettings", () => {
@@ -176,6 +182,7 @@ describe("saveSettings", () => {
           digits: 6,
         },
         1250,
+        "day_month_year",
       ),
     );
     const rows = store.rows<PracticeSettingsRow>("practice_settings");
@@ -184,6 +191,7 @@ describe("saveSettings", () => {
       invoice_number_order: "year,prefix,month,number",
       invoice_number_show_month: 1,
       invoice_number_separator: "/",
+      invoice_date_format: "day_month_year",
     });
     expect(toSettings(rows[0], OWNER, T1)).toMatchObject({
       defaultTaxRateBasisPoints: 0,
@@ -195,6 +203,7 @@ describe("saveSettings", () => {
         digits: 6,
       },
       invoiceNumberStart: 1250,
+      invoiceDateFormat: "day_month_year",
     });
   });
 

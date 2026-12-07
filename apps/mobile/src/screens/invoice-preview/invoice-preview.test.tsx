@@ -203,7 +203,7 @@ describe("Invoice preview", () => {
     await fireEvent.press(confirm);
     await waitFor(() => expect(writes.length).toBe(1));
     expect(writes[0]?.sql).toContain("UPDATE invoices SET status");
-    // Sending saves the number as printed, so it never changes afterwards.
+    // Sending saves the number and date format as printed, so they never change afterwards.
     expect(writes[0]?.parameters).toEqual([
       "sent",
       TEST_NOW,
@@ -211,6 +211,7 @@ describe("Invoice preview", () => {
       null,
       null,
       "INV-0004",
+      "day_month_year",
       TEST_NOW,
       INVOICE,
     ]);

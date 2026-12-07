@@ -115,6 +115,7 @@ describe("createInvoice", () => {
       defaultTaxRateBasisPoints: 500,
       invoiceNumberFormat: DEFAULT_INVOICE_NUMBER_FORMAT,
       invoiceNumberStart: 1250,
+      invoiceDateFormat: "month_day_year",
     });
     expect((await writer.createInvoice(patientId, [visitIds[0] ?? ""])).number).toBe(1250);
     expect((await writer.createInvoice(otherPatientId, [otherVisitId])).number).toBe(1251);
@@ -304,19 +305,25 @@ describe("sending and payment", () => {
         digits: 3,
       },
       invoiceNumberStart: 1,
+      invoiceDateFormat: "day_mon_year",
     });
     const invoice = await writer.createInvoice(patientId, visitIds);
+    expect(invoice.dateFormat ?? null).toBeNull();
     await writer.addLine(invoice.id, assessment);
     // The year comes from the practitioner's today, not the UTC timestamp.
     const sent = await writer.sendInvoice(invoice.id);
     expect(sent.displayNumber).toBe("INV-2026-001");
+    expect(sent.dateFormat).toBe("day_mon_year");
 
     await writer.saveSettings({
       defaultTaxRateBasisPoints: 500,
       invoiceNumberFormat: { ...DEFAULT_INVOICE_NUMBER_FORMAT, prefix: "NEW" },
       invoiceNumberStart: 2,
+      invoiceDateFormat: "iso",
     });
     expect(invoices()[0]?.displayNumber).toBe("INV-2026-001");
+    // Its dates keep the format it was sent with, too.
+    expect(invoices()[0]?.dateFormat).toBe("day_mon_year");
   });
 
   it("won't send without a line item, or twice", async () => {
@@ -674,6 +681,7 @@ describe("deleteDraftInvoice", () => {
       defaultTaxRateBasisPoints: 500,
       invoiceNumberFormat: DEFAULT_INVOICE_NUMBER_FORMAT,
       invoiceNumberStart: 1,
+      invoiceDateFormat: "month_day_year",
     });
     const invoice = await writer.createInvoice(patientId, [visitIds[0] ?? ""]);
     store.run("UPDATE practice_settings SET invoice_number_start = 50");
@@ -696,6 +704,7 @@ describe("deleteDraftInvoice", () => {
       defaultTaxRateBasisPoints: 0,
       invoiceNumberFormat: DEFAULT_INVOICE_NUMBER_FORMAT,
       invoiceNumberStart: 2,
+      invoiceDateFormat: "month_day_year",
     });
     expect(store.rows("practice_settings")).toHaveLength(1);
   });

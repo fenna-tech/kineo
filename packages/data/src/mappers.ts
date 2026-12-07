@@ -1,4 +1,5 @@
 import {
+  DEFAULT_INVOICE_DATE_FORMAT,
   DEFAULT_INVOICE_NUMBER_FORMAT,
   fundingTypeSchema,
   invoiceSchema,
@@ -295,6 +296,7 @@ export function toInvoice(row: InvoiceRow): Invoice {
     patientId: row.patient_id,
     number: row.number,
     displayNumber: row.display_number ?? null,
+    dateFormat: row.date_format ?? null,
     status: row.status,
     taxEnabled: flag(row.tax_enabled),
     taxRateBasisPoints: row.tax_rate_basis_points ?? 0,
@@ -395,6 +397,7 @@ export function toSettings(
       digits: row?.invoice_number_digits ?? defaults.digits,
     },
     invoiceNumberStart: row?.invoice_number_start ?? 1,
+    invoiceDateFormat: row?.invoice_date_format ?? DEFAULT_INVOICE_DATE_FORMAT,
     personTerm: row?.person_term ?? null,
     patientFieldGroups: parseJson("practice_settings", row?.patient_field_groups, null),
     // The server stores snake_case keys inside the JSON.

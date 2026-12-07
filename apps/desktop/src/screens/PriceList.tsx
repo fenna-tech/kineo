@@ -1,5 +1,13 @@
 import { Pencil, TrashBin } from "@gravity-ui/icons";
-import { Button, FieldError, Input, Label, TextField } from "@heroui/react";
+import {
+  Button,
+  FieldError,
+  Input,
+  Label,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+} from "@heroui/react";
 import {
   centsToInput,
   checkPriceItem,
@@ -7,6 +15,8 @@ import {
   formatCad,
   formatPercent,
   highestInvoiceNumber,
+  INVOICE_DATE_FORMAT_LABELS,
+  INVOICE_DATE_FORMATS,
   invoiceNumberStartProblem,
   localDateString,
   nextInvoiceNumber,
@@ -239,6 +249,7 @@ function SettingsForm({
   const [rate, setRate] = useState(() => formatPercent(settings.defaultTaxRateBasisPoints));
   const [rateError, setRateError] = useState<string | null>(null);
   const [format, setFormat] = useState(settings.invoiceNumberFormat);
+  const [dateFormat, setDateFormat] = useState(settings.invoiceDateFormat);
   const savedNext = nextInvoiceNumber(invoices, settings.invoiceNumberStart);
   // Null until it's changed: until then the saved starting number stays as it is.
   const [next, setNext] = useState<string | null>(null);
@@ -278,6 +289,7 @@ function SettingsForm({
             defaultTaxRateBasisPoints: basisPoints,
             invoiceNumberFormat: { ...format, prefix: format.prefix.trim() },
             invoiceNumberStart: start,
+            invoiceDateFormat: dateFormat,
           }),
         )
       ) {
@@ -348,6 +360,32 @@ function SettingsForm({
           example={example}
           today={today}
         />
+      </section>
+      <section aria-labelledby="dates-heading" className={SETTINGS_CARD}>
+        <h2 id="dates-heading" className="text-base font-semibold">
+          Invoice dates
+        </h2>
+        <ToggleButtonGroup
+          aria-labelledby="dates-heading"
+          selectionMode="single"
+          disallowEmptySelection
+          selectedKeys={new Set([dateFormat])}
+          onSelectionChange={(keys) => {
+            const [key] = keys;
+            const chosen = INVOICE_DATE_FORMATS.find((candidate) => candidate === key);
+            if (chosen) setDateFormat(chosen);
+          }}
+          className="flex-wrap self-start"
+        >
+          {INVOICE_DATE_FORMATS.map((key) => (
+            <ToggleButton key={key} id={key} className="min-h-11 tabular-nums">
+              {INVOICE_DATE_FORMAT_LABELS[key]}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+        <p className="-mt-2 text-sm text-muted">
+          How dates print on invoices. Sent invoices keep the format they were sent with.
+        </p>
       </section>
     </form>
   );

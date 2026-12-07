@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_INVOICE_DATE_FORMAT, INVOICE_DATE_FORMATS } from "../dates/display";
 import { invoiceNumberFormatSchema, MAX_INVOICE_NUMBER_START } from "../invoices/number";
 import { MAX_TAX_RATE_BASIS_POINTS } from "../money";
 import {
@@ -324,6 +325,11 @@ export const invoiceSchema = z
      * never changes afterwards; null while it's a draft.
      */
     displayNumber: z.string().trim().min(1).max(60).nullable().optional(),
+    /**
+     * How the invoice's dates were printed when it was sent, kept so they never change
+     * afterwards; null while it's a draft (and on invoices sent before the setting).
+     */
+    dateFormat: z.enum(INVOICE_DATE_FORMATS).nullable().optional(),
     status: invoiceStatusSchema,
     taxEnabled: z.boolean(),
     taxRateBasisPoints: taxRateSchema,
@@ -406,6 +412,8 @@ export const practiceSettingsSchema = z.object({
   invoiceNumberFormat: invoiceNumberFormatSchema,
   /** The lowest number for the next invoice, to carry on from numbers used before. */
   invoiceNumberStart: z.int().min(1).max(MAX_INVOICE_NUMBER_START),
+  /** How invoices print dates ("December 6, 2026"). */
+  invoiceDateFormat: z.enum(INVOICE_DATE_FORMATS).default(DEFAULT_INVOICE_DATE_FORMAT),
   /** What the practice calls the people it sees; null means patients. */
   personTerm: personTermSchema.nullable().default(null),
   /** Patient field groups to show; null means DEFAULT_FIELD_GROUPS. */

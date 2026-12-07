@@ -157,6 +157,7 @@ describe("LiveStore", () => {
       defaultTaxRateBasisPoints: 500,
       invoiceNumberFormat: createDemoPractice().settings.invoiceNumberFormat,
       invoiceNumberStart: 1,
+      invoiceDateFormat: "month_day_year",
     });
     expect(Object.keys(mocks.writer).toSorted()).toEqual(
       [
