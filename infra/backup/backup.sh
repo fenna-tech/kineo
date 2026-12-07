@@ -9,6 +9,8 @@
 # Everything is streamed straight into age, so no unencrypted copy touches the disk.
 # Only the public key (BACKUP_AGE_RECIPIENT) is on the server; the private key that
 # can read backups stays with you. Keeps the newest BACKUP_KEEP backups.
+# Then, if BACKUP_OFFSITE_BUCKET is set, offsite.sh copies them to Oracle Cloud
+# Object Storage in Canada.
 #
 # Not included (rebuildable or kept elsewhere): PowerSync's own working database,
 # and infra/kineo.env, which you keep safe yourself.
@@ -75,3 +77,10 @@ for dir in "${old[@]}"; do
   rm -rf "$dir"
   echo "Removed old backup: $dir"
 done
+
+# Copy offsite (Oracle Cloud Object Storage, Canada) when it's set up. If that
+# fails, the local backup above is still good, but the run is marked failed so it
+# shows in journalctl -u kineo-backup; the next run uploads whatever was missed.
+if [[ -n "$(setting BACKUP_OFFSITE_BUCKET)" ]]; then
+  "$INFRA/backup/offsite.sh"
+fi
