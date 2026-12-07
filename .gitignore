@@ -85,6 +85,8 @@ yarn-error.log*
 
 # ─── Claude Code (personal, not shared) ─────────
 .claude/settings.local.json
+# Agent worktrees (Claude Code `--worktree`, subagent isolation)
+.claude/worktrees/
 
 # ─── OS and editors ─────────────────────────────
 .DS_Store
