@@ -36,8 +36,22 @@ keep="${keep:-14}"
 [[ "$recipient" == age1* ]] || fail "Set BACKUP_AGE_RECIPIENT (an age public key, age1…) in kineo.env."
 [[ -n "$backup_dir" ]] || fail "Set BACKUP_DIR in kineo.env."
 [[ "$keep" =~ ^[1-9][0-9]*$ ]] || fail "BACKUP_KEEP must be a whole number of at least 1."
-mkdir -p "$backup_dir"
+backup_dir="${backup_dir%/}"
+# Not mkdir -p: if the backup drive isn't mounted, that would quietly write backups
+# to the system disk under the empty mount point.
+[[ -d "$backup_dir" ]] || fail "$backup_dir doesn't exist. Is the backup drive mounted?"
 [[ -w "$backup_dir" ]] || fail "Can't write to $backup_dir."
+# Backups must be on their own drive: not the system disk, not the drive with the data.
+if command -v findmnt >/dev/null 2>&1 && [[ "${KINEO_ALLOW_SYSTEM_DISK:-}" != 1 ]]; then
+  backup_mount="$(findmnt -no TARGET -T "$backup_dir")"
+  [[ "$backup_mount" != / ]] ||
+    fail "$backup_dir is on the system disk. Is the backup drive mounted? (Check with: findmnt -T $backup_dir)"
+  data_dir="$(setting KINEO_DATA_DIR)"
+  if [[ -n "$data_dir" && -e "$data_dir" ]]; then
+    [[ "$backup_mount" != "$(findmnt -no TARGET -T "$data_dir")" ]] ||
+      fail "$backup_dir is on the same drive as the data ($data_dir). Use a different drive."
+  fi
+fi
 
 db="$(compose ps -q db)"
 [[ -n "$db" ]] || fail "The database container isn't running."
