@@ -57,22 +57,12 @@ function PriceListScreen() {
   const writer = usePracticeWriter();
   const { priceItems } = usePracticeData();
   const [adding, setAdding] = useState(false);
-  const settingsForm = useSettingsForm(writer);
 
   return (
     <Screen
       backText="Settings"
       title="Price list and tax"
       subtitle="What you charge, your tax rate and how invoice numbers look."
-      footer={
-        <PendingButton
-          className="min-h-12 w-full"
-          label="Save settings"
-          pendingLabel="Saving…"
-          pending={settingsForm.saving}
-          onPress={() => void settingsForm.save()}
-        />
-      }
     >
       <View className="gap-3">
         <View className="min-h-11 flex-row items-center justify-between gap-3">
@@ -101,7 +91,7 @@ function PriceListScreen() {
         </Text>
       </View>
 
-      <SettingsForm form={settingsForm} />
+      <SettingsForm writer={writer} />
       <PriceItemSheet isOpen={adding} onOpenChange={setAdding} />
     </Screen>
   );
@@ -259,8 +249,23 @@ function PriceItemRow({ item, writer }: { item: PriceItem; writer: PracticeWrite
   );
 }
 
-/** The tax and invoice number settings, and saving them (from the pinned button). */
-function useSettingsForm(writer: PracticeWriter) {
+type SettingsInput = Parameters<PracticeWriter["saveSettings"]>[0];
+
+/** Whether saving `input` would change nothing. */
+function sameSettings(input: SettingsInput, saved: SettingsInput): boolean {
+  return (
+    input.defaultTaxRateBasisPoints === saved.defaultTaxRateBasisPoints &&
+    input.invoiceNumberStart === saved.invoiceNumberStart &&
+    input.invoiceDateFormat === saved.invoiceDateFormat &&
+    JSON.stringify(input.invoiceNumberFormat) === JSON.stringify(saved.invoiceNumberFormat)
+  );
+}
+
+/**
+ * The tax and invoice number settings. They save right away: a typed field when it
+ * loses focus, a choice when it's made.
+ */
+function SettingsForm({ writer }: { writer: PracticeWriter }) {
   const attempt = useAttempt();
   const { settings, invoices } = usePracticeData();
   const [rate, setRate] = useState(() => formatPercent(settings.defaultTaxRateBasisPoints));
@@ -271,7 +276,6 @@ function useSettingsForm(writer: PracticeWriter) {
   // Null until it's changed: until then the saved starting number stays as it is.
   const [next, setNext] = useState<string | null>(null);
   const [nextError, setNextError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
 
   const today = localDateString(new Date());
   const nextValue = next ?? String(savedNext);
@@ -281,7 +285,11 @@ function useSettingsForm(writer: PracticeWriter) {
     today,
   );
 
-  async function save() {
+  /**
+   * Saves the screen as it stands, with `changes` a choice just made. A typed value
+   * that isn't valid shows its error and keeps its saved value; the rest still saves.
+   */
+  async function persist(changes: Partial<SettingsInput> = {}) {
     const basisPoints = parsePercent(rate);
     const start = next === null ? settings.invoiceNumberStart : Number(next.trim());
     const startProblem =
@@ -292,65 +300,24 @@ function useSettingsForm(writer: PracticeWriter) {
           : "Enter a whole number of at least 1.";
     setRateError(basisPoints === null ? "Enter a tax rate from 0 to 100, like 5 or 12.5." : null);
     setNextError(startProblem);
-    if (basisPoints === null || startProblem !== null) return;
-    setSaving(true);
-    const saved = await attempt(
-      () =>
-        writer.saveSettings({
-          defaultTaxRateBasisPoints: basisPoints,
-          invoiceNumberFormat: { ...format, prefix: format.prefix.trim() },
-          invoiceNumberStart: start,
-          invoiceDateFormat: dateFormat,
-        }),
-      "Settings saved",
-    );
-    setSaving(false);
-    if (saved) {
-      setRate(formatPercent(basisPoints));
-      setFormat((current) => ({ ...current, prefix: current.prefix.trim() }));
-      setNext(null);
+    const input: SettingsInput = {
+      defaultTaxRateBasisPoints: basisPoints ?? settings.defaultTaxRateBasisPoints,
+      invoiceNumberFormat: { ...format, prefix: format.prefix.trim() },
+      invoiceNumberStart: startProblem === null ? start : settings.invoiceNumberStart,
+      invoiceDateFormat: dateFormat,
+      ...changes,
+    };
+    if (basisPoints !== null) setRate(formatPercent(basisPoints));
+    setFormat(input.invoiceNumberFormat);
+    if (sameSettings(input, settings)) {
+      if (startProblem === null) setNext(null);
+      return;
+    }
+    if (await attempt(() => writer.saveSettings(input), "Settings saved")) {
+      if (startProblem === null) setNext(null);
     }
   }
 
-  return {
-    rate,
-    setRate,
-    rateError,
-    setRateError,
-    format,
-    setFormat,
-    dateFormat,
-    setDateFormat,
-    nextValue,
-    setNext,
-    nextError,
-    setNextError,
-    example,
-    today,
-    saving,
-    save,
-  };
-}
-
-type SettingsFormState = ReturnType<typeof useSettingsForm>;
-
-function SettingsForm({ form }: { form: SettingsFormState }) {
-  const {
-    rate,
-    setRate,
-    rateError,
-    setRateError,
-    format,
-    setFormat,
-    dateFormat,
-    setDateFormat,
-    nextValue,
-    setNext,
-    nextError,
-    setNextError,
-    example,
-    today,
-  } = form;
   return (
     <View className="gap-4 pt-4">
       <Text accessibilityRole="header" className="font-semibold text-base text-foreground">
@@ -365,6 +332,7 @@ function SettingsForm({ form }: { form: SettingsFormState }) {
               setRate(value);
               setRateError(null);
             }}
+            onBlur={() => void persist()}
             keyboardType="decimal-pad"
             autoComplete="off"
             accessibilityLabel="Default tax rate (%)"
@@ -380,7 +348,14 @@ function SettingsForm({ form }: { form: SettingsFormState }) {
       </Text>
       <InvoiceNumberFields
         format={format}
-        onFormatChange={setFormat}
+        onFormatChange={(changed) => {
+          setFormat(changed);
+          // The prefix is typed, so it saves when it loses focus.
+          if (changed.prefix === format.prefix) {
+            void persist({ invoiceNumberFormat: { ...changed, prefix: changed.prefix.trim() } });
+          }
+        }}
+        onTypedBlur={() => void persist()}
         next={nextValue}
         onNextChange={(value) => {
           setNext(value);
@@ -401,7 +376,10 @@ function SettingsForm({ form }: { form: SettingsFormState }) {
               first={index === 0}
               label={INVOICE_DATE_FORMAT_LABELS[key]}
               selected={key === dateFormat}
-              onPress={() => setDateFormat(key)}
+              onPress={() => {
+                setDateFormat(key);
+                void persist({ invoiceDateFormat: key });
+              }}
             />
           ))}
         </ListCard>

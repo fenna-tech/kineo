@@ -164,20 +164,28 @@ describe("Price list and tax", () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it("shows Saving… on Save settings and saves once", async () => {
-    const store = new TestStore();
-    const practice = store;
-    const save = practice.saveSettings;
-    const spy = vi.spyOn(practice, "saveSettings").mockImplementation(async (input) => {
-      await delay(100);
-      return save(input);
-    });
-    const { user } = renderApp(PATH, store, null, practice);
-    await user.click(screen.getByRole("button", { name: "Save settings" }));
-    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Saving…");
-    await user.click(screen.getByRole("button", { name: /Save settings/ }));
+  it("has no Save settings button: a typed field saves when it loses focus, once", async () => {
+    const { user, store } = renderApp(PATH);
+    const spy = vi.spyOn(store, "saveSettings");
+    expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
+    const rate = screen.getByRole("textbox", { name: "Default tax rate (%)" });
+    await user.clear(rate);
+    await user.type(rate, "7");
+    expect(spy).not.toHaveBeenCalled();
+    await user.tab();
     expect(await screen.findByText("Settings saved")).toBeTruthy();
+    expect(store.getState().settings.defaultTaxRateBasisPoints).toBe(700);
+    // Leaving it again unchanged saves nothing.
+    await user.click(rate);
+    await user.tab();
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows an error toast when a setting can't be saved", async () => {
+    const { user, store } = renderApp(PATH);
+    vi.spyOn(store, "saveSettings").mockRejectedValue(new StoreError("Couldn't save it."));
+    await user.click(screen.getByRole("radio", { name: "Slash" }));
+    expect(await screen.findByText("Couldn't save it.")).toBeTruthy();
   });
 
   it("says when the price list is empty", () => {
@@ -205,7 +213,7 @@ describe("Price list and tax", () => {
     await user.clear(prefix);
     await user.type(prefix, "KP");
     expect(nextInvoice()).toBe("KP-0004");
-    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    await user.tab();
 
     expect(store.getState().settings).toMatchObject({
       defaultTaxRateBasisPoints: 1250,
@@ -213,7 +221,7 @@ describe("Price list and tax", () => {
       // Left alone: the next number wasn't changed.
       invoiceNumberStart: 1,
     });
-    expect(await screen.findByText("Settings saved")).toBeTruthy();
+    expect((await screen.findAllByText("Settings saved")).length).toBeGreaterThan(0);
   });
 
   it("builds the number from parts in the order chosen", async () => {
@@ -235,7 +243,6 @@ describe("Price list and tax", () => {
       true,
     );
 
-    await user.click(screen.getByRole("button", { name: "Save settings" }));
     expect(store.getState().settings.invoiceNumberFormat).toEqual({
       prefix: "INV",
       order: ["year", "prefix", "month", "number"],
@@ -252,7 +259,6 @@ describe("Price list and tax", () => {
       within(group).getByRole("radio", { name: "6 December 2026" }).getAttribute("aria-checked"),
     ).toBe("true");
     await user.click(within(group).getByRole("radio", { name: "6 Dec 2026" }));
-    await user.click(screen.getByRole("button", { name: "Save settings" }));
     expect(store.getState().settings.invoiceDateFormat).toBe("day_mon_year");
   });
 
@@ -263,14 +269,14 @@ describe("Price list and tax", () => {
 
     await user.clear(next);
     await user.type(next, "3");
-    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    await user.tab();
     expect(screen.getByText("Start at 4 or higher. Lower numbers are already used.")).toBeTruthy();
     expect(store.getState().settings.invoiceNumberStart).toBe(1);
 
     await user.clear(next);
     await user.type(next, "1250");
     expect(nextInvoice()).toBe("INV-1250");
-    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    await user.tab();
     expect(store.getState().settings.invoiceNumberStart).toBe(1250);
   });
 
@@ -279,7 +285,7 @@ describe("Price list and tax", () => {
     const rate = screen.getByRole("textbox", { name: "Default tax rate (%)" });
     await user.clear(rate);
     await user.type(rate, "120");
-    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    await user.tab();
     expect(screen.getByText("Enter a tax rate from 0 to 100, like 5 or 12.5.")).toBeTruthy();
     expect(store.getState().settings.defaultTaxRateBasisPoints).toBe(500);
   });

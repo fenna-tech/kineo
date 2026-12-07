@@ -33,7 +33,7 @@ import { SETTINGS_CARD, SettingsScreen } from "../components/SettingsScreen";
 import { notify, notifyError } from "../components/Toasts";
 import { userMessage } from "../components/userMessage";
 import { usePracticeData, useStore } from "../data/PracticeStoreProvider";
-import type { PracticeStore } from "../data/practiceStore";
+import type { PracticeStore, SettingsInput } from "../data/practiceStore";
 
 /** Runs a store change, turning a refused one into an error toast. Resolves to whether it worked. */
 async function attempt(change: () => Promise<unknown>): Promise<boolean> {
@@ -56,24 +56,11 @@ export function PriceList({ section = "price-list" }: { section?: "price-list" |
   const store = useStore();
   const { priceItems } = usePracticeData();
   const [adding, setAdding] = useState(false);
-  const [saving, setSaving] = useState(false);
 
   return (
     <SettingsScreen
       title="Price list and tax"
       subtitle="Changing a price doesn't change invoices you've already made."
-      action={
-        <PendingButton
-          type="submit"
-          form="price-settings-form"
-          variant="primary"
-          className="h-11 px-4"
-          pending={saving}
-          pendingLabel="Saving…"
-        >
-          Save settings
-        </PendingButton>
-      }
     >
       <section aria-labelledby="price-list-heading" className={SETTINGS_CARD}>
         <div className="flex items-center justify-between gap-4">
@@ -107,7 +94,7 @@ export function PriceList({ section = "price-list" }: { section?: "price-list" |
         )}
       </section>
 
-      <SettingsForm store={store} onSavingChange={setSaving} focusNumbers={section === "numbers"} />
+      <SettingsForm store={store} focusNumbers={section === "numbers"} />
       <PriceItemDialog isOpen={adding} onOpenChange={setAdding} />
     </SettingsScreen>
   );
@@ -228,15 +215,7 @@ function PriceItemRow({ item, store }: { item: PriceItem; store: PracticeStore }
   );
 }
 
-function SettingsForm({
-  store,
-  onSavingChange,
-  focusNumbers,
-}: {
-  store: PracticeStore;
-  onSavingChange: (saving: boolean) => void;
-  focusNumbers: boolean;
-}) {
+function SettingsForm({ store, focusNumbers }: { store: PracticeStore; focusNumbers: boolean }) {
   const numbersRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!focusNumbers) return;
@@ -254,11 +233,6 @@ function SettingsForm({
   // Null until it's changed: until then the saved starting number stays as it is.
   const [next, setNext] = useState<string | null>(null);
   const [nextError, setNextError] = useState<string | null>(null);
-  const [saving, setSavingState] = useState(false);
-  function setSaving(value: boolean) {
-    setSavingState(value);
-    onSavingChange(value);
-  }
 
   const today = localDateString(new Date());
   const nextValue = next ?? String(savedNext);
@@ -268,8 +242,12 @@ function SettingsForm({
     today,
   );
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  /**
+   * Saves the screen as it stands (with `changes` a choice just made), right away: a
+   * typed field when it loses focus, a choice when it's made. A typed value that isn't
+   * valid shows its error and keeps its saved value; the rest still saves.
+   */
+  async function persist(changes: Partial<SettingsInput> = {}) {
     const basisPoints = parsePercent(rate);
     const start = next === null ? settings.invoiceNumberStart : Number(next.trim());
     const startProblem =
@@ -280,44 +258,27 @@ function SettingsForm({
           : "Enter a whole number of at least 1.";
     setRateError(basisPoints === null ? "Enter a tax rate from 0 to 100, like 5 or 12.5." : null);
     setNextError(startProblem);
-    if (basisPoints === null || startProblem !== null) return;
-    setSaving(true);
-    try {
-      if (
-        await attempt(() =>
-          store.saveSettings({
-            defaultTaxRateBasisPoints: basisPoints,
-            invoiceNumberFormat: { ...format, prefix: format.prefix.trim() },
-            invoiceNumberStart: start,
-            invoiceDateFormat: dateFormat,
-          }),
-        )
-      ) {
-        setRate(formatPercent(basisPoints));
-        setFormat((current) => ({ ...current, prefix: current.prefix.trim() }));
-        setNext(null);
-        notify("Settings saved");
-      }
-    } finally {
-      setSaving(false);
+    const input: SettingsInput = {
+      defaultTaxRateBasisPoints: basisPoints ?? settings.defaultTaxRateBasisPoints,
+      invoiceNumberFormat: { ...format, prefix: format.prefix.trim() },
+      invoiceNumberStart: startProblem === null ? start : settings.invoiceNumberStart,
+      invoiceDateFormat: dateFormat,
+      ...changes,
+    };
+    if (basisPoints !== null) setRate(formatPercent(basisPoints));
+    setFormat(input.invoiceNumberFormat);
+    if (sameSettings(input, settings)) {
+      if (startProblem === null) setNext(null);
+      return;
+    }
+    if (await attempt(() => store.saveSettings(input))) {
+      if (startProblem === null) setNext(null);
+      notify("Settings saved");
     }
   }
 
   return (
-    <form
-      id="price-settings-form"
-      aria-label="Tax and invoice numbers"
-      className="flex flex-col gap-6"
-      onSubmit={(event) => {
-        // A second press while saving does nothing.
-        if (saving) {
-          event.preventDefault();
-          return;
-        }
-        void save(event);
-      }}
-      noValidate
-    >
+    <div className="flex flex-col gap-6">
       <section aria-labelledby="tax-heading" className={SETTINGS_CARD}>
         <h2 id="tax-heading" className="text-base font-semibold">
           Tax
@@ -332,7 +293,12 @@ function SettingsForm({
           isInvalid={rateError !== null}
         >
           <Label>Default tax rate (%)</Label>
-          <Input className="h-11" inputMode="decimal" autoComplete="off" />
+          <Input
+            className="h-11"
+            inputMode="decimal"
+            autoComplete="off"
+            onBlur={() => void persist()}
+          />
           <FieldError>{rateError}</FieldError>
         </TextField>
         <p className="-mt-2 text-sm text-muted">
@@ -350,7 +316,14 @@ function SettingsForm({
         </h2>
         <InvoiceNumberFields
           format={format}
-          onFormatChange={setFormat}
+          onFormatChange={(changed) => {
+            setFormat(changed);
+            // The prefix is typed, so it saves when it loses focus.
+            if (changed.prefix === format.prefix) {
+              void persist({ invoiceNumberFormat: { ...changed, prefix: changed.prefix.trim() } });
+            }
+          }}
+          onTypedBlur={() => void persist()}
           next={nextValue}
           onNextChange={(value) => {
             setNext(value);
@@ -373,7 +346,10 @@ function SettingsForm({
           onSelectionChange={(keys) => {
             const [key] = keys;
             const chosen = INVOICE_DATE_FORMATS.find((candidate) => candidate === key);
-            if (chosen) setDateFormat(chosen);
+            if (chosen) {
+              setDateFormat(chosen);
+              void persist({ invoiceDateFormat: chosen });
+            }
           }}
           className="flex-wrap self-start"
         >
@@ -387,6 +363,16 @@ function SettingsForm({
           How dates print on invoices. Sent invoices keep the format they were sent with.
         </p>
       </section>
-    </form>
+    </div>
+  );
+}
+
+/** Whether saving `input` would change nothing. */
+function sameSettings(input: SettingsInput, saved: SettingsInput): boolean {
+  return (
+    input.defaultTaxRateBasisPoints === saved.defaultTaxRateBasisPoints &&
+    input.invoiceNumberStart === saved.invoiceNumberStart &&
+    input.invoiceDateFormat === saved.invoiceDateFormat &&
+    JSON.stringify(input.invoiceNumberFormat) === JSON.stringify(saved.invoiceNumberFormat)
   );
 }
