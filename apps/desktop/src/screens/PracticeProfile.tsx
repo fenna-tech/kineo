@@ -123,6 +123,7 @@ export function PracticeProfile() {
           type="submit"
           form="practice-profile-form"
           variant="primary"
+          isDisabled={!isDirty}
           className="h-11 px-4"
           pending={saving}
           pendingLabel="Saving…"

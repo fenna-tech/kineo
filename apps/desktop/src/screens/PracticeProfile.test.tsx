@@ -14,6 +14,8 @@ describe("Practice profile", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Practice profile" })).toBeTruthy();
     expect(screen.getByText(/Turning a field off hides it; nothing is removed\./)).toBeTruthy();
     expect(save().getAttribute("form")).toBe("practice-profile-form");
+    // Nothing to save until something changes.
+    expect(save()).toHaveProperty("disabled", true);
     expect(screen.queryByRole("radio", { name: "Physio or rehab clinic" })).toBeNull();
     expect(screen.queryByRole("checkbox", { name: /Custom details/ })).toBeNull();
     const people = screen.getByRole("radiogroup", { name: "People are called" });

@@ -65,10 +65,6 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   const { pathname } = useLocation();
   const data = useOptionalPracticeData();
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      isDirty && currentLocation.pathname !== nextLocation.pathname,
-  );
   const profileIssue = data ? profileProblem(data.profile) : null;
 
   return (
@@ -116,36 +112,58 @@ export function SettingsScreen({
         </div>
       </main>
 
-      <AlertDialog.Backdrop
-        isOpen={blocker.state === "blocked"}
-        onOpenChange={(open) => {
-          if (!open && blocker.state === "blocked") blocker.reset();
-        }}
-      >
-        <AlertDialog.Container>
-          <AlertDialog.Dialog>
-            <AlertDialog.Header>
-              <AlertDialog.Heading>Discard your changes?</AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <p>Your edits to {title.toLowerCase()} haven&apos;t been saved.</p>
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button
-                variant="secondary"
-                className="h-11"
-                autoFocus
-                onPress={() => blocker.reset?.()}
-              >
-                Keep editing
-              </Button>
-              <Button variant="danger" className="h-11" onPress={() => blocker.proceed?.()}>
-                Discard changes
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
+      <UnsavedChangesGuard isDirty={isDirty} what={title.toLowerCase()} />
     </div>
+  );
+}
+
+/**
+ * While `isDirty`, leaving the page for another route asks first: Keep editing, or
+ * Discard changes. `what` names what was edited ("practice profile"). `isDirty` can be a
+ * function, read at the moment of leaving, so a page can leave right after saving.
+ */
+export function UnsavedChangesGuard({
+  isDirty,
+  what,
+}: {
+  isDirty: boolean | (() => boolean);
+  what: string;
+}) {
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      currentLocation.pathname !== nextLocation.pathname &&
+      (typeof isDirty === "function" ? isDirty() : isDirty),
+  );
+  return (
+    <AlertDialog.Backdrop
+      isOpen={blocker.state === "blocked"}
+      onOpenChange={(open) => {
+        if (!open && blocker.state === "blocked") blocker.reset();
+      }}
+    >
+      <AlertDialog.Container>
+        <AlertDialog.Dialog>
+          <AlertDialog.Header>
+            <AlertDialog.Heading>Discard your changes?</AlertDialog.Heading>
+          </AlertDialog.Header>
+          <AlertDialog.Body>
+            <p>Your edits to {what} haven&apos;t been saved.</p>
+          </AlertDialog.Body>
+          <AlertDialog.Footer>
+            <Button
+              variant="secondary"
+              className="h-11"
+              autoFocus
+              onPress={() => blocker.reset?.()}
+            >
+              Keep editing
+            </Button>
+            <Button variant="danger" className="h-11" onPress={() => blocker.proceed?.()}>
+              Discard changes
+            </Button>
+          </AlertDialog.Footer>
+        </AlertDialog.Dialog>
+      </AlertDialog.Container>
+    </AlertDialog.Backdrop>
   );
 }

@@ -188,7 +188,7 @@ export function Invoices() {
                 onClick={() => setSearchParams({ group: group.key }, { replace: true })}
                 className={`flex h-9 items-center rounded-full px-4 text-sm font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                   selected
-                    ? "bg-foreground text-background"
+                    ? "border border-accent bg-accent-soft text-accent-soft-foreground"
                     : "border border-border bg-surface hover:bg-(--muted-fill)"
                 }`}
               >
@@ -205,7 +205,13 @@ export function Invoices() {
         >
           <SearchField.Group className="h-9">
             <SearchField.SearchIcon />
-            <SearchField.Input placeholder={`Number or ${words.singular}`} />
+            <SearchField.Input
+              placeholder={`Number or ${words.singular}`}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+            />
             <SearchField.ClearButton aria-label="Clear search" />
           </SearchField.Group>
         </SearchField>

@@ -1,6 +1,7 @@
 import { Button } from "@heroui/react";
 import {
   formatDayMonthYear,
+  formatPhone,
   personWords,
   resolvedFieldGroups,
   resolvedPersonTerm,
@@ -49,19 +50,26 @@ function Card({
 function Fact({
   label,
   value,
+  truncate = false,
   onAdd,
 }: {
   label: string;
   value: string | null | undefined;
+  /** One line with an ellipsis, the whole value on hover (emails, which mustn't split mid-word). */
+  truncate?: boolean;
   onAdd?: (() => void) | undefined;
 }) {
   const text = (value ?? "").trim();
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <dt className="text-[13px] text-muted">{label}</dt>
-      <dd className="text-sm [overflow-wrap:anywhere]">
+      <dd className={`text-sm ${truncate ? "truncate" : "[overflow-wrap:anywhere]"}`}>
         {text !== "" ? (
-          text
+          truncate ? (
+            <span title={text}>{text}</span>
+          ) : (
+            text
+          )
         ) : onAdd ? (
           <Button
             variant="ghost"
@@ -152,8 +160,12 @@ export function PatientFacts({
           ) : null}
           {has("contact") ? (
             <>
-              <Fact label="Phone" value={patient.phone} onAdd={onEdit} />
-              <Fact label="Email" value={patient.email} onAdd={onEdit} />
+              <Fact
+                label="Phone"
+                value={patient.phone && formatPhone(patient.phone)}
+                onAdd={onEdit}
+              />
+              <Fact label="Email" value={patient.email} truncate onAdd={onEdit} />
             </>
           ) : null}
         </dl>

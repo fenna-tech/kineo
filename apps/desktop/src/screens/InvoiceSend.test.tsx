@@ -38,7 +38,7 @@ describe("The invoice beside the form", () => {
     expect(html).toContain("Alex Example");
     expect(html).not.toContain("604-555-0100");
     expect(html).toContain("Morgan Testcase");
-    expect(html).toContain("Visits on October 15, 2026, October 22, 2026");
+    expect(html).toContain("Visits on 15 October 2026, 22 October 2026");
     expect(html).toContain("<dt>Tax (5%)</dt><dd>$10.25</dd>");
     expect(html).toContain('<dt class="total">Total</dt><dd>$215.25</dd>');
     expect(html).toContain("Please keep this receipt");

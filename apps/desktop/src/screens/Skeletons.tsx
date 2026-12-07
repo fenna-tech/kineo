@@ -1,4 +1,5 @@
 import { Skeleton } from "@heroui/react";
+import { formatWeekdayDayMonth, localDateString } from "@kineo/shared";
 import { Screen } from "../components/Screen";
 
 /**
@@ -10,12 +11,6 @@ import { Screen } from "../components/Screen";
 interface SkeletonProps {
   showBlocks: boolean;
 }
-
-const longDate = new Intl.DateTimeFormat("en-CA", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-});
 
 function Busy({
   label,
@@ -40,7 +35,11 @@ function Busy({
 /** Home: the real heading (the greeting needs the profile), then the search field, the Recent table and the to-do cards. */
 export function HomeSkeleton({ showBlocks }: SkeletonProps) {
   return (
-    <Screen wide eyebrow={longDate.format(new Date())} title="Who are you seeing?">
+    <Screen
+      wide
+      eyebrow={formatWeekdayDayMonth(localDateString(new Date()))}
+      title="Who are you seeing?"
+    >
       <Busy label="Loading Home" showBlocks={showBlocks}>
         <Skeleton className="h-11 w-full rounded-lg" />
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17.5rem]">

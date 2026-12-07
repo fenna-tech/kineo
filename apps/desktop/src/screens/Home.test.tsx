@@ -32,7 +32,7 @@ describe("Home", () => {
   it("asks who you're seeing, with today's date and a quiet New patient button", () => {
     renderApp();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Who are you seeing?");
-    expect(screen.getByText("Thursday, November 12")).toBeTruthy();
+    expect(screen.getByText("Thursday, 12 November")).toBeTruthy();
     expect(screen.getByRole("button", { name: "New patient" })).toBeTruthy();
     expect(
       screen.getByRole("searchbox", { name: "Search patients" }).getAttribute("placeholder"),

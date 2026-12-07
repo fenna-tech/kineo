@@ -1,6 +1,8 @@
 import {
   formatCad,
   formatDayMonthYear,
+  formatLongDate,
+  localDateString,
   formatPercent,
   formatVisitDays,
   invoiceNumberLabel,
@@ -69,13 +71,6 @@ const PRINT_LAYOUT_RULES = `  .page { display: block; padding: 0; aspect-ratio: 
   .page > .page-footer { margin-top: 48px; }
   tr, .totals, .page-footer { break-inside: avoid; page-break-inside: avoid; }`;
 
-const longDate = new Intl.DateTimeFormat("en-CA", {
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 /** Escapes text for HTML text and double-quoted attributes. */
 export function escapeHtml(value: string): string {
   return value
@@ -86,19 +81,11 @@ export function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-/** A YYYY-MM-DD visit date as "October 15, 2026". */
-function formatVisitDate(date: string): string {
-  return longDate.format(new Date(`${date}T00:00:00Z`));
-}
-
 /** The date shown on the invoice: when it was sent, or when it was created for a draft. */
 function issuedDate(invoice: Invoice): string {
   const iso = invoice.sentAt ?? invoice.createdAt;
-  const local = new Date(iso);
-  // Show the calendar day in the practitioner's own time zone, as a UTC date for formatting.
-  return longDate.format(
-    new Date(Date.UTC(local.getFullYear(), local.getMonth(), local.getDate())),
-  );
+  // The calendar day in the practitioner's own time zone.
+  return formatLongDate(localDateString(new Date(iso)));
 }
 
 /** Each line of a multi-line value as its own paragraph; blank lines are dropped. */
@@ -177,7 +164,7 @@ export function renderInvoiceHtml(input: InvoiceTemplateInput): string {
       ? ""
       : `<p class="muted">${visitDates.length === 1 ? "Visit on " : "Visits on "}${formatVisitDays(
           visitDates,
-          formatVisitDate,
+          formatLongDate,
         )}</p>`;
 
   const patientDetailsHtml = (invoice.patientDetails ?? [])

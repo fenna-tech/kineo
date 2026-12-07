@@ -24,6 +24,8 @@ interface ScreenProps {
   action?: ReactNode;
   /** Use the full content width, for screens with a side-by-side layout or preview. */
   wide?: boolean;
+  /** Keep the header band (and its action) pinned at the top while a long screen scrolls. */
+  pinHeader?: boolean;
   children?: ReactNode;
 }
 
@@ -50,13 +52,16 @@ export function Screen({
   onBack,
   action,
   wide = false,
+  pinHeader = false,
   children,
 }: ScreenProps) {
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col">
-        <div className="border-b border-border bg-surface px-8 py-6">
+        <div
+          className={`border-b border-border bg-surface px-8 py-6 ${pinHeader ? "sticky top-0 z-20" : ""}`}
+        >
           <div className="flex items-start justify-between gap-6">
             <div className={`flex min-w-0 flex-col ${large ? "items-start gap-2" : "gap-1"}`}>
               {back ? <BackLink onBack={onBack} /> : null}
