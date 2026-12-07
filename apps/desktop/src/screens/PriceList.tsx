@@ -233,6 +233,7 @@ function SettingsForm({ store, focusNumbers }: { store: PracticeStore; focusNumb
   // Null until it's changed: until then the saved starting number stays as it is.
   const [next, setNext] = useState<string | null>(null);
   const [nextError, setNextError] = useState<string | null>(null);
+  const lastSave = useRef<Promise<unknown>>(Promise.resolve());
 
   const today = localDateString(new Date());
   const nextValue = next ?? String(savedNext);
@@ -271,7 +272,10 @@ function SettingsForm({ store, focusNumbers }: { store: PracticeStore; focusNumb
       if (startProblem === null) setNext(null);
       return;
     }
-    if (await attempt(() => store.saveSettings(input))) {
+    // Saves run one after another, so a blur and a quick tap can't land out of order.
+    const saving = lastSave.current.then(() => attempt(() => store.saveSettings(input)));
+    lastSave.current = saving;
+    if (await saving) {
       if (startProblem === null) setNext(null);
       notify("Settings saved");
     }
