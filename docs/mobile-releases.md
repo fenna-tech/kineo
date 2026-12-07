@@ -40,7 +40,7 @@ Builds made before this setup (the 0.1.0 builds from November) don't include `ex
 
 1. On a Mac with the repo, sign in once: `npx eas-cli@latest login` (account `marcuscmfan2`).
 2. Check the `preview` environment's `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` on expo.dev. It must be a key for the Clerk instance the server accepts sign-ins from, or the app signs in but can't sync.
-3. From the repo root: `pnpm release:mobile:ios:preview`. This runs a paid EAS build and sends it to App Store Connect. EAS asks for Apple sign-in or the App Store Connect API key the first time; that's yours to enter.
+3. From the repo root: `pnpm release:mobile:ios:preview`. This runs an EAS cloud build (covered by the free plan's monthly builds) and sends it to App Store Connect. EAS asks for Apple sign-in or the App Store Connect API key the first time; that's yours to enter. If the month's free builds are used up, build on your Mac with Xcode instead, from `apps/mobile`: `npx eas-cli@latest build --profile preview --platform ios --local`, then `npx eas-cli@latest submit --profile preview --platform ios --path <the .ipa it made>`.
 4. When App Store Connect has processed it (an email arrives), add it to your TestFlight testers and install it.
 5. Prove the update path: change something visible in the JS (e.g. a line of copy), then `pnpm update:mobile:preview "Check updates"`. Open the app twice as above and check the change appears. Revert the change and publish again.
 
