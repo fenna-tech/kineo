@@ -3,6 +3,6 @@ pnpm-lock.yaml
 supabase/.temp
 # Uniwind writes this when Metro starts (ignored in apps/mobile/.gitignore, which Prettier doesn't read).
 apps/mobile/src/uniwind-types.d.ts
-# Agent worktrees are full repo copies with their own build output. The root .gitignore
-# patterns are anchored to the repo root, so they don't cover these copies.
-.claude/worktrees/
+# Agent config, local agents and skills, and agent worktrees (full repo copies with their own
+# build output). None of it is app code, and much of it is local and untracked.
+.claude/
