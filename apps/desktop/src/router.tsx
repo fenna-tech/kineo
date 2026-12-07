@@ -17,7 +17,7 @@ import { ReadyToInvoice } from "./screens/ReadyToInvoice";
 import { Profile } from "./screens/Profile";
 import { NoteTemplates } from "./screens/NoteTemplates";
 import { PracticeProfile } from "./screens/PracticeProfile";
-import { AccountSettings, Settings } from "./screens/Settings";
+import { AccountSettings, NoteSuggestionsSettings, Settings } from "./screens/Settings";
 import {
   FormSkeleton,
   HomeSkeleton,
@@ -106,6 +106,12 @@ export const routes: RouteObject[] = [
     path: "/settings/note-templates",
     element: gated(<NoteTemplates />, (showBlocks) => (
       <FormSkeleton title="Note templates" wide showBlocks={showBlocks} />
+    )),
+  },
+  {
+    path: "/settings/note-suggestions",
+    element: gated(<NoteSuggestionsSettings />, (showBlocks) => (
+      <FormSkeleton title="Note suggestions" showBlocks={showBlocks} />
     )),
   },
   {

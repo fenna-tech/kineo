@@ -25,6 +25,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
   { label: "Invoice style", to: "/settings/invoice-style", paths: ["/settings/invoice-style"] },
   { label: "Note templates", to: "/settings/note-templates", paths: ["/settings/note-templates"] },
+  {
+    label: "Note suggestions",
+    to: "/settings/note-suggestions",
+    paths: ["/settings/note-suggestions"],
+  },
   { label: "Funding types", to: "/settings/funding-types", paths: [] },
   { label: "Appearance and account", to: "/settings/account", paths: ["/settings/account"] },
 ];
