@@ -2,6 +2,7 @@ import { clerkErrorDetails, signInError, signUpError } from "@kineo/shared";
 import { useState } from "react";
 import { PendingButton } from "@/components/pending-button";
 import { useGoogleSignIn } from "./google-sign-in";
+import { GoogleLogo } from "./google-logo";
 
 /**
  * "Continue with Google", on the sign-in and Create an account screens. A new account
@@ -49,6 +50,7 @@ export function ContinueWithGoogle({
       pending={busy}
       pendingLabel="Opening Google…"
       label="Continue with Google"
+      icon={<GoogleLogo />}
       className="min-h-11"
       onPress={() => void continueWithGoogle()}
     />
