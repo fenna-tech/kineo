@@ -127,6 +127,24 @@ describe("renderInvoiceHtml", () => {
     expect(html).toContain("October 22, 2026</p>");
   });
 
+  it("shows a day with several visits once, with a count", () => {
+    const sameDay = renderInvoiceHtml({
+      ...base,
+      visits: [
+        { visitDate: "2026-10-22" },
+        { visitDate: "2026-10-15" },
+        { visitDate: "2026-10-22" },
+      ],
+    });
+    expect(sameDay).toContain("Visits on October 15, 2026, October 22, 2026 (2)");
+
+    const oneDay = renderInvoiceHtml({
+      ...base,
+      visits: [{ visitDate: "2026-10-15" }, { visitDate: "2026-10-15" }],
+    });
+    expect(oneDay).toContain("Visits on October 15, 2026 (2)");
+  });
+
   it("lists lines in position order with amounts, then the totals with tax", () => {
     expect(html.indexOf("Follow-up treatment")).toBeLessThan(html.indexOf("Exercise band"));
     expect(html).toContain('<td class="num">$190.00</td>');

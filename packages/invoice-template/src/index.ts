@@ -2,6 +2,7 @@ import {
   formatCad,
   formatDayMonthYear,
   formatPercent,
+  formatVisitDays,
   invoiceNumberLabel,
   invoiceProfileLines,
   invoiceTotals,
@@ -174,9 +175,10 @@ export function renderInvoiceHtml(input: InvoiceTemplateInput): string {
   const visitsLine =
     funded || visitDates.length === 0
       ? ""
-      : `<p class="muted">${visitDates.length === 1 ? "Visit on " : "Visits on "}${visitDates
-          .map(formatVisitDate)
-          .join(", ")}</p>`;
+      : `<p class="muted">${visitDates.length === 1 ? "Visit on " : "Visits on "}${formatVisitDays(
+          visitDates,
+          formatVisitDate,
+        )}</p>`;
 
   const patientDetailsHtml = (invoice.patientDetails ?? [])
     .filter((detail) => detail.label.trim() !== "" && detail.value.trim() !== "")
