@@ -13,7 +13,7 @@ import { router } from "expo-router";
 import { BottomSheet, Button, Card } from "heroui-native";
 import { useToast } from "@/components/toast";
 import { useMemo, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 import { openInvoicePreview } from "@/components/open-invoice";
 import { PendingButton } from "@/components/pending-button";
@@ -35,13 +35,15 @@ const CANCEL_FAILED = "The invoice couldn't be cancelled. Try again.";
  * A sent, paid or cancelled invoice: its tag, the total, who it's for and when it was
  * sent (paid, or cancelled), its visits and tax, and View PDF to share it again. While
  * it's waiting on payment, Record payment is pinned and Cancel invoice (after a
- * confirmation) lets its visits be invoiced again; the "Marked paid" toast offers Undo.
+ * confirmation sheet) lets its visits be invoiced again; the "Marked paid" toast
+ * offers Undo.
  */
 export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Date }) {
   const writer = usePracticeWriter();
   const { patients, visits, lineItems, settings } = usePracticeData();
   const { toast } = useToast();
   const [recording, setRecording] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [confirmingUnpaid, setConfirmingUnpaid] = useState(false);
   const [unmarking, setUnmarking] = useState(false);
@@ -58,6 +60,8 @@ export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Dat
   // The sheet unmounts once the invoice isn't paid (Undo, or another device). Close it
   // too, or it would mount already open when the invoice is paid again, and never slide up.
   if (invoice.status !== "paid" && confirmingUnpaid) setConfirmingUnpaid(false);
+  // Likewise once it's no longer waiting on payment (cancelled here, or paid elsewhere).
+  if (invoice.status !== "sent" && confirmingCancel) setConfirmingCancel(false);
 
   async function recordPayment() {
     setRecording(true);
@@ -113,23 +117,13 @@ export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Dat
     setCancelling(true);
     try {
       await writer.cancelInvoice(invoice.id);
+      setConfirmingCancel(false);
       toast.show({ label: "Invoice cancelled" });
     } catch (caught) {
       toast.show({ variant: "danger", label: userMessage(caught) ?? CANCEL_FAILED });
     } finally {
       setCancelling(false);
     }
-  }
-
-  function confirmCancel() {
-    Alert.alert(
-      `Cancel ${number}?`,
-      `Its visits go back to Ready to invoice. ${number} stays in your records as cancelled and won't be used again.`,
-      [
-        { text: "Keep invoice", style: "cancel", isPreferred: true },
-        { text: "Cancel invoice", style: "destructive", onPress: () => void cancelInvoice() },
-      ],
-    );
   }
 
   // The number is the heading, so the line under the amount leaves it out.
@@ -161,8 +155,7 @@ export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Dat
         <Button
           variant="ghost"
           className="min-h-11 w-full"
-          isDisabled={cancelling}
-          onPress={confirmCancel}
+          onPress={() => setConfirmingCancel(true)}
         >
           Cancel invoice
         </Button>
@@ -282,6 +275,44 @@ export function InvoiceDetail({ invoice, today }: { invoice: Invoice; today: Dat
         </Pressable>
       </Card>
       {/* Mounted closed: HeroUI's sheet only slides up when isOpen changes to true. */}
+      {invoice.status === "sent" ? (
+        <BottomSheet
+          isOpen={confirmingCancel}
+          onOpenChange={(open) => {
+            if (!cancelling) setConfirmingCancel(open);
+          }}
+        >
+          <BottomSheet.Portal>
+            <BottomSheet.Overlay />
+            <BottomSheet.Content>
+              <View className="gap-4 pb-6">
+                <View className="gap-1">
+                  <BottomSheet.Title>{`Cancel ${number}?`}</BottomSheet.Title>
+                  <BottomSheet.Description>
+                    {`Its visits go back to Ready to invoice. ${number} stays in your records as cancelled and won't be used again.`}
+                  </BottomSheet.Description>
+                </View>
+                <PendingButton
+                  variant="danger"
+                  pending={cancelling}
+                  pendingLabel="Cancelling…"
+                  label="Cancel invoice"
+                  className="min-h-12 w-full"
+                  onPress={() => void cancelInvoice()}
+                />
+                <Button
+                  variant="ghost"
+                  className="min-h-11 w-full"
+                  isDisabled={cancelling}
+                  onPress={() => setConfirmingCancel(false)}
+                >
+                  Keep invoice
+                </Button>
+              </View>
+            </BottomSheet.Content>
+          </BottomSheet.Portal>
+        </BottomSheet>
+      ) : null}
       {invoice.status === "paid" ? (
         <BottomSheet
           isOpen={confirmingUnpaid}

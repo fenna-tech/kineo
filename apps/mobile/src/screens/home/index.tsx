@@ -21,6 +21,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { openInvoiceGroup, openNewInvoice, openReadyToInvoice } from "@/components/open-invoice";
 import { Chevron, InitialsAvatar, PatientRow } from "@/components/patient-row";
 import { Screen } from "@/components/screen";
+import { SearchClearButton } from "@/components/search-clear-button";
 import { EmptyState } from "@/components/states";
 import { HomeSkeleton } from "@/components/skeletons";
 import { Text } from "@/components/text";
@@ -179,7 +180,7 @@ function HomeScreen({ today = new Date() }: { today?: Date }) {
             placeholder={`Search ${words.plural}`}
             accessibilityLabel={`Search ${words.plural}`}
           />
-          <SearchField.ClearButton accessibilityLabel="Clear search" />
+          <SearchClearButton />
         </SearchField.Group>
       </SearchField>
 

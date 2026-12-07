@@ -24,7 +24,8 @@ export function PendingButton({
   label: string;
   onPress: () => void;
   isDisabled?: boolean;
-  variant?: "primary" | "secondary" | "outline" | "ghost";
+  /** `danger` is the red button that confirms something destructive, in a sheet. */
+  variant?: "primary" | "danger" | "secondary" | "outline" | "ghost";
   className?: string;
   /** Shown before the usual label, such as Google's "G" on Continue with Google. */
   icon?: ReactNode;
@@ -56,7 +57,13 @@ export function PendingButton({
           >
             <Spinner
               size="sm"
-              color={variant === "primary" ? colors.onPrimary : colors.text}
+              color={
+                variant === "primary"
+                  ? colors.onPrimary
+                  : variant === "danger"
+                    ? colors.onError
+                    : colors.text
+              }
               accessibilityElementsHidden
             />
             <Button.Label>{pendingLabel}</Button.Label>

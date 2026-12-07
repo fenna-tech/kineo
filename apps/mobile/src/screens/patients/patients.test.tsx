@@ -71,6 +71,16 @@ describe("Patients", () => {
     expect(screen.queryByRole("header", { name: /No patients match/ })).toBeNull();
   });
 
+  it("gives the search field's clear button a 44 px touch target", async () => {
+    await renderScreen(<Patients />, ROWS);
+    await fireEvent.changeText(screen.getByLabelText("Search patients"), "Ri");
+    const clear = screen.getByRole("button", { name: "Clear search" });
+    // HeroUI draws it 24 px square; 10 px of slop on each side makes 44.
+    expect(clear.props.hitSlop).toBe(10);
+    await fireEvent.press(clear);
+    expect(screen.getByLabelText("Search patients").props.value).toBe("");
+  });
+
   it("opens New patient from the + beside the title", async () => {
     await renderScreen(<Patients />, ROWS);
     await fireEvent.press(screen.getByRole("button", { name: "Add patient" }));

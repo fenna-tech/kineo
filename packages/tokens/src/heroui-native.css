@@ -9,7 +9,8 @@
  *
  * Light and dark: the app follows the phone's appearance (Uniwind's "system" theme).
  * Desktop-only variables (hover, soft accent, field focus colours) have no
- * HeroUI Native equivalent and are left out.
+ * HeroUI Native equivalent and are left out; the focused input fill is set as a
+ * rule at the end of this file instead.
  */
 
 @theme {
@@ -121,5 +122,15 @@
   .toast__label--variant-danger,
   .toast__description {
     color: var(--color-background);
+  }
+}
+
+/* Inputs turn the surface colour on focus, as on desktop (--field-focus there):
+   filled at rest, white (dark: surface) with the teal edge while typing. HeroUI Native
+   has no variable for it, so this targets its input class; Uniwind applies `:focus`
+   while the field has focus. Search fields use the same input. */
+@layer components {
+  .input__input--variant-primary:focus {
+    background-color: var(--color-surface);
   }
 }
