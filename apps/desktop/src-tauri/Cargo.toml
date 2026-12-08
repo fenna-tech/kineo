@@ -1,6 +1,6 @@
 [package]
 name = "kineo"
-version = "0.1.5"
+version = "0.1.6"
 description = "Kineō desktop app"
 authors = ["Kineō"]
 edition = "2024"
