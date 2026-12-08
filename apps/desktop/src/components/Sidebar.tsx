@@ -5,7 +5,6 @@ import { useLocation, useNavigate } from "react-router";
 import { useOptionalPracticeData } from "../data/PracticeStoreProvider";
 import { usePendingChanges, useSyncStatus } from "../data/syncStatus";
 import {
-  FundingIcon,
   HomeIcon,
   InvoicesIcon,
   PatientsIcon,
@@ -83,7 +82,6 @@ export function Sidebar() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  const inFunding = pathname.startsWith("/settings/funding-types");
   const items: NavItem[] = [
     { label: "Home", to: "/", icon: <HomeIcon />, current: pathname === "/" },
     {
@@ -105,10 +103,8 @@ export function Sidebar() {
       current: pathname === "/ready-to-invoice",
       count: readyVisits,
     },
-    { label: "Funding", to: "/settings/funding-types", icon: <FundingIcon />, current: inFunding },
   ];
-  const settingsCurrent =
-    (pathname === "/settings" || pathname.startsWith("/settings/")) && !inFunding;
+  const settingsCurrent = pathname === "/settings" || pathname.startsWith("/settings/");
 
   return (
     <aside

@@ -132,27 +132,6 @@ export function ReadyToInvoiceIcon() {
   );
 }
 
-export function FundingIcon() {
-  return (
-    <IconBox box={16}>
-      <svg
-        width="13.75"
-        height="13.0833"
-        viewBox="0 0 13.75 13.0833"
-        xmlns="http://www.w3.org/2000/svg"
-        style={{ display: "block" }}
-      >
-        <path
-          d="M2.20833 2.875H11.5417C12.278 2.875 12.875 3.47195 12.875 4.20833V10.875C12.875 11.6114 12.278 12.2083 11.5417 12.2083H2.20833C1.47195 12.2083 0.875 11.6114 0.875 10.875V4.20833C0.875 3.47195 1.47195 2.875 2.20833 2.875Z"
-          {...STROKE}
-        />
-        <path d="M0.875 5.54167H12.875" {...STROKE} />
-        <path d="M3.54167 0.875H10.2083" {...STROKE} />
-      </svg>
-    </IconBox>
-  );
-}
-
 export function SettingsIcon() {
   return (
     <IconBox box={16}>

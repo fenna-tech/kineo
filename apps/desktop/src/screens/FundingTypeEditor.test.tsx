@@ -15,7 +15,7 @@ describe("Funding type editor, new", () => {
   it("starts from a common type with every field filled in", () => {
     renderApp(`${NEW}?preset=autism-funding`);
     expect(screen.getByRole("heading", { level: 1, name: "Autism Funding" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Back to Funding" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Funding types" })).toBeTruthy();
     expect(field("Type name")).toHaveProperty("value", "Autism Funding");
     expect(field("Recipient name")).toHaveProperty(
       "value",

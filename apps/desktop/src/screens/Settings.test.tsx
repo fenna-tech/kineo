@@ -127,12 +127,6 @@ describe("Settings", () => {
     },
   );
 
-  it("links to Funding types, which the sidebar marks as Funding", async () => {
-    const { user, router } = renderApp("/settings/practice");
-    await user.click(settingsNav().getByRole("link", { name: "Funding types" }));
-    expect(router.state.location.pathname).toBe("/settings/funding-types");
-  });
-
   it("opens Invoice numbers on the price list page", () => {
     renderApp("/settings/invoice-numbers");
     expect(screen.getByRole("heading", { level: 1, name: "Price list and tax" })).toBeTruthy();
