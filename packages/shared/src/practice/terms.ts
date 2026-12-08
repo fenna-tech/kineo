@@ -26,11 +26,15 @@ const WORDS: Readonly<Record<PersonTerm, PersonWords>> = {
   client: { singular: "client", plural: "clients", Singular: "Client", Plural: "Clients" },
 };
 
-/** A word as it reads mid-sentence: "Members" is "members", but "PSW clients" keeps its capitals. */
+/**
+ * A word as it reads mid-sentence: "Members" is "members", but a word with capitals
+ * after its first letter ("PSW clients", "McKenzie member") keeps them as typed.
+ */
 function lowerFirst(word: string): string {
-  const [first = "", second = ""] = word;
-  if (second !== second.toLowerCase()) return word;
-  return first.toLowerCase() + word.slice(first.length);
+  const [first = ""] = word;
+  const rest = word.slice(first.length);
+  if (rest !== rest.toLowerCase()) return word;
+  return first.toLowerCase() + rest;
 }
 
 function upperFirst(word: string): string {
@@ -81,10 +85,8 @@ export interface CustomPersonTermInput {
 export function suggestedPlural(singular: string): string {
   const word = tidyPersonWord(singular);
   if (word === "") return "";
-  const suffix = /[^aeiou]y$/i.test(word) ? "ies" : /(s|x|z|ch|sh)$/i.test(word) ? "es" : "s";
-  const stem = suffix === "ies" ? word.slice(0, -1) : word;
-  const shouting = word.length > 1 && word === word.toUpperCase() && word !== word.toLowerCase();
-  return stem + (shouting ? suffix.toUpperCase() : suffix);
+  if (/[^aeiou]y$/.test(word)) return `${word.slice(0, -1)}ies`;
+  return /(s|x|z|ch|sh)$/.test(word) ? `${word}es` : `${word}s`;
 }
 
 /** What's wrong with one of the two words, or null. */

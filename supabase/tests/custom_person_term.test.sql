@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(8);
+select plan(11);
 
 insert into public.practice_settings (owner_id, person_term) values ('user_test_w', 'resident');
 
@@ -41,6 +41,21 @@ select throws_ok(
 select throws_ok(
   $$update public.practice_settings set person_term_plural = repeat('m', 31) where owner_id = 'user_test_w'$$,
   '23514', null, 'more than 30 characters is refused');
+
+-- 9–11. An older app that only changes person_term clears the words; a newer app
+-- that changes both keeps what it sends.
+update public.practice_settings set person_term_singular = 'member',
+  person_term_plural = 'members' where owner_id = 'user_test_w';
+update public.practice_settings set person_term = 'client' where owner_id = 'user_test_w';
+select is((select person_term_singular from public.practice_settings where owner_id = 'user_test_w'),
+  null, 'changing only person_term clears the words');
+update public.practice_settings set person_term = 'patient', person_term_singular = 'member',
+  person_term_plural = 'members' where owner_id = 'user_test_w';
+select is((select person_term_plural from public.practice_settings where owner_id = 'user_test_w'),
+  'members', 'changing person_term with the words keeps them');
+update public.practice_settings set draft_day = 4 where owner_id = 'user_test_w';
+select is((select person_term_singular from public.practice_settings where owner_id = 'user_test_w'),
+  'member', 'other changes keep the words');
 
 select * from finish();
 rollback;

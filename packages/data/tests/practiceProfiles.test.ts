@@ -287,6 +287,22 @@ describe("the practice's own word for people", () => {
     expect(toSettings(settingsRow(), OWNER, NOW).customPersonTerm).toEqual(members);
   });
 
+  it("reads words the apps wouldn't accept as the built-in word", () => {
+    const row = (singular: string, plural: string) =>
+      toSettings(
+        {
+          owner_id: OWNER,
+          person_term: "client",
+          person_term_singular: singular,
+          person_term_plural: plural,
+        } as PracticeSettingsRow,
+        OWNER,
+        NOW,
+      );
+    expect(row("Type 1 patient", "Type 1 patients").customPersonTerm).toBeNull();
+    expect(row("member", "members").customPersonTerm).toEqual(members);
+  });
+
   it("clears both words when a built-in term is picked again", async () => {
     await writer.saveProfileSettings(profile({ customPersonTerm: members }));
     await writer.saveProfileSettings(profile({ personTerm: "client", customPersonTerm: null }));

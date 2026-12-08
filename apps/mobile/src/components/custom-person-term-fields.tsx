@@ -1,8 +1,4 @@
-import {
-  MAX_CUSTOM_PERSON_WORD_LENGTH,
-  typedCustomPersonTerm,
-  type CustomPersonTermInput,
-} from "@kineo/shared";
+import { typedCustomPersonTerm, type CustomPersonTermInput } from "@kineo/shared";
 import { Description, FieldError, Input, Label, TextField } from "heroui-native";
 import { View } from "react-native";
 
@@ -35,11 +31,10 @@ export function CustomPersonTermFields({
         <Input
           value={value.singular}
           onChangeText={(singular) => onChange(typedCustomPersonTerm(value, { singular }))}
-          placeholder="member"
+          placeholder="e.g. member"
           autoCapitalize="none"
           autoComplete="off"
           autoFocus={autoFocus}
-          maxLength={MAX_CUSTOM_PERSON_WORD_LENGTH}
           accessibilityLabel="Word for one person"
         />
         <FieldError>{singularError}</FieldError>
@@ -49,10 +44,9 @@ export function CustomPersonTermFields({
         <Input
           value={value.plural}
           onChangeText={(plural) => onChange(typedCustomPersonTerm(value, { plural }))}
-          placeholder="members"
+          placeholder="e.g. members"
           autoCapitalize="none"
           autoComplete="off"
-          maxLength={MAX_CUSTOM_PERSON_WORD_LENGTH}
           accessibilityLabel="Word for more than one"
         />
         {pluralError === null ? (

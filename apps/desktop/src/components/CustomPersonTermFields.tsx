@@ -1,9 +1,5 @@
 import { Description, Input, Label, TextField } from "@heroui/react";
-import {
-  MAX_CUSTOM_PERSON_WORD_LENGTH,
-  typedCustomPersonTerm,
-  type CustomPersonTermInput,
-} from "@kineo/shared";
+import { typedCustomPersonTerm, type CustomPersonTermInput } from "@kineo/shared";
 import { Problem } from "./FundingDialog";
 
 export interface CustomPersonTermErrors {
@@ -32,21 +28,19 @@ export function CustomPersonTermFields({
         value={value.singular}
         onChange={(singular) => onChange(typedCustomPersonTerm(value, { singular }))}
         isInvalid={(errors?.singular ?? null) !== null}
-        maxLength={MAX_CUSTOM_PERSON_WORD_LENGTH}
         autoFocus={autoFocus}
       >
         <Label>For one person</Label>
-        <Input className="h-10" autoComplete="off" placeholder="member" />
+        <Input className="h-10" autoComplete="off" placeholder="e.g. member" />
         <Problem message={errors?.singular ?? null} />
       </TextField>
       <TextField
         value={value.plural}
         onChange={(plural) => onChange(typedCustomPersonTerm(value, { plural }))}
         isInvalid={(errors?.plural ?? null) !== null}
-        maxLength={MAX_CUSTOM_PERSON_WORD_LENGTH}
       >
         <Label>For more than one</Label>
-        <Input className="h-10" autoComplete="off" placeholder="members" />
+        <Input className="h-10" autoComplete="off" placeholder="e.g. members" />
         {errors?.plural ? (
           <Problem message={errors.plural} />
         ) : (

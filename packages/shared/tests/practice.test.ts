@@ -144,6 +144,9 @@ describe("person terms", () => {
       "PSW clients",
     );
     expect(personWords({ singular: "élève", plural: "élèves" }).Plural).toBe("Élèves");
+    expect(personWords({ singular: "McKenzie member", plural: "x" }).singular).toBe(
+      "McKenzie member",
+    );
   });
 
   it("reads the practice's words from its settings", () => {
@@ -162,7 +165,8 @@ describe("person terms", () => {
     expect(suggestedPlural(" family ")).toBe("families");
     expect(suggestedPlural("boy")).toBe("boys");
     expect(suggestedPlural("coach")).toBe("coaches");
-    expect(suggestedPlural("PSW")).toBe("PSWS");
+    expect(suggestedPlural("PSW")).toBe("PSWs");
+    expect(suggestedPlural("Coach")).toBe("Coaches");
     expect(suggestedPlural("")).toBe("");
   });
 
