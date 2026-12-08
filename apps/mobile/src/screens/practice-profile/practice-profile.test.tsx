@@ -68,6 +68,27 @@ describe("Practice profile", () => {
     expect((await screen.findAllByText("Practice profile saved")).length).toBeGreaterThan(0);
   });
 
+  it("saves the practice's own word with Other, after asking for it", async () => {
+    const { writes } = await renderScreen(
+      <PracticeProfile />,
+      { practice_settings: [SETTINGS_ROW] },
+      (sql) => (sql.includes("FROM practice_settings") ? SETTINGS_ROW : null),
+    );
+    await fireEvent.press(radio("Other"));
+    await fireEvent.press(screen.getByText("Save changes"));
+    expect(screen.getByText("Type the word for one person.")).toBeTruthy();
+    expect(writes).toEqual([]);
+    await fireEvent.changeText(screen.getByLabelText("Word for one person"), " care  recipient ");
+    await fireEvent.press(screen.getByText("Save changes"));
+    await waitFor(() =>
+      expect(writes.some((write) => write.sql.includes("practice_settings"))).toBe(true),
+    );
+    const parameters =
+      writes.find((write) => write.sql.includes("practice_settings"))?.parameters ?? [];
+    expect(parameters).toContain("care recipient");
+    expect(parameters).toContain("care recipients");
+  });
+
   it("asks for a name for each own field before saving", async () => {
     const { writes } = await renderScreen(<PracticeProfile />, {
       practice_settings: [SETTINGS_ROW],

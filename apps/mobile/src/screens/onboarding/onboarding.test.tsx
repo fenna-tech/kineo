@@ -161,6 +161,21 @@ describe("Onboarding", () => {
     expect((await screen.findAllByText("You're all set")).length).toBeGreaterThan(0);
   });
 
+  it("takes the practice's own word with Other", async () => {
+    await show();
+    await fireEvent.press(radio("Other"));
+    await fireEvent.press(screen.getByText("Continue"));
+    expect(await screen.findByText("Type the word for one person.")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Word for one person"), "member");
+    expect(screen.getByLabelText("Word for more than one").props.value).toBe("members");
+    expect(screen.getByRole("header", { name: "Fields on each member" })).toBeTruthy();
+    await fireEvent.press(screen.getByText("Continue"));
+    await fireEvent.changeText(screen.getByLabelText("Full name"), "Sam Practitioner");
+    await fireEvent.changeText(screen.getByLabelText("Title or certification"), "Physiotherapist");
+    await fireEvent.press(screen.getByText("Continue"));
+    await waitFor(() => expect(checkbox("Member").props.accessibilityState.checked).toBe(true));
+  });
+
   it("picks the draft day for a monthly run", async () => {
     const { writes } = await toBilling("Residents");
     await fireEvent.press(radio("Monthly"));

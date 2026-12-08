@@ -43,6 +43,7 @@ export const demoSettings: PracticeSettings = {
   invoiceNumberStart: 1,
   invoiceDateFormat: DEFAULT_INVOICE_DATE_FORMAT,
   personTerm: null,
+  customPersonTerm: null,
   patientFieldGroups: null,
   customFields: [],
   billingPayers: ["patient"],

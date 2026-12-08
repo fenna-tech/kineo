@@ -12,12 +12,11 @@ import {
   invoiceTotals,
   localDateString,
   parseInvoiceGroup,
-  personWords,
   resolvedBillTo,
-  resolvedPersonTerm,
   todoCounts,
   type Invoice,
   type InvoiceGroupKey,
+  practiceWords,
 } from "@kineo/shared";
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -70,7 +69,7 @@ export function Invoices() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const { invoices, patients, lineItems, settings, visits } = usePracticeData();
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
 
   const today = localDateString(new Date());
   const groups = useMemo(() => invoiceGroups(invoices), [invoices]);

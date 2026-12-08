@@ -13,11 +13,13 @@ import {
   MAX_PATIENT_CUSTOM_DETAILS,
   PATIENT_FIELD_CHOICES,
   patientFieldGroupSchema,
+  checkCustomPersonTerm,
+  choiceWords,
   personTermSchema,
   personWords,
+  type CustomPersonTermInput,
   type InvoiceFrequency,
   type PatientFieldGroup,
-  type PersonTerm,
   type PracticeCustomField,
   practiceProfileDraftOf,
   samePracticeProfileDraft,
@@ -26,6 +28,10 @@ import {
   FREQUENCY_LABELS,
 } from "@kineo/shared";
 import { useState, type FormEvent } from "react";
+import {
+  CustomPersonTermFields,
+  type CustomPersonTermErrors,
+} from "../components/CustomPersonTermFields";
 import { PendingButton } from "../components/PendingButton";
 import { SETTINGS_CARD, SettingsScreen } from "../components/SettingsScreen";
 import { notify, notifyError } from "../components/Toasts";
@@ -49,8 +55,28 @@ export function PracticeProfile() {
   const [draft, setDraft] = useState<PracticeProfileDraft>(saved);
   const [saving, setSaving] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [termErrors, setTermErrors] = useState<CustomPersonTermErrors | null>(null);
+  // The practice's own words, kept when switching to a listed word and back.
+  const [lastCustom, setLastCustom] = useState<CustomPersonTermInput>(
+    saved.customPersonTerm ?? { singular: "", plural: "" },
+  );
   const isDirty = !samePracticeProfileDraft(draft, saved);
-  const words = personWords(draft.personTerm);
+  const words = choiceWords(draft.personTerm, draft.customPersonTerm);
+
+  function chooseTerm(key: unknown) {
+    setTermErrors(null);
+    if (key === "other") {
+      setDraft((current) => ({
+        ...current,
+        customPersonTerm: current.customPersonTerm ?? lastCustom,
+      }));
+      return;
+    }
+    const parsed = personTermSchema.safeParse(key);
+    if (!parsed.success) return;
+    if (draft.customPersonTerm !== null) setLastCustom(draft.customPersonTerm);
+    setDraft((current) => ({ ...current, personTerm: parsed.data, customPersonTerm: null }));
+  }
 
   function toggleGroup(group: PatientFieldGroup, on: boolean) {
     setDraft((current) => {
@@ -77,6 +103,15 @@ export function PracticeProfile() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (saving) return;
+    let customPersonTerm = draft.customPersonTerm;
+    if (customPersonTerm !== null) {
+      const checked = checkCustomPersonTerm(customPersonTerm);
+      if (!checked.ok) {
+        setTermErrors(checked);
+        return;
+      }
+      customPersonTerm = checked.value;
+    }
     const customFields = draft.customFields.map((field) => ({
       ...field,
       label: field.label.trim(),
@@ -94,6 +129,7 @@ export function PracticeProfile() {
     try {
       const result = await store.saveProfileSettings({
         personTerm: draft.personTerm,
+        customPersonTerm,
         patientFieldGroups: draft.fieldGroups,
         customFields,
         billingPayers: draft.billingPayers,
@@ -139,36 +175,46 @@ export function PracticeProfile() {
         onSubmit={(event) => void save(event)}
         noValidate
       >
-        <section
-          aria-labelledby="person-term-heading"
-          className={`${SETTINGS_CARD} flex-row flex-wrap items-center justify-between`}
-        >
-          <span className="flex flex-col gap-0.5">
-            <h2 id="person-term-heading" className="text-base font-semibold">
-              People are called
-            </h2>
-            <span className="text-sm text-muted">
-              Used in the sidebar, search, lists and invoices.
+        <section aria-labelledby="person-term-heading" className={SETTINGS_CARD}>
+          <div className="flex flex-row flex-wrap items-center justify-between gap-4">
+            <span className="flex flex-col gap-0.5">
+              <h2 id="person-term-heading" className="text-base font-semibold">
+                People are called
+              </h2>
+              <span className="text-sm text-muted">
+                Used in the sidebar, search, lists and invoices.
+              </span>
             </span>
-          </span>
-          <ToggleButtonGroup
-            aria-labelledby="person-term-heading"
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={new Set<PersonTerm>([draft.personTerm])}
-            onSelectionChange={(keys) => {
-              const parsed = personTermSchema.safeParse([...keys][0]);
-              if (parsed.success) {
-                setDraft((current) => ({ ...current, personTerm: parsed.data }));
+            <ToggleButtonGroup
+              aria-labelledby="person-term-heading"
+              selectionMode="single"
+              disallowEmptySelection
+              selectedKeys={
+                new Set<string>([draft.customPersonTerm === null ? draft.personTerm : "other"])
               }
-            }}
-          >
-            {personTermSchema.options.map((term) => (
-              <ToggleButton key={term} id={term} className="min-h-11">
-                {personWords(term).Plural}
+              onSelectionChange={(keys) => chooseTerm([...keys][0])}
+            >
+              {personTermSchema.options.map((term) => (
+                <ToggleButton key={term} id={term} className="min-h-11">
+                  {personWords(term).Plural}
+                </ToggleButton>
+              ))}
+              <ToggleButton id="other" className="min-h-11">
+                Other
               </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
+            </ToggleButtonGroup>
+          </div>
+          {draft.customPersonTerm !== null ? (
+            <CustomPersonTermFields
+              value={draft.customPersonTerm}
+              errors={termErrors}
+              autoFocus={draft.customPersonTerm.singular === ""}
+              onChange={(customPersonTerm) => {
+                setTermErrors(null);
+                setDraft((current) => ({ ...current, customPersonTerm }));
+              }}
+            />
+          ) : null}
         </section>
 
         <section aria-labelledby="fields-heading" className={SETTINGS_CARD}>

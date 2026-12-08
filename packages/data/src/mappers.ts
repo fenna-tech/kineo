@@ -1,6 +1,7 @@
 import {
   DEFAULT_INVOICE_DATE_FORMAT,
   DEFAULT_INVOICE_NUMBER_FORMAT,
+  customPersonTermSchema,
   fundingTypeSchema,
   invoiceSchema,
   invoiceStyleSchema,
@@ -13,6 +14,7 @@ import {
   profileSchema,
   visitItemSchema,
   visitSchema,
+  type CustomPersonTerm,
   type FundingType,
   type Invoice,
   type InvoiceStyle,
@@ -399,6 +401,7 @@ export function toSettings(
     invoiceNumberStart: row?.invoice_number_start ?? 1,
     invoiceDateFormat: row?.invoice_date_format ?? DEFAULT_INVOICE_DATE_FORMAT,
     personTerm: row?.person_term ?? null,
+    customPersonTerm: customPersonTermOf(row),
     patientFieldGroups: parseJson("practice_settings", row?.patient_field_groups, null),
     // The server stores snake_case keys inside the JSON.
     customFields: customFields.map((item: unknown) =>
@@ -412,6 +415,19 @@ export function toSettings(
     onboardedAt: toIsoTimestamp(row?.onboarded_at),
     updatedAt: toIsoTimestamp(row?.updated_at) ?? now,
   });
+}
+
+/**
+ * The practice's own words for people. The server checks them more loosely than the
+ * apps, so words the apps wouldn't accept fall back to the built-in word rather than
+ * stopping the settings from loading.
+ */
+function customPersonTermOf(row: PracticeSettingsRow | undefined): CustomPersonTerm | null {
+  const parsed = customPersonTermSchema.safeParse({
+    singular: row?.person_term_singular,
+    plural: row?.person_term_plural,
+  });
+  return parsed.success ? parsed.data : null;
 }
 
 /**

@@ -7,11 +7,10 @@ import {
   fundingTypeUsage,
   localDateString,
   formatDayMonth,
-  personWords,
   presetDraft,
-  resolvedPersonTerm,
   type FundingDetail,
   type FundingTypeDraft,
+  practiceWords,
 } from "@kineo/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -156,7 +155,7 @@ export function FundingTypeEditor() {
   // A new type started from a common type is unsaved work too, even before any edit.
   const dirty = JSON.stringify(draft) !== JSON.stringify(existing ? initial : EMPTY);
   const today = localDateString(new Date());
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const unit = (count: number) => (count === 1 ? words.singular : words.plural);
   const usedBy = `Move them to another type before deleting this type.`;
   const firstShown = existing?.details.find((detail) => detail.showOnInvoice);

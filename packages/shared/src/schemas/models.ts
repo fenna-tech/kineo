@@ -18,6 +18,7 @@ import {
   invoiceFrequencySchema,
   patientFieldGroupSchema,
   personTermSchema,
+  customPersonTermSchema,
   practiceCustomFieldsSchema,
 } from "../practice/profiles";
 import { visitSectionsSchema } from "../practice/templates";
@@ -416,6 +417,8 @@ export const practiceSettingsSchema = z.object({
   invoiceDateFormat: z.enum(INVOICE_DATE_FORMATS).default(DEFAULT_INVOICE_DATE_FORMAT),
   /** What the practice calls the people it sees; null means patients. */
   personTerm: personTermSchema.nullable().default(null),
+  /** The practice's own word for one and several; when set it replaces personTerm. */
+  customPersonTerm: customPersonTermSchema.nullable().default(null),
   /** Patient field groups to show; null means DEFAULT_FIELD_GROUPS. */
   patientFieldGroups: z
     .array(patientFieldGroupSchema)

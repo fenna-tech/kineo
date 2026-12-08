@@ -9,9 +9,8 @@ import {
   localDateString,
   monthlyRun,
   nextDraftDate,
-  personWords,
-  resolvedPersonTerm,
   type MonthlyPayer,
+  practiceWords,
 } from "@kineo/shared";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate } from "react-router";
@@ -52,7 +51,7 @@ export function MonthlyInvoices() {
   const store = useStore();
   const navigate = useNavigate();
   const { patients, visits, invoices, lineItems, profile, settings } = usePracticeData();
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);

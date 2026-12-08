@@ -4,10 +4,9 @@ import {
   formatCad,
   formatDayMonth,
   lineTotalCents,
-  personWords,
   readyPatients,
-  resolvedPersonTerm,
   uninvoicedVisitsFor,
+  practiceWords,
 } from "@kineo/shared";
 import { Card } from "heroui-native";
 import { useMemo } from "react";
@@ -54,7 +53,7 @@ function Chevron() {
 function ReadyToInvoiceScreen({ today = new Date() }: { today?: Date }) {
   const { patients, visits, visitItems, patientFundings, fundingTypes, settings } =
     usePracticeData();
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const todayDate = localDate(today);
 
   const rows = useMemo(

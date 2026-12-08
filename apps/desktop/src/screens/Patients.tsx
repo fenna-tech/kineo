@@ -13,12 +13,11 @@ import {
   localDateString,
   nextDraftDate,
   patientColumns,
-  personWords,
   resolvedFieldGroups,
-  resolvedPersonTerm,
   searchPatients,
   type Patient,
   type PatientColumn,
+  practiceWords,
 } from "@kineo/shared";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
@@ -63,7 +62,7 @@ export function Patients() {
   const [funding, setFunding] = useState("");
 
   const today = localDateString(new Date());
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const groups = resolvedFieldGroups(settings);
   const columns = patientColumns(groups, settings.invoiceFrequency);
   const hasRoom = groups.includes("room");

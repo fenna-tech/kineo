@@ -1,4 +1,4 @@
-import { personWords, resolvedPersonTerm } from "@kineo/shared";
+import { practiceWords } from "@kineo/shared";
 import { router } from "expo-router";
 import { Button, SearchField } from "heroui-native";
 import { useMemo, useState } from "react";
@@ -48,7 +48,7 @@ function AddButton({ label }: { label: string }) {
  */
 function PatientsScreen({ today = new Date() }: { today?: Date }) {
   const { patients, settings, patientFundings, fundingTypes } = usePracticeData();
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const [query, setQuery] = useState("");
   const listed = useMemo(() => patientList(patients, query), [patients, query]);
   const typed = query.trim();

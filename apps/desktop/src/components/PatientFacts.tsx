@@ -2,9 +2,7 @@ import { Button } from "@heroui/react";
 import {
   formatDayMonthYear,
   formatPhone,
-  personWords,
   resolvedFieldGroups,
-  resolvedPersonTerm,
   withPracticeFields,
   type FundingType,
   type Patient,
@@ -12,6 +10,7 @@ import {
   type PracticeSettings,
   ageOn,
   ordinal,
+  practiceWords,
 } from "@kineo/shared";
 import type { ReactNode } from "react";
 import { FundingChip } from "./FundingChip";
@@ -108,7 +107,7 @@ export function PatientFacts({
   onFunding,
 }: PatientFactsProps) {
   const groups = resolvedFieldGroups(settings);
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const details = patient.profileDetails;
   const has = (group: (typeof groups)[number]) => groups.includes(group);
   const contacts = details.contacts ?? [];

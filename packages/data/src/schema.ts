@@ -58,6 +58,10 @@ export const TABLE_DEFINITIONS = {
       practice_type: "text",
       // 'patient', 'resident' or 'client'; null means 'patient'.
       person_term: "text",
+      // The practice's own word for one person and for several, both or neither;
+      // when set they win over person_term.
+      person_term_singular: "text",
+      person_term_plural: "text",
       // A JSON array of field group names, or null for the defaults (jsonb on the server).
       patient_field_groups: "text",
       // A JSON array of the practice's own patient fields (jsonb on the server).

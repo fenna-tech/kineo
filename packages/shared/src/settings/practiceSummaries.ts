@@ -1,10 +1,6 @@
-import {
-  resolvedFieldGroups,
-  resolvedPersonTerm,
-  type ProfileSettingsInput,
-} from "../practice/profiles";
+import { resolvedFieldGroups, type ProfileSettingsInput } from "../practice/profiles";
 import type { NoteTemplate } from "../practice/templates";
-import { personWords } from "../practice/terms";
+import { practiceWords } from "../practice/terms";
 
 /** The line under Practice profile in Settings: "Patients · 6 fields". */
 export function practiceProfileSummary(settings: ProfileSettingsInput): string {
@@ -12,7 +8,7 @@ export function practiceProfileSummary(settings: ProfileSettingsInput): string {
     resolvedFieldGroups(settings).filter((group) => group !== "custom").length +
     (settings.customFields?.length ?? 0);
   const fields = count === 1 ? "1 field" : `${count} fields`;
-  return `${personWords(resolvedPersonTerm(settings)).Plural} · ${fields}`;
+  return `${practiceWords(settings).Plural} · ${fields}`;
 }
 
 /**

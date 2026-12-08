@@ -46,6 +46,7 @@ describe("mapping rows from before the profile columns", () => {
     const settings = toSettings({ owner_id: OWNER } as PracticeSettingsRow, OWNER, NOW);
     expect(settings).toMatchObject({
       personTerm: null,
+      customPersonTerm: null,
       patientFieldGroups: null,
       customFields: [],
       billingPayers: ["patient"],
@@ -80,6 +81,8 @@ describe("mapping rows from before the profile columns", () => {
       {
         owner_id: OWNER,
         person_term: "resident",
+        person_term_singular: "member",
+        person_term_plural: "members",
         patient_field_groups: '["room","contacts"]',
         custom_fields: `[{"id":"${uuid(6)}","label":"Health card","show_on_invoice":true}]`,
         billing_payers: '["family","facility"]',
@@ -92,6 +95,7 @@ describe("mapping rows from before the profile columns", () => {
     );
     expect(settings).toMatchObject({
       personTerm: "resident",
+      customPersonTerm: { singular: "member", plural: "members" },
       patientFieldGroups: ["room", "contacts"],
       customFields: [{ id: uuid(6), label: "Health card", showOnInvoice: true }],
       billingPayers: ["family", "facility"],
@@ -262,6 +266,63 @@ describe("saveProfileSettings and saveSettings keep each other's columns", () =>
     expect(toSettings(settingsRow(), OWNER, NOW)).toEqual(saved);
     await writer.saveProfileSettings(profile({ draftDay: 9 }));
     expect(toSettings(settingsRow(), OWNER, NOW).customFields).toEqual(customFields);
+  });
+});
+
+describe("the practice's own word for people", () => {
+  const members = { singular: "member", plural: "members" };
+
+  it("saves both words, round-trips them and keeps them when not given", async () => {
+    const saved = await writer.saveProfileSettings(
+      profile({ customPersonTerm: { singular: " member ", plural: "members" } }),
+    );
+    expect(saved.customPersonTerm).toEqual(members);
+    expect(settingsRow()).toMatchObject({
+      person_term: "resident",
+      person_term_singular: "member",
+      person_term_plural: "members",
+    });
+    expect(toSettings(settingsRow(), OWNER, NOW)).toEqual(saved);
+    await writer.saveProfileSettings(profile({ draftDay: 9 }));
+    expect(toSettings(settingsRow(), OWNER, NOW).customPersonTerm).toEqual(members);
+  });
+
+  it("reads words the apps wouldn't accept as the built-in word", () => {
+    const row = (singular: string, plural: string) =>
+      toSettings(
+        {
+          owner_id: OWNER,
+          person_term: "client",
+          person_term_singular: singular,
+          person_term_plural: plural,
+        } as PracticeSettingsRow,
+        OWNER,
+        NOW,
+      );
+    expect(row("Type 1 patient", "Type 1 patients").customPersonTerm).toBeNull();
+    expect(row("member", "members").customPersonTerm).toEqual(members);
+  });
+
+  it("clears both words when a built-in term is picked again", async () => {
+    await writer.saveProfileSettings(profile({ customPersonTerm: members }));
+    await writer.saveProfileSettings(profile({ personTerm: "client", customPersonTerm: null }));
+    expect(settingsRow()).toMatchObject({
+      person_term: "client",
+      person_term_singular: null,
+      person_term_plural: null,
+    });
+  });
+
+  it("refuses an empty or overlong word and writes nothing", async () => {
+    await expect(
+      writer.saveProfileSettings(profile({ customPersonTerm: { singular: " ", plural: "x" } })),
+    ).rejects.toThrow("Type a word of up to 30 letters for one person and for more than one.");
+    await expect(
+      writer.completeOnboarding(
+        profile({ customPersonTerm: { singular: "member", plural: "m".repeat(31) } }),
+      ),
+    ).rejects.toThrow(WriteError);
+    expect(store.rows("practice_settings")).toEqual([]);
   });
 });
 

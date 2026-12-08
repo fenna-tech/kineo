@@ -1,4 +1,4 @@
-import { personWords, resolvedPersonTerm, syncDot, syncDotLabel, todoCounts } from "@kineo/shared";
+import { personWords, practiceWords, syncDot, syncDotLabel, todoCounts } from "@kineo/shared";
 import type { SyncDot } from "@kineo/shared";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -46,8 +46,7 @@ export function Sidebar() {
   const dot = syncDot(useSyncStatus(), usePendingChanges());
 
   const settings = data?.settings;
-  const personTerm = settings ? resolvedPersonTerm(settings) : "patient";
-  const words = personWords(personTerm);
+  const words = settings ? practiceWords(settings) : personWords("patient");
   const practiceName = data
     ? data.profile.clinicName.value.trim() || data.profile.fullName.value.trim()
     : "";

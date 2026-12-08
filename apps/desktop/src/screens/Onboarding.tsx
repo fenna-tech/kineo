@@ -10,10 +10,14 @@ import {
   localDateString,
   nextInvoiceNumber,
   patientFieldGroupSchema,
+  checkCustomPersonTerm,
+  choiceWords,
   personTermSchema,
   personWords,
   profileErrors,
   resolvedPersonTerm,
+  type CustomPersonTermInput,
+  type PersonWords,
   type BillingPayer,
   type InvoiceFrequency,
   type PatientFieldGroup,
@@ -27,6 +31,10 @@ import {
   FREQUENCIES,
 } from "@kineo/shared";
 import { useRef, useState, type ReactNode } from "react";
+import {
+  CustomPersonTermFields,
+  type CustomPersonTermErrors,
+} from "../components/CustomPersonTermFields";
 import { PendingButton } from "../components/PendingButton";
 import { notify } from "../components/Toasts";
 import { userMessage } from "../components/userMessage";
@@ -50,8 +58,8 @@ const PROFILE_ROWS: readonly { key: ProfileFieldKey; wide: boolean }[] = [
   { key: "address", wide: true },
 ];
 
-function payerDescription(payer: BillingPayer, term: PersonTerm): string {
-  const singular = personWords(term).singular;
+function payerDescription(payer: BillingPayer, words: PersonWords): string {
+  const singular = words.singular;
   if (payer === "patient") return `Billed to the ${singular}'s own address.`;
   if (payer === "family") return `Billed to the ${singular}'s family or power of attorney.`;
   if (payer === "funder") return "Health authority, VAC, insurer or another agency.";
@@ -87,6 +95,12 @@ export function Onboarding() {
   const { profile, settings, invoices, invoiceStyle } = usePracticeData();
   const [step, setStep] = useState(1);
   const [term, setTerm] = useState<PersonTerm>(resolvedPersonTerm(settings));
+  // The practice's own words while Other is picked; kept when switching away and back.
+  const [custom, setCustom] = useState<CustomPersonTermInput | null>(settings.customPersonTerm);
+  const [lastCustom, setLastCustom] = useState<CustomPersonTermInput>(
+    settings.customPersonTerm ?? { singular: "", plural: "" },
+  );
+  const [customErrors, setCustomErrors] = useState<CustomPersonTermErrors | null>(null);
   const [groups, setGroups] = useState<readonly PatientFieldGroup[]>(
     settings.patientFieldGroups ?? DEFAULT_FIELD_GROUPS,
   );
@@ -108,7 +122,30 @@ export function Onboarding() {
   const fileInput = useRef<HTMLInputElement>(null);
   const logoSrc = useLogoSrc(invoiceStyle.logoPath);
 
-  const words = personWords(term);
+  const words = choiceWords(term, custom);
+
+  function chooseTerm(next: PersonTerm | "other") {
+    setCustomErrors(null);
+    if (next === "other") {
+      setCustom(custom ?? lastCustom);
+      return;
+    }
+    if (custom !== null) setLastCustom(custom);
+    setCustom(null);
+    setTerm(next);
+  }
+
+  function continueFromWords() {
+    if (custom !== null) {
+      const checked = checkCustomPersonTerm(custom);
+      if (!checked.ok) {
+        setCustomErrors(checked);
+        return;
+      }
+      setCustom(checked.value);
+    }
+    go(2);
+  }
 
   function toggleGroup(group: PatientFieldGroup) {
     setGroups((current) =>
@@ -160,6 +197,7 @@ export function Onboarding() {
     try {
       await store.completeOnboarding({
         personTerm: term,
+        customPersonTerm: custom,
         patientFieldGroups: groups,
         billingPayers: payers,
         invoiceFrequency: frequency,
@@ -235,9 +273,10 @@ export function Onboarding() {
               <h2 id="onboarding-term" className="text-base font-semibold">
                 People are called
               </h2>
-              <div className="grid grid-cols-3 gap-3 max-[900px]:grid-cols-1">
-                {personTermSchema.options.map((option) => {
-                  const selected = option === term;
+              <div className="grid grid-cols-4 gap-3 max-[900px]:grid-cols-2">
+                {[...personTermSchema.options, "other" as const].map((option) => {
+                  const selected =
+                    option === "other" ? custom !== null : custom === null && option === term;
                   return (
                     <label
                       key={option}
@@ -248,14 +287,27 @@ export function Onboarding() {
                         name="person-term"
                         className="sr-only"
                         checked={selected}
-                        onChange={() => setTerm(option)}
+                        onChange={() => chooseTerm(option)}
                       />
                       <Check checked={selected} round />
-                      <span className="font-medium">{personWords(option).Plural}</span>
+                      <span className="font-medium">
+                        {option === "other" ? "Other" : personWords(option).Plural}
+                      </span>
                     </label>
                   );
                 })}
               </div>
+              {custom !== null ? (
+                <CustomPersonTermFields
+                  value={custom}
+                  errors={customErrors}
+                  autoFocus={custom.singular === ""}
+                  onChange={(next) => {
+                    setCustomErrors(null);
+                    setCustom(next);
+                  }}
+                />
+              ) : null}
             </fieldset>
             <fieldset className={CARD} aria-labelledby="onboarding-fields">
               <h2 id="onboarding-fields" className="text-base font-semibold">
@@ -284,7 +336,7 @@ export function Onboarding() {
             </fieldset>
             <Footer>
               <span />
-              <Button variant="primary" className="h-9" onPress={() => go(2)}>
+              <Button variant="primary" className="h-9" onPress={continueFromWords}>
                 Continue
               </Button>
             </Footer>
@@ -435,8 +487,8 @@ export function Onboarding() {
                       />
                       <Check checked={checked} round={false} />
                       <span className="flex flex-col">
-                        <span className="font-medium">{payerLabel(payer, term)}</span>
-                        <span className="text-xs text-muted">{payerDescription(payer, term)}</span>
+                        <span className="font-medium">{payerLabel(payer, custom ?? term)}</span>
+                        <span className="text-xs text-muted">{payerDescription(payer, words)}</span>
                       </span>
                     </label>
                   );

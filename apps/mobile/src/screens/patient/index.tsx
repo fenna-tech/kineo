@@ -5,11 +5,10 @@ import {
   invoiceTotals,
   noteExcerpt,
   noteWords,
-  personWords,
   resolvedFieldGroups,
-  resolvedPersonTerm,
   uninvoicedVisits,
   type Visit,
+  practiceWords,
 } from "@kineo/shared";
 import { Button } from "heroui-native";
 import { useToast } from "@/components/toast";
@@ -146,7 +145,7 @@ function PatientScreen({ patientId, today = new Date() }: { patientId: string; t
 
   const patient = patients.find((candidate) => candidate.id === patientId);
   const visitList = useMemo(() => patientVisits(visits, patientId), [visits, patientId]);
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const notes = noteWords();
 
   if (!patient) {
