@@ -5,13 +5,12 @@ import {
   homeGroups,
   invoiceTotals,
   lastVisit,
-  personWords,
   profileErrors,
   readyPatients,
   recentRows,
-  resolvedPersonTerm,
   searchPatients,
   type PersonWords,
+  practiceWords,
 } from "@kineo/shared";
 import { router } from "expo-router";
 import { Button, SearchField } from "heroui-native";
@@ -115,7 +114,7 @@ function ClockIcon() {
 function HomeScreen({ today = new Date() }: { today?: Date }) {
   const { patients, visits, invoices, lineItems, profile, priceItems, settings } =
     usePracticeData();
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const [query, setQuery] = useState("");
   const todayDate = localDate(today);
   const recent = useMemo(

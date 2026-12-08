@@ -2,8 +2,12 @@ import {
   MAX_PATIENT_CUSTOM_DETAILS,
   PATIENT_FIELD_CHOICES,
   patientFieldGroupSchema,
+  checkCustomPersonTerm,
+  choiceWords,
   personTermSchema,
   personWords,
+  type CustomPersonTermInput,
+  type PersonTerm,
   type InvoiceFrequency,
   type PatientFieldGroup,
   type PracticeCustomField,
@@ -17,6 +21,10 @@ import { randomUUID } from "expo-crypto";
 import { Button, TextField } from "heroui-native";
 import { useState } from "react";
 import { View } from "react-native";
+import {
+  CustomPersonTermFields,
+  type CustomPersonTermErrors,
+} from "@/components/custom-person-term-fields";
 import { ChoiceRow, GroupLabel, ListCard, SwitchRow } from "@/components/list-card";
 import { PendingButton } from "@/components/pending-button";
 import { Screen } from "@/components/screen";
@@ -53,7 +61,25 @@ function PracticeProfileScreen() {
   const isDirty = !samePracticeProfileDraft(draft, saved);
   const [saving, setSaving] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
-  const words = personWords(draft.personTerm);
+  const [termErrors, setTermErrors] = useState<CustomPersonTermErrors | null>(null);
+  // The practice's own words, kept when switching to a listed word and back.
+  const [lastCustom, setLastCustom] = useState<CustomPersonTermInput>(
+    saved.customPersonTerm ?? { singular: "", plural: "" },
+  );
+  const words = choiceWords(draft.personTerm, draft.customPersonTerm);
+
+  function chooseTerm(term: PersonTerm | "other") {
+    setTermErrors(null);
+    if (term === "other") {
+      setDraft((current) => ({
+        ...current,
+        customPersonTerm: current.customPersonTerm ?? lastCustom,
+      }));
+      return;
+    }
+    if (draft.customPersonTerm !== null) setLastCustom(draft.customPersonTerm);
+    setDraft((current) => ({ ...current, personTerm: term, customPersonTerm: null }));
+  }
 
   function toggleGroup(group: PatientFieldGroup, on: boolean) {
     setDraft((current) => {
@@ -79,6 +105,15 @@ function PracticeProfileScreen() {
 
   async function save() {
     if (saving || !isDirty) return;
+    let customPersonTerm = draft.customPersonTerm;
+    if (customPersonTerm !== null) {
+      const checked = checkCustomPersonTerm(customPersonTerm);
+      if (!checked.ok) {
+        setTermErrors(checked);
+        return;
+      }
+      customPersonTerm = checked.value;
+    }
     const customFields = draft.customFields.map((field) => ({
       ...field,
       label: field.label.trim(),
@@ -96,6 +131,7 @@ function PracticeProfileScreen() {
     try {
       const result = await writer.saveProfileSettings({
         personTerm: draft.personTerm,
+        customPersonTerm,
         patientFieldGroups: draft.fieldGroups,
         customFields,
         billingPayers: draft.billingPayers,
@@ -141,11 +177,30 @@ function PracticeProfileScreen() {
               key={term}
               first={index === 0}
               label={personWords(term).Plural}
-              selected={term === draft.personTerm}
-              onPress={() => setDraft((current) => ({ ...current, personTerm: term }))}
+              selected={draft.customPersonTerm === null && term === draft.personTerm}
+              onPress={() => chooseTerm(term)}
             />
           ))}
+          <ChoiceRow
+            label="Other"
+            caption="Type your own word"
+            selected={draft.customPersonTerm !== null}
+            onPress={() => chooseTerm("other")}
+          />
         </ListCard>
+        {draft.customPersonTerm !== null ? (
+          <View className="pt-3">
+            <CustomPersonTermFields
+              value={draft.customPersonTerm}
+              errors={termErrors}
+              autoFocus={draft.customPersonTerm.singular === ""}
+              onChange={(customPersonTerm) => {
+                setTermErrors(null);
+                setDraft((current) => ({ ...current, customPersonTerm }));
+              }}
+            />
+          </View>
+        ) : null}
       </View>
       <View className="gap-2">
         <GroupLabel>{`Fields on each ${words.singular}`}</GroupLabel>

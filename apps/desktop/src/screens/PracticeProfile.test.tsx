@@ -90,6 +90,37 @@ describe("Practice profile", () => {
     ).toBeTruthy();
   });
 
+  it("saves the practice's own word with Other, and goes back to a listed one", async () => {
+    const { user, store } = renderApp(PATH);
+    await user.click(screen.getByRole("radio", { name: "Other" }));
+    await user.click(save());
+    expect(await screen.findByText("Type the word for one person.")).toBeTruthy();
+    expect(store.getState().settings.customPersonTerm).toBeNull();
+
+    await user.type(screen.getByRole("textbox", { name: "For one person" }), "family");
+    expect(screen.getByRole("textbox", { name: "For more than one" })).toHaveProperty(
+      "value",
+      "families",
+    );
+    await user.click(save());
+    await screen.findByText("Practice profile saved");
+    expect(store.getState().settings.customPersonTerm).toEqual({
+      singular: "family",
+      plural: "families",
+    });
+    expect(
+      within(screen.getByRole("complementary", { name: "Sidebar" })).getByRole("link", {
+        name: "Families",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Fields on each family" })).toBeTruthy();
+
+    await user.click(screen.getByRole("radio", { name: "Residents" }));
+    await user.click(save());
+    await waitFor(() => expect(store.getState().settings.customPersonTerm).toBeNull());
+    expect(store.getState().settings.personTerm).toBe("resident");
+  });
+
   it("asks before the sidebar drops unsaved changes, and stays on Keep editing", async () => {
     const { user, router } = renderApp(PATH);
     await user.click(screen.getByRole("radio", { name: "Residents" }));

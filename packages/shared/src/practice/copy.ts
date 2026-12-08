@@ -3,9 +3,8 @@ import {
   invoiceFrequencySchema,
   type BillingPayer,
   type InvoiceFrequency,
-  type PersonTerm,
 } from "./profiles";
-import { personWords } from "./terms";
+import { personWords, type PersonNaming } from "./terms";
 
 export const FREQUENCY_LABELS: Record<InvoiceFrequency, string> = {
   per_visit: "Per visit",
@@ -17,7 +16,7 @@ export const FREQUENCIES: readonly InvoiceFrequency[] = invoiceFrequencySchema.o
 export const PAYERS: readonly BillingPayer[] = billingPayerSchema.options;
 
 /** The payer's checkbox label; "patient" reads as the practice's own word for the person. */
-export function payerLabel(payer: BillingPayer, term: PersonTerm): string {
+export function payerLabel(payer: BillingPayer, term: PersonNaming): string {
   if (payer === "patient") return personWords(term).Singular;
   if (payer === "family") return "Family or POA";
   if (payer === "funder") return "Agency or funder";

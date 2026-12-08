@@ -1,14 +1,13 @@
 import {
   emptyPatientInfo,
   patientDetailsErrors,
-  personWords,
   resolvedFieldGroups,
-  resolvedPersonTerm,
   withPracticeFields,
   withoutEmptyPracticeFields,
   withoutError,
   type PatientDetailsErrors,
   type PatientInfo,
+  practiceWords,
 } from "@kineo/shared";
 import { router } from "expo-router";
 import { FieldError, Input, type InputRef, Label, TextField } from "heroui-native";
@@ -32,7 +31,7 @@ const SAVE_FAILED = "This person couldn't be saved. Try again.";
 function NewPatientScreen({ name = "" }: { name?: string }) {
   const writer = usePracticeWriter();
   const { patients, settings } = usePracticeData();
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const { toast } = useToast();
   const [fullName, setFullName] = useState(() => name.trim());
   const [reason, setReason] = useState("");

@@ -399,6 +399,11 @@ export function toSettings(
     invoiceNumberStart: row?.invoice_number_start ?? 1,
     invoiceDateFormat: row?.invoice_date_format ?? DEFAULT_INVOICE_DATE_FORMAT,
     personTerm: row?.person_term ?? null,
+    // The server keeps both or neither (a check constraint).
+    customPersonTerm:
+      row?.person_term_singular && row?.person_term_plural
+        ? { singular: row.person_term_singular, plural: row.person_term_plural }
+        : null,
     patientFieldGroups: parseJson("practice_settings", row?.patient_field_groups, null),
     // The server stores snake_case keys inside the JSON.
     customFields: customFields.map((item: unknown) =>

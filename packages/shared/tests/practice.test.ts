@@ -8,8 +8,13 @@ import {
   noteTemplateSchema,
   noteTemplateSectionSchema,
   noteTemplateSectionsSchema,
+  checkCustomPersonTerm,
+  choiceWords,
   personCopy,
   personWords,
+  practiceWords,
+  suggestedPlural,
+  typedCustomPersonTerm,
   practiceSettingsSchema,
   patientFieldGroupSchema,
   patientSchema,
@@ -122,6 +127,115 @@ describe("person terms", () => {
       "Who are you seeing? Search clients, clients",
     );
     expect(personCopy("patient", "No placeholders")).toBe("No placeholders");
+    expect(personCopy({ singular: "member", plural: "members" }, "New {singular}")).toBe(
+      "New member",
+    );
+  });
+
+  it("uses the practice's own words in every case", () => {
+    expect(personWords({ singular: "Member", plural: "members" })).toEqual({
+      singular: "member",
+      plural: "members",
+      Singular: "Member",
+      Plural: "Members",
+    });
+    // Leading capitals of an abbreviation stay.
+    expect(personWords({ singular: "PSW client", plural: "PSW clients" }).plural).toBe(
+      "PSW clients",
+    );
+    expect(personWords({ singular: "élève", plural: "élèves" }).Plural).toBe("Élèves");
+  });
+
+  it("reads the practice's words from its settings", () => {
+    expect(practiceWords({ personTerm: null }).Plural).toBe("Patients");
+    expect(practiceWords({ personTerm: "client" }).Plural).toBe("Clients");
+    expect(
+      practiceWords({
+        personTerm: "resident",
+        customPersonTerm: { singular: "member", plural: "members" },
+      }).Plural,
+    ).toBe("Members");
+  });
+
+  it("suggests a plural", () => {
+    expect(suggestedPlural("member")).toBe("members");
+    expect(suggestedPlural(" family ")).toBe("families");
+    expect(suggestedPlural("boy")).toBe("boys");
+    expect(suggestedPlural("coach")).toBe("coaches");
+    expect(suggestedPlural("PSW")).toBe("PSWS");
+    expect(suggestedPlural("")).toBe("");
+  });
+
+  it("checks the practice's own words", () => {
+    expect(
+      checkCustomPersonTerm({ singular: "  care   recipient ", plural: "care recipients" }),
+    ).toEqual({ ok: true, value: { singular: "care recipient", plural: "care recipients" } });
+    expect(checkCustomPersonTerm({ singular: " ", plural: "members" })).toEqual({
+      ok: false,
+      singular: "Type the word for one person.",
+      plural: null,
+    });
+    expect(checkCustomPersonTerm({ singular: "member", plural: "x".repeat(31) })).toEqual({
+      ok: false,
+      singular: null,
+      plural: "Keep the word for more than one to 30 characters or fewer.",
+    });
+    expect(checkCustomPersonTerm({ singular: "{plural}", plural: "people 2" })).toMatchObject({
+      ok: false,
+    });
+    expect(checkCustomPersonTerm({ singular: "o'neill", plural: "Mr. & co" }).ok).toBe(false);
+    expect(checkCustomPersonTerm({ singular: "dad’s friend", plural: "well-wishers" }).ok).toBe(
+      true,
+    );
+  });
+
+  it("keeps the plural following the word for one until it's changed", () => {
+    let custom = { singular: "", plural: "" };
+    custom = typedCustomPersonTerm(custom, { singular: "m" });
+    custom = typedCustomPersonTerm(custom, { singular: "member" });
+    expect(custom).toEqual({ singular: "member", plural: "members" });
+    custom = typedCustomPersonTerm(custom, { plural: "the members" });
+    custom = typedCustomPersonTerm(custom, { singular: "a member" });
+    expect(custom).toEqual({ singular: "a member", plural: "the members" });
+    custom = typedCustomPersonTerm(custom, { plural: "" });
+    expect(typedCustomPersonTerm(custom, { singular: "child" }).plural).toBe("childs");
+  });
+
+  it("gives words for a choice still being made", () => {
+    expect(choiceWords("client", null).plural).toBe("clients");
+    expect(choiceWords("client", { singular: "", plural: "" }).plural).toBe("people");
+    expect(choiceWords("client", { singular: "member", plural: "members" }).Singular).toBe(
+      "Member",
+    );
+  });
+
+  it("only accepts tidy words in saved settings", () => {
+    const base = {
+      ownerId: "user_1",
+      defaultTaxRateBasisPoints: 0,
+      invoiceNumberFormat: {
+        order: ["prefix", "year", "month", "number"],
+        shown: { prefix: true, year: true, month: false },
+        separator: "-",
+        digits: 4,
+        prefix: "INV",
+      },
+      invoiceNumberStart: 1,
+      updatedAt: now,
+    };
+    expect(practiceSettingsSchema.parse(base).customPersonTerm).toBeNull();
+    expect(
+      practiceSettingsSchema.parse({
+        ...base,
+        customPersonTerm: { singular: " member ", plural: "members" },
+      }).customPersonTerm,
+    ).toEqual({ singular: "member", plural: "members" });
+    expect(
+      practiceSettingsSchema.safeParse({
+        ...base,
+        customPersonTerm: { singular: "", plural: "members" },
+      }).success,
+    ).toBe(false);
   });
 });
 
@@ -427,6 +541,7 @@ describe("model defaults", () => {
     });
     expect(settings).toMatchObject({
       personTerm: null,
+      customPersonTerm: null,
       patientFieldGroups: null,
       customFields: [],
       billingPayers: ["patient"],

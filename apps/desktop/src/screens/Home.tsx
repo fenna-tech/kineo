@@ -10,11 +10,10 @@ import {
   lastVisit,
   localDateString,
   formatWeekdayDayMonth,
-  personWords,
   profileErrors,
   recentRows,
-  resolvedPersonTerm,
   searchPatients,
+  practiceWords,
 } from "@kineo/shared";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
@@ -41,7 +40,7 @@ export function Home() {
   const searchRef = useRef<HTMLInputElement>(null);
   const { patients, visits, invoices, lineItems, profile, priceItems, settings } =
     usePracticeData();
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
 
   // The sidebar's search (or Ctrl/Cmd+K) lands here and focuses this field.
   useEffect(() => onPatientSearchFocusRequest(() => searchRef.current?.focus()), []);

@@ -301,10 +301,12 @@ export {
   DEFAULT_DRAFT_DAY,
   DEFAULT_FIELD_GROUPS,
   DEFAULT_PERSON_TERM,
+  MAX_CUSTOM_PERSON_WORD_LENGTH,
   MAX_DRAFT_DAY,
   MIN_DRAFT_DAY,
   PATIENT_FIELD_CHOICES,
   billingPayerSchema,
+  customPersonTermSchema,
   followPracticeFields,
   invoiceFrequencySchema,
   needsOnboarding,
@@ -316,11 +318,13 @@ export {
   resolvedFieldGroups,
   resolvedPersonTerm,
   samePracticeProfileDraft,
+  tidyPersonWord,
   withPracticeFields,
   withoutEmptyPracticeFields,
 } from "./practice/profiles";
 export type {
   BillingPayer,
+  CustomPersonTerm,
   PracticeProfileDraft,
   InvoiceFrequency,
   PatientFieldGroup,
@@ -328,9 +332,25 @@ export type {
   PracticeCustomField,
   ProfileSettingsInput,
 } from "./practice/profiles";
-export { noteWords, personCopy, personWords } from "./practice/terms";
+export {
+  checkCustomPersonTerm,
+  choiceWords,
+  noteWords,
+  personCopy,
+  personWords,
+  practiceNaming,
+  practiceWords,
+  suggestedPlural,
+  typedCustomPersonTerm,
+} from "./practice/terms";
 export { FREQUENCIES, FREQUENCY_LABELS, PAYERS, ordinal, payerLabel } from "./practice/copy";
-export type { NoteWords, PersonWords } from "./practice/terms";
+export type {
+  CustomPersonTermCheck,
+  CustomPersonTermInput,
+  NoteWords,
+  PersonNaming,
+  PersonWords,
+} from "./practice/terms";
 export {
   MAX_CONTACTS,
   MAX_MONTHLY_RATE_CENTS,

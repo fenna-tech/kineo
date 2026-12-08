@@ -83,6 +83,7 @@ import {
   type InvoiceFrequency,
   type PatientFieldGroup,
   type PersonTerm,
+  type CustomPersonTerm,
   type PracticeCustomField,
   type ProfileDetails,
   type VisitSections,
@@ -151,6 +152,8 @@ export interface StructuredNote {
 /** What a practice chooses about how it works (the practice profile). */
 export interface ProfileSettingsInput {
   personTerm: PersonTerm | null;
+  /** The practice's own word for one and several, which wins over personTerm; null clears it. Left as it is when not given. */
+  customPersonTerm?: CustomPersonTerm | null;
   patientFieldGroups: readonly PatientFieldGroup[] | null;
   /** Left as they are when not given. */
   customFields?: readonly PracticeCustomField[];
@@ -1228,13 +1231,17 @@ export class PracticeWriter {
               ? "Choose each patient field only once."
               : field === "customFields"
                 ? "Give each of your own fields its own name."
-                : "Choose one of the listed options.",
+                : field === "customPersonTerm"
+                  ? "Type a word of up to 30 letters for one person and for more than one."
+                  : "Choose one of the listed options.",
       );
     }
     const settings = parsed.data;
     if (input.customFields !== undefined) await this.followPracticeFields(tx, settings, now);
     await this.upsertOwnRow(tx, "practice_settings", {
       person_term: settings.personTerm,
+      person_term_singular: settings.customPersonTerm?.singular ?? null,
+      person_term_plural: settings.customPersonTerm?.plural ?? null,
       patient_field_groups:
         settings.patientFieldGroups === null ? null : JSON.stringify(settings.patientFieldGroups),
       custom_fields: JSON.stringify(

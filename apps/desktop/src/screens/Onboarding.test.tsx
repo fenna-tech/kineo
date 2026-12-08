@@ -144,6 +144,7 @@ describe("Onboarding steps", () => {
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
     expect(spy).toHaveBeenCalledWith({
       personTerm: "resident",
+      customPersonTerm: null,
       patientFieldGroups: ["room", "care_level"],
       billingPayers: ["patient", "family", "funder"],
       invoiceFrequency: "monthly",
@@ -154,6 +155,44 @@ describe("Onboarding steps", () => {
     ).toBeTruthy();
     expect(screen.queryByText(/Step \d of 3/)).toBeNull();
     expect(within(document.body).getByText("You're all set")).toBeTruthy();
+  });
+
+  it("takes the practice's own word with Other and uses it everywhere", async () => {
+    const demo = newAccount();
+    const { user, practice } = renderGate(demo);
+    const spy = vi.spyOn(practice, "completeOnboarding");
+    await user.click(screen.getByRole("radio", { name: "Other" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Type the word for one person.")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 3")).toBeTruthy();
+
+    await user.type(screen.getByRole("textbox", { name: "For one person" }), "Member");
+    expect(screen.getByRole("textbox", { name: "For more than one" })).toHaveProperty(
+      "value",
+      "Members",
+    );
+    expect(screen.getByRole("heading", { name: "Fields on each member" })).toBeTruthy();
+
+    // Switching away and back keeps what was typed.
+    await user.click(screen.getByRole("radio", { name: "Clients" }));
+    expect(screen.queryByRole("textbox", { name: "For one person" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Other" }));
+    expect(screen.getByRole("textbox", { name: "For one person" })).toHaveProperty(
+      "value",
+      "Member",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("checkbox", { name: /^Member/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Finish setup" }));
+
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect(spy.mock.calls[0]?.[0]).toMatchObject({
+      customPersonTerm: { singular: "Member", plural: "Members" },
+    });
+    await screen.findByRole("heading", { level: 1, name: "Who are you seeing?" });
+    expect(screen.getAllByText("Members").length).toBeGreaterThan(0);
   });
 
   it("shows an error and stays when finishing fails", async () => {

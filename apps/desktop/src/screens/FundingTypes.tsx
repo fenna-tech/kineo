@@ -5,9 +5,8 @@ import {
   fundingNotice,
   fundingTypeUsage,
   localDateString,
-  personWords,
-  resolvedPersonTerm,
   type FundingType,
+  practiceWords,
 } from "@kineo/shared";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
@@ -45,7 +44,7 @@ const cydbPath = "/settings/funding-types/new?preset=cydb";
 export function FundingTypes() {
   const navigate = useNavigate();
   const { fundingTypes, patientFundings, settings } = usePracticeData();
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const today = localDateString(new Date());
   const sorted = useMemo(
     () => fundingTypes.toSorted((a, b) => a.name.localeCompare(b.name)),

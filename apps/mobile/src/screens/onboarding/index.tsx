@@ -5,10 +5,13 @@ import {
   PATIENT_FIELD_CHOICES,
   PROFILE_FIELD_KEYS,
   patientFieldGroupSchema,
+  checkCustomPersonTerm,
+  choiceWords,
   personTermSchema,
   personWords,
   profileErrors,
   resolvedPersonTerm,
+  type CustomPersonTermInput,
   type BillingPayer,
   type InvoiceFrequency,
   type PatientFieldGroup,
@@ -25,6 +28,10 @@ import { BottomSheet, Button, Checkbox } from "heroui-native";
 import { useToast } from "@/components/toast";
 import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import {
+  CustomPersonTermFields,
+  type CustomPersonTermErrors,
+} from "@/components/custom-person-term-fields";
 import { ChoiceRow, GroupLabel, ListCard, SwitchRow } from "@/components/list-card";
 import { PendingButton } from "@/components/pending-button";
 import { ProfileFieldInputs } from "@/components/profile-fields";
@@ -198,6 +205,12 @@ export function Onboarding() {
   const { toast } = useToast();
   const [step, setStep] = useState(1);
   const [term, setTerm] = useState<PersonTerm>(resolvedPersonTerm(settings));
+  // The practice's own words while Other is picked; kept when switching away and back.
+  const [custom, setCustom] = useState<CustomPersonTermInput | null>(settings.customPersonTerm);
+  const [lastCustom, setLastCustom] = useState<CustomPersonTermInput>(
+    settings.customPersonTerm ?? { singular: "", plural: "" },
+  );
+  const [customErrors, setCustomErrors] = useState<CustomPersonTermErrors | null>(null);
   const [groups, setGroups] = useState<readonly PatientFieldGroup[]>(
     settings.patientFieldGroups ?? DEFAULT_FIELD_GROUPS,
   );
@@ -216,7 +229,7 @@ export function Onboarding() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const words = personWords(term);
+  const words = choiceWords(term, custom);
   const problems = new Map(
     profileErrors(fields).map((problem) => [problem.field, problem.message]),
   );
@@ -227,6 +240,29 @@ export function Onboarding() {
         option === group ? on : current.includes(option),
       ),
     );
+  }
+
+  function chooseTerm(next: PersonTerm | "other") {
+    setCustomErrors(null);
+    if (next === "other") {
+      setCustom(custom ?? lastCustom);
+      return;
+    }
+    if (custom !== null) setLastCustom(custom);
+    setCustom(null);
+    setTerm(next);
+  }
+
+  function continueFromWords() {
+    if (custom !== null) {
+      const checked = checkCustomPersonTerm(custom);
+      if (!checked.ok) {
+        setCustomErrors(checked);
+        return;
+      }
+      setCustom(checked.value);
+    }
+    go(2);
   }
 
   function go(next: number) {
@@ -277,6 +313,7 @@ export function Onboarding() {
     try {
       await store.completeOnboarding({
         personTerm: term,
+        customPersonTerm: custom,
         patientFieldGroups: groups,
         billingPayers: payers,
         invoiceFrequency: frequency,
@@ -299,7 +336,7 @@ export function Onboarding() {
         eyebrow={bars}
         title="Who do you see?"
         footer={
-          <Button className="min-h-11" onPress={() => go(2)}>
+          <Button className="min-h-11" onPress={continueFromWords}>
             Continue
           </Button>
         }
@@ -316,11 +353,30 @@ export function Onboarding() {
                 key={option}
                 first={index === 0}
                 label={personWords(option).Plural}
-                selected={option === term}
-                onPress={() => setTerm(option)}
+                selected={custom === null && option === term}
+                onPress={() => chooseTerm(option)}
               />
             ))}
+            <ChoiceRow
+              label="Other"
+              caption="Type your own word"
+              selected={custom !== null}
+              onPress={() => chooseTerm("other")}
+            />
           </ListCard>
+          {custom !== null ? (
+            <View className="pt-3">
+              <CustomPersonTermFields
+                value={custom}
+                errors={customErrors}
+                autoFocus={custom.singular === ""}
+                onChange={(next) => {
+                  setCustomErrors(null);
+                  setCustom(next);
+                }}
+              />
+            </View>
+          ) : null}
         </View>
         <View className="gap-2">
           <GroupLabel>{`Fields on each ${words.singular}`}</GroupLabel>
@@ -414,7 +470,7 @@ export function Onboarding() {
             return (
               <PayerRow
                 key={payer}
-                label={payerLabel(payer, term)}
+                label={payerLabel(payer, custom ?? term)}
                 checked={payers.includes(payer)}
                 last={index === PAYERS.length - 1}
                 onToggle={toggle}

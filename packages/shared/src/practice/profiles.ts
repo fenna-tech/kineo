@@ -28,6 +28,31 @@ export const billingPayerSchema = z.enum(["patient", "family", "funder", "facili
 export const invoiceFrequencySchema = z.enum(["per_visit", "monthly", "fortnightly"]);
 
 export type PersonTerm = z.infer<typeof personTermSchema>;
+
+export const MAX_CUSTOM_PERSON_WORD_LENGTH = 30;
+
+/** Letters (any language), then letters, spaces, hyphens, apostrophes or full stops. */
+const CUSTOM_PERSON_WORD = /^\p{L}[\p{L}\p{M} '’.-]*$/u;
+
+/** Trims and closes up runs of spaces, as the word is saved. */
+export function tidyPersonWord(value: string): string {
+  return value.normalize("NFC").trim().replace(/\s+/g, " ");
+}
+
+const customPersonWordSchema = z
+  .string()
+  .transform(tidyPersonWord)
+  .pipe(z.string().min(1).max(MAX_CUSTOM_PERSON_WORD_LENGTH).regex(CUSTOM_PERSON_WORD));
+
+/**
+ * The practice's own word for the people it sees, for one and for several
+ * ("member", "members"). When set it replaces the chosen personTerm.
+ */
+export const customPersonTermSchema = z.object({
+  singular: customPersonWordSchema,
+  plural: customPersonWordSchema,
+});
+export type CustomPersonTerm = z.infer<typeof customPersonTermSchema>;
 export type PatientFieldGroup = z.infer<typeof patientFieldGroupSchema>;
 export type BillingPayer = z.infer<typeof billingPayerSchema>;
 export type InvoiceFrequency = z.infer<typeof invoiceFrequencySchema>;
@@ -77,6 +102,7 @@ export const practiceCustomFieldsSchema = z
 
 export interface ProfileSettingsInput {
   readonly personTerm?: PersonTerm | null;
+  readonly customPersonTerm?: CustomPersonTerm | null;
   readonly patientFieldGroups?: readonly PatientFieldGroup[] | null;
   readonly customFields?: readonly PracticeCustomField[];
 }
@@ -159,6 +185,8 @@ export function needsOnboarding(input: {
 /** What the Practice profile settings page edits. Words and fields are always shown as chosen, never as "default". */
 export interface PracticeProfileDraft {
   personTerm: PersonTerm;
+  /** The practice's own word, when it picked Other; it wins over personTerm. */
+  customPersonTerm: CustomPersonTerm | null;
   fieldGroups: readonly PatientFieldGroup[];
   customFields: readonly PracticeCustomField[];
   billingPayers: readonly BillingPayer[];
@@ -175,6 +203,7 @@ export function practiceProfileDraftOf(
 ): PracticeProfileDraft {
   return {
     personTerm: resolvedPersonTerm(settings),
+    customPersonTerm: settings.customPersonTerm ?? null,
     // One-off details always show, so "custom" isn't a choice here.
     fieldGroups: resolvedFieldGroups(settings).filter((group) => group !== "custom"),
     customFields: settings.customFields,
@@ -194,6 +223,8 @@ export function samePracticeProfileDraft(
 ): boolean {
   return (
     a.personTerm === b.personTerm &&
+    a.customPersonTerm?.singular === b.customPersonTerm?.singular &&
+    a.customPersonTerm?.plural === b.customPersonTerm?.plural &&
     sameItems(a.fieldGroups, b.fieldGroups) &&
     JSON.stringify(a.customFields) === JSON.stringify(b.customFields) &&
     sameItems(a.billingPayers, b.billingPayers) &&

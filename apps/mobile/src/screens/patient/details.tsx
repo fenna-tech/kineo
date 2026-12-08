@@ -3,15 +3,14 @@ import {
   formatFundingPeriod,
   fundingEndedOn,
   endedFundingsFor,
-  personWords,
   resolvedFieldGroups,
-  resolvedPersonTerm,
   withPracticeFields,
   type FundingType,
   type Patient,
   type PatientFunding,
   type PracticeSettings,
   ageOn,
+  practiceWords,
 } from "@kineo/shared";
 import { Button } from "heroui-native";
 import type { ReactNode } from "react";
@@ -83,7 +82,7 @@ export function PatientDetails({
   const groups = resolvedFieldGroups(settings);
   // The practice's own fields show on everyone, empty until filled in.
   const customDetails = withPracticeFields(patient.customDetails, settings.customFields);
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const has = (group: (typeof groups)[number]) => groups.includes(group);
   const details = patient.profileDetails;
   const contacts = details.contacts ?? [];

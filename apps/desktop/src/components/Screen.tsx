@@ -1,5 +1,5 @@
 import { ArrowLeft } from "@gravity-ui/icons";
-import { personWords, resolvedPersonTerm } from "@kineo/shared";
+import { personWords, practiceWords } from "@kineo/shared";
 import { useCallback, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useOptionalPracticeData } from "../data/PracticeStoreProvider";
@@ -124,7 +124,7 @@ function BackLink({ onBack }: { onBack?: (() => void) | undefined }) {
   const goBack = useGoBack();
   const { pathname } = useLocation();
   const data = useOptionalPracticeData();
-  const patients = personWords(data ? resolvedPersonTerm(data.settings) : "patient").Plural;
+  const patients = (data ? practiceWords(data.settings) : personWords("patient")).Plural;
   const parent = parentLabel(pathname, patients);
 
   return (

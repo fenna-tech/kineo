@@ -2,14 +2,13 @@ import { Button, FieldError, Input, Label, TextField } from "@heroui/react";
 import {
   emptyPatientInfo,
   patientDetailsErrors,
-  personWords,
   resolvedFieldGroups,
-  resolvedPersonTerm,
   withPracticeFields,
   withoutEmptyPracticeFields,
   withoutError,
   type PatientDetailsErrors,
   type PatientInfo,
+  practiceWords,
 } from "@kineo/shared";
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -50,7 +49,7 @@ export function NewPatient() {
   const store = useStore();
   const { settings } = usePracticeData();
   const groups = resolvedFieldGroups(settings);
-  const person = personWords(resolvedPersonTerm(settings)).singular;
+  const person = practiceWords(settings).singular;
   // As in the data layer: email and phone are needed only while those fields are shown.
   const required = groups.includes("contact");
   const navigate = useNavigate();

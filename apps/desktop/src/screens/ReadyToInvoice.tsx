@@ -6,10 +6,9 @@ import {
   formatDayMonth,
   lineTotalCents,
   localDateString,
-  personWords,
   readyPatients,
-  resolvedPersonTerm,
   uninvoicedVisitsFor,
+  practiceWords,
 } from "@kineo/shared";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
@@ -27,7 +26,7 @@ export function ReadyToInvoice() {
   const navigate = useNavigate();
   const { patients, visits, visitItems, patientFundings, fundingTypes, settings } =
     usePracticeData();
-  const words = personWords(resolvedPersonTerm(settings));
+  const words = practiceWords(settings);
   const today = localDateString(new Date());
 
   const rows = useMemo(
