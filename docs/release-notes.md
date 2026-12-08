@@ -27,6 +27,19 @@ Edit the body with `gh release edit <tag> --notes-file <file>`. Don't change the
 
 ## Unreleased
 
+## 0.1.6
+
+### New
+
+- **Your own word for people.** If Patients, Residents and Clients don't fit, pick Other in account setup or Settings › Practice profile and type your own, like member and members. The app uses it everywhere it names the people you see.
+
+### Improved
+
+- On desktop, Funding types now lives in Settings only, instead of also having its own place in the sidebar.
+- On the phone, the Patients tab now uses your practice's word.
+
+## 0.1.5
+
 ### New
 
 - **Note suggestions.** On desktop, Settings has a new Note suggestions page. Download the suggestion model once, then turn suggestions on to get the rest of a sentence offered as you write. Everything stays on your computer.
