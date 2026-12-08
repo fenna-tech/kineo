@@ -126,8 +126,7 @@ Tauri, 1440 reference width, 1024 minimum.
   - Patients
   - Invoices
   - Ready to invoice, with a count
-  - Funding
-  - At the bottom: Settings
+  - At the bottom: Settings (funding types are a page in Settings)
   - Sync status: a small dot by the practice name, shown only while changes haven't synced or the app is offline (muted while syncing, amber offline, red when changes are refused), and gone once everything has synced
 - **Content:** list-detail.
   - Tables have a toolbar of tabs and filters.

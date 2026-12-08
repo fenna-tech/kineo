@@ -12,7 +12,7 @@ import {
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
 import { FundingChip } from "../components/FundingChip";
-import { Screen } from "../components/Screen";
+import { SettingsScreen } from "../components/SettingsScreen";
 import { usePracticeData } from "../data/PracticeStoreProvider";
 
 /** "Recipient name · first lines of the address", or "Recipient not set". */
@@ -60,9 +60,9 @@ export function FundingTypes() {
   };
 
   return (
-    <Screen
+    <SettingsScreen
       wide
-      title="Funding"
+      title="Funding types"
       subtitle={`Who pays for some of your ${words.plural}. Each type sets the recipient and the details invoices need.`}
       action={
         <Button
@@ -153,6 +153,6 @@ export function FundingTypes() {
           change everything.
         </p>
       </section>
-    </Screen>
+    </SettingsScreen>
   );
 }

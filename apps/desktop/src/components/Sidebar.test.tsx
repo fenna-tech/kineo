@@ -15,7 +15,7 @@ function mainNav() {
 }
 
 describe("sidebar", () => {
-  it("lists Home, Patients, Invoices, Ready to invoice and Funding, then Settings", () => {
+  it("lists Home, Patients, Invoices and Ready to invoice, then Settings", () => {
     renderApp();
     expect(
       mainNav()
@@ -26,7 +26,6 @@ describe("sidebar", () => {
       "Patients",
       expect.stringMatching(/^Invoices$/),
       expect.stringMatching(/^Ready to invoice/),
-      "Funding",
     ]);
     const sidebar = within(screen.getByRole("complementary", { name: "Sidebar" }));
     expect(sidebar.getByRole("link", { name: "Settings" })).toBeTruthy();
@@ -47,7 +46,6 @@ describe("sidebar", () => {
     ["/patients/new", "Patients"],
     ["/invoices", "Invoices"],
     ["/ready-to-invoice", /^Ready to invoice/],
-    ["/settings/funding-types", "Funding"],
   ] as const)("marks the current place on %s", (path, name) => {
     renderApp(path);
     const current = mainNav()
@@ -57,15 +55,20 @@ describe("sidebar", () => {
     expect(current[0]).toBe(mainNav().getByRole("link", { name }));
   });
 
-  it("marks Settings, and not Funding, on a settings screen", () => {
-    renderApp("/settings/profile");
-    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe(
-      "page",
-    );
-    expect(
-      mainNav().getByRole("link", { name: "Funding" }).getAttribute("aria-current"),
-    ).toBeNull();
-  });
+  it.each(["/settings/profile", "/settings/funding-types", "/settings/funding-types/new"])(
+    "marks Settings on %s",
+    (path) => {
+      renderApp(path);
+      expect(screen.getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe(
+        "page",
+      );
+      expect(
+        mainNav()
+          .getAllByRole("link")
+          .filter((link) => link.getAttribute("aria-current") === "page"),
+      ).toHaveLength(0);
+    },
+  );
 
   it("calls the people residents when the practice chose that word", () => {
     const state = createDemoPractice();
@@ -94,14 +97,12 @@ describe("sidebar", () => {
     expect(router.state.location.pathname).toBe("/invoices");
     await user.click(mainNav().getByRole("link", { name: /^Ready to invoice/ }));
     expect(router.state.location.pathname).toBe("/ready-to-invoice");
-    await user.click(mainNav().getByRole("link", { name: "Funding" }));
-    expect(router.state.location.pathname).toBe("/settings/funding-types");
     await user.click(mainNav().getByRole("link", { name: "Patients" }));
     expect(router.state.location.pathname).toBe("/patients");
   });
 
   it("opens Settings on its first page, with no back link", async () => {
-    const { user, router } = renderApp("/settings/funding-types");
+    const { user, router } = renderApp("/invoices");
     await user.click(screen.getByRole("link", { name: "Settings" }));
     expect(router.state.location.pathname).toBe("/settings/practice");
     expect(screen.getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe(

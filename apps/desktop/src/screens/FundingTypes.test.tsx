@@ -19,9 +19,9 @@ afterEach(() => {
 });
 
 describe("Funding types", () => {
-  it("has the Funding heading, its subtitle and the one primary button", () => {
+  it("has the Funding types heading, its subtitle and the one primary button", () => {
     renderApp("/settings/funding-types");
-    expect(screen.getByRole("heading", { level: 1, name: "Funding" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Funding types" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "New funding type" })).toBeTruthy();
     expect(
       screen.getByText(
@@ -30,10 +30,17 @@ describe("Funding types", () => {
     ).toBeTruthy();
   });
 
-  it("marks Funding as the current place in the sidebar", () => {
+  it("sits in Settings, marked in the settings nav and the sidebar", () => {
     renderApp("/settings/funding-types");
-    const nav = within(screen.getByRole("navigation", { name: "Main" }));
-    expect(nav.getByRole("link", { name: "Funding" }).getAttribute("aria-current")).toBe("page");
+    const settingsNav = within(screen.getByRole("navigation", { name: "Settings sections" }));
+    expect(
+      settingsNav.getByRole("link", { name: "Funding types" }).getAttribute("aria-current"),
+    ).toBe("page");
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    const mainNav = within(screen.getByRole("navigation", { name: "Main" }));
+    expect(mainNav.queryByRole("link", { name: "Funding" })).toBeNull();
   });
 
   it("lists each type with its recipient, details and how many patients use it", () => {

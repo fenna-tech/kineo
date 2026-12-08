@@ -13,7 +13,7 @@ interface SettingsSection {
   paths: readonly string[];
 }
 
-/** The settings nav, in order. Funding types is a link to its own screens. */
+/** The settings nav, in order. */
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { label: "Practice profile", to: "/settings/practice", paths: ["/settings/practice"] },
   { label: "Your profile", to: "/settings/profile", paths: ["/settings/profile"] },
@@ -30,7 +30,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     to: "/settings/note-suggestions",
     paths: ["/settings/note-suggestions"],
   },
-  { label: "Funding types", to: "/settings/funding-types", paths: [] },
+  { label: "Funding types", to: "/settings/funding-types", paths: ["/settings/funding-types"] },
   { label: "Appearance and account", to: "/settings/account", paths: ["/settings/account"] },
 ];
 
