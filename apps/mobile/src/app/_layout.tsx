@@ -10,7 +10,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/ibm-plex-sans";
 import { Sora_600SemiBold } from "@expo-google-fonts/sora";
-import { syncDot, syncDotLabel, type SyncDot } from "@kineo/shared";
+import { personWords, practiceWords, syncDot, syncDotLabel, type SyncDot } from "@kineo/shared";
 import { nativeFontFaces } from "@kineo/tokens";
 import { WORDMARK_FONT } from "@/components/wordmark";
 import { SyncStreamConnectionMethod } from "@powersync/react-native";
@@ -33,7 +33,7 @@ import { AuthProvider, savedSession } from "@/auth/auth-provider";
 import { SignUpProfileName } from "@/auth/sign-up-profile-name";
 import { signOut } from "@/auth/sign-out";
 import { createLocalPractice } from "@/data/local-practice";
-import { PracticeDataProvider } from "@/data/practice-data";
+import { PracticeDataProvider, usePracticeDataIfReady } from "@/data/practice-data";
 import { LogoProvider } from "@/invoice/logo-context";
 import { clearLogoFiles } from "@/invoice/logo-files";
 import { OnboardingGate } from "@/screens/onboarding/gate";
@@ -76,15 +76,19 @@ const PLEX = {
 };
 
 /**
- * The bottom tab bar (design brief: Home, Patients, Invoices, Settings). The active tab is
- * the teal accent. A quiet dot on Settings shows while changes haven't synced or the
- * phone is offline, and is gone once everything has synced.
+ * The bottom tab bar (design brief: Home, Patients, Invoices, Settings). Patients is in
+ * the practice's word (Residents, Clients, or its own), and says Patients until the
+ * settings have loaded. The active tab is the teal accent. A quiet dot on Settings shows
+ * while changes haven't synced or the phone is offline, and is gone once everything has
+ * synced.
  */
 function AppTabs() {
   // Undo toasts go when you leave the screen they were shown on.
   useToastScreen(usePathname());
   const colors = useThemeColors();
   const statusTags = useThemeStatusTags();
+  const data = usePracticeDataIfReady();
+  const people = (data ? practiceWords(data.settings) : personWords("patient")).Plural;
   const dot = syncDot(useSyncStatus(), usePendingChanges());
   const dotColors: Record<SyncDot, string> = {
     pending: colors.mutedText,
@@ -116,7 +120,7 @@ function AppTabs() {
           sf={{ default: "person.2", selected: "person.2.fill" }}
           md="group"
         />
-        <NativeTabs.Trigger.Label>Patients</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{people}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(invoices)" disableAutomaticContentInsets={OWN_SPACING}>
         <NativeTabs.Trigger.Icon
