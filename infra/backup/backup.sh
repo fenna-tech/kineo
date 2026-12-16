@@ -89,11 +89,14 @@ mv "$work" "$final"
 trap - EXIT
 echo "Backup written: $final"
 
-# Keep the newest $keep backups.
-mapfile -t old < <(find "$backup_dir" -maxdepth 1 -type d -name 'kineo-*' | sort -r | tail -n +"$((keep + 1))")
-for dir in "${old[@]}"; do
-  rm -rf "$dir"
-  echo "Removed old backup: $dir"
+# Keep the newest $keep backups. Only finished backup folders (kineo-<UTC time>)
+# count: -mindepth 1 and the exact name keep the backup folder itself, which may be
+# called kineo-something, from ever being picked.
+mapfile -t old < <(find "$backup_dir" -mindepth 1 -maxdepth 1 -type d -name 'kineo-*' -printf '%f\n' |
+  grep -E '^kineo-[0-9]{8}T[0-9]{6}Z$' | sort -r | tail -n +"$((keep + 1))" || true)
+for name in "${old[@]}"; do
+  rm -rf "${backup_dir:?}/$name"
+  echo "Removed old backup: $backup_dir/$name"
 done
 
 # Copy offsite (Oracle Cloud Object Storage, Canada) when it's set up. If that
