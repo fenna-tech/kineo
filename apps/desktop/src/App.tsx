@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { RouterProvider } from "react-router";
 import { SignUpProfileName } from "./auth/SignUpProfileName";
 import { ToastHost } from "./components/Toasts";
+import { UpdatePrompt } from "./components/UpdatePrompt";
 import { useStore } from "./data/PracticeStoreProvider";
 import { appRouter } from "./router";
 import { Onboarding } from "./screens/Onboarding";
@@ -27,6 +28,7 @@ export default function App() {
       {onboarding ? <Onboarding /> : <RouterProvider router={appRouter} />}
       <SignUpProfileName />
       <ToastHost />
+      <UpdatePrompt />
     </>
   );
 }
