@@ -1,6 +1,6 @@
 ---
 title: Terms of use
-last_updated: 2026-11-13
+last_updated: 2026-12-16
 status: production
 ---
 
@@ -78,7 +78,7 @@ Nothing in these terms limits liability that the law doesn't allow us to limit.
 
 ## Ending your account
 
-- **You** can close your account at any time by emailing [support@fenna.tech](mailto:support@fenna.tech). We'll delete your practice 90 days later, as our [Privacy policy](/privacy/) describes. Ask for a copy before then if you need one.
+- **You** can close your account at any time, in the app (Settings › Delete account) or by emailing [support@fenna.tech](mailto:support@fenna.tech). We'll delete your practice 90 days later, as our [Privacy policy](/privacy/) describes. Ask for a copy before then if you need one.
 - **We** may suspend or close your account if you seriously or repeatedly break these terms, or to protect other people or the service. Unless the law or safety prevents it, we'll tell you first and give you a chance to take a copy of your practice.
 - If we ever stop offering Kineō, we'll give you at least 60 days' notice and a way to take a copy of your practice.
 

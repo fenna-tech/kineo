@@ -56,7 +56,7 @@ export function LegalFooter() {
             openMailto(accountRequestMailto("Kineō", version ?? ""));
           }}
         >
-          Close account or get your data
+          Get a copy of your data
         </a>
       </nav>
       {version ? <p className="text-xs text-muted">Kineō {version}</p> : null}

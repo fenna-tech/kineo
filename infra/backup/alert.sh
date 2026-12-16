@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tells you when the nightly backup fails. kineo-backup.service runs this through
 # kineo-backup-alert.service (OnFailure=) whenever a backup or offsite upload fails.
-# By hand:
+# kineo-account-deletion.service runs it the same way, with --account-deletion, when
+# an account deletion run fails. By hand:
 #   infra/backup/alert.sh --test    send a test message, to check the setup
 #
 # Sends a short message to BACKUP_ALERT_URL in kineo.env:
@@ -31,6 +32,13 @@ fi
 command -v curl >/dev/null 2>&1 || fail "curl isn't installed."
 
 host="$(hostname)"
+# What failed: the backup (the default) or the account deletion job.
+unit=kineo-backup
+what="backup"
+if [[ "${1:-}" == --account-deletion ]]; then
+  unit=kineo-account-deletion
+  what="account deletion"
+fi
 when="$(date '+%Y-%m-%d %H:%M %Z')"
 if [[ "${1:-}" == --test ]]; then
   title="Kineō backup alert test"
@@ -41,15 +49,15 @@ else
   if [[ -n "${MONITOR_INVOCATION_ID:-}" ]]; then
     log="$(journalctl --no-pager -o cat _SYSTEMD_INVOCATION_ID="$MONITOR_INVOCATION_ID" 2>/dev/null || true)"
   else
-    log="$(journalctl --no-pager -o cat -n 30 -u kineo-backup.service 2>/dev/null || true)"
+    log="$(journalctl --no-pager -o cat -n 30 -u "$unit.service" 2>/dev/null || true)"
   fi
   reason="$(grep -i 'failed:' <<<"$log" | tail -n 1 || true)"
   [[ -n "$reason" ]] || reason="$(grep -v '^[[:space:]]*$' <<<"$log" | tail -n 1 || true)"
   reason="${reason:0:300}"
-  title="Kineō backup failed"
-  body="The nightly backup on $host failed at $when.
+  title="Kineō $what failed"
+  body="The $what run on $host failed at $when.
 ${reason:+Reason: $reason
-}Details: sudo journalctl -u kineo-backup -n 50"
+}Details: sudo journalctl -u $unit -n 50"
 fi
 
 if [[ "$url" == https://hooks.slack.com/* ]]; then

@@ -18,12 +18,13 @@ export function feedbackMailto(appName: string, version: string): string {
 }
 
 /**
- * A mailto link for account deletion or data export requests.
+ * A mailto link for asking for a copy of the practice's data. (Accounts are deleted in
+ * the apps: Settings › Delete account.)
  */
 export function accountRequestMailto(appName: string, version: string): string {
   const subject = encodeURIComponent(`${appName} account request`);
   const body = encodeURIComponent(
-    `\n\nTell us if you'd like to close your account or get a copy of your data.\n\n—\n${appName} ${version}`,
+    `\n\nTell us if you'd like a copy of your data.\n\n—\n${appName} ${version}`,
   );
   return `mailto:${FEEDBACK_EMAIL}?subject=${subject}&body=${body}`;
 }

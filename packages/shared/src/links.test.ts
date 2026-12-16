@@ -33,11 +33,11 @@ describe("feedbackMailto", () => {
 });
 
 describe("accountRequestMailto", () => {
-  it("addresses support with an account request subject and instructional body", () => {
+  it("addresses support with an account request subject and a data copy body", () => {
     expect(FEEDBACK_EMAIL).toBe("support@fenna.tech");
     const expectedSubject = encodeURIComponent("Kineō account request");
     const expectedBody = encodeURIComponent(
-      "\n\nTell us if you'd like to close your account or get a copy of your data.\n\n—\nKineō 0.1.0",
+      "\n\nTell us if you'd like a copy of your data.\n\n—\nKineō 0.1.0",
     );
     expect(accountRequestMailto("Kineō", "0.1.0")).toBe(
       `mailto:${FEEDBACK_EMAIL}?subject=${expectedSubject}&body=${expectedBody}`,
@@ -50,7 +50,7 @@ describe("accountRequestMailto", () => {
     expect(url.pathname).toBe("support@fenna.tech");
     expect(url.searchParams.get("subject")).toBe("Kineō account request");
     expect(url.searchParams.get("body")).toBe(
-      "\n\nTell us if you'd like to close your account or get a copy of your data.\n\n—\nKineō 2.3.4-beta",
+      "\n\nTell us if you'd like a copy of your data.\n\n—\nKineō 2.3.4-beta",
     );
   });
 
@@ -60,7 +60,7 @@ describe("accountRequestMailto", () => {
     const parsed = new URL(url);
     expect(parsed.searchParams.get("subject")).toBe("A&B account request");
     expect(parsed.searchParams.get("body")).toBe(
-      "\n\nTell us if you'd like to close your account or get a copy of your data.\n\n—\nA&B 1 2",
+      "\n\nTell us if you'd like a copy of your data.\n\n—\nA&B 1 2",
     );
   });
 

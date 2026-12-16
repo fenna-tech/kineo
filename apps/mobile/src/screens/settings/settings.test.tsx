@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Alert, Linking, type AlertButton } from "react-native";
-import { accountRequestMailto, feedbackMailto, LEGAL_LINKS } from "@kineo/shared";
+import {
+  accountRequestMailto,
+  feedbackMailto,
+  AccountDeletionError,
+  LEGAL_LINKS,
+  type CallAccountRpc,
+} from "@kineo/shared";
 import { AccountContext, type Account } from "@/auth/account";
 import type { SignOutResult } from "@/auth/sign-out";
 import { renderScreen, TEST_NOW, TEST_OWNER } from "@/test/render-screen";
@@ -102,7 +108,7 @@ describe("Settings", () => {
       "Note templates",
       "Appearance",
       "Send feedback",
-      "Close account or get your data",
+      "Get a copy of your data",
     ]);
     // Funding types and invoice style are desktop only: plain rows, not pages.
     expect(
@@ -169,10 +175,11 @@ function deferred<T>() {
 
 describe("Settings account", () => {
   const signOut = jest.fn<(options?: { discardUnsynced?: boolean }) => Promise<SignOutResult>>();
+  const callAccountRpc = jest.fn<CallAccountRpc>();
   const alert = jest.spyOn(Alert, "alert");
 
   async function show(email: string | null = "sam@example.com") {
-    const account: Account = { email, signOut };
+    const account: Account = { email, signOut, callAccountRpc };
     await renderScreen(
       <AccountContext.Provider value={account}>
         <Settings />
@@ -270,6 +277,72 @@ describe("Settings account", () => {
   });
 });
 
+describe("Settings delete account", () => {
+  const signOut = jest.fn<(options?: { discardUnsynced?: boolean }) => Promise<SignOutResult>>();
+  const callAccountRpc = jest.fn<CallAccountRpc>();
+  const alert = jest.spyOn(Alert, "alert");
+  const buttons = (): AlertButton[] => alert.mock.calls.at(-1)?.[2] ?? [];
+  const DELETE_ON = "2027-03-16T20:00:00.000Z";
+
+  async function show() {
+    const account: Account = { email: "sam@example.com", signOut, callAccountRpc };
+    await renderScreen(
+      <AccountContext.Provider value={account}>
+        <Settings />
+      </AccountContext.Provider>,
+    );
+  }
+
+  it("asks first, keeping the account by default, and names the date and the records rule", async () => {
+    await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0]?.[0]).toBe("Delete your account?");
+    expect(alert.mock.calls[0]?.[1]).toMatch(/deleted from our server on \d{1,2} \w{3} \d{4}\./);
+    expect(alert.mock.calls[0]?.[1]).toContain("support@fenna.tech");
+    expect(buttons().map((button) => [button.text, button.style])).toEqual([
+      ["Keep account", "cancel"],
+      ["Delete account", "destructive"],
+    ]);
+    expect(buttons()[0]?.isPreferred).toBe(true);
+    expect(callAccountRpc).not.toHaveBeenCalled();
+  });
+
+  it("asks the server, then signs out and clears this phone", async () => {
+    callAccountRpc.mockResolvedValue(DELETE_ON);
+    signOut.mockResolvedValue("signed-out");
+    await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    buttons()[1]?.onPress?.();
+    await waitFor(() => expect(signOut).toHaveBeenCalledWith({ discardUnsynced: true }));
+    expect(callAccountRpc).toHaveBeenCalledWith("request_account_deletion");
+    expect(
+      (await screen.findAllByText(/^Your account will be deleted on \d{1,2} Mar 2027\.$/)).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("stays signed in and says why when the server can't be reached", async () => {
+    callAccountRpc.mockRejectedValue(
+      new AccountDeletionError(
+        "Couldn't reach the server. Check your internet connection and try again.",
+        true,
+      ),
+    );
+    await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    buttons()[1]?.onPress?.();
+    expect(
+      (
+        await screen.findAllByText(
+          "Couldn't reach the server. Check your internet connection and try again.",
+        )
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(signOut).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Delete account" })).toBeTruthy();
+  });
+});
+
 describe("Settings feedback and legal", () => {
   const openURL = jest.spyOn(Linking, "openURL");
 
@@ -292,9 +365,9 @@ describe("Settings feedback and legal", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("opens an email to support from Close account or get your data", async () => {
+  it("opens an email to support from Get a copy of your data", async () => {
     await renderScreen(<Settings />);
-    await fireEvent.press(screen.getByRole("button", { name: "Close account or get your data" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Get a copy of your data" }));
     await waitFor(() =>
       expect(openURL).toHaveBeenCalledWith(accountRequestMailto("Kineō", "1.2.3")),
     );
@@ -304,20 +377,18 @@ describe("Settings feedback and legal", () => {
     expect(parsed.pathname).toBe("support@fenna.tech");
     expect(parsed.searchParams.get("subject")).toBe("Kineō account request");
     expect(parsed.searchParams.get("body")).toBe(
-      "\n\nTell us if you'd like to close your account or get a copy of your data.\n\n—\nKineō 1.2.3",
+      "\n\nTell us if you'd like a copy of your data.\n\n—\nKineō 1.2.3",
     );
     // Ensure no patient details leaked into the mailto URL
     expect(calledUrl).not.toContain("Jordan Example");
     expect(calledUrl).not.toContain("Dana Reid");
   });
 
-  it("says where to email when opening Close account or get your data throws", async () => {
+  it("says where to email when opening Get a copy of your data throws", async () => {
     openURL.mockRejectedValue(new Error("no mail app"));
     await renderScreen(<Settings />);
-    await fireEvent.press(screen.getByRole("button", { name: "Close account or get your data" }));
-    const toasts = await screen.findAllByText(
-      "Email support@fenna.tech to close your account or get a copy of your data.",
-    );
+    await fireEvent.press(screen.getByRole("button", { name: "Get a copy of your data" }));
+    const toasts = await screen.findAllByText("Email support@fenna.tech for a copy of your data.");
     expect(toasts.length).toBeGreaterThan(0);
     // Ensure error toast message contains no patient PII
     expect(toasts[0]?.props.children).not.toContain("Dana Reid");

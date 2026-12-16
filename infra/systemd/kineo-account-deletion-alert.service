@@ -1,0 +1,12 @@
+# Sends an "account deletion failed" message (infra/backup/alert.sh). Started by
+# kineo-account-deletion.service's OnFailure= when a run fails.
+# Installed by infra/systemd/install.sh, which fills in @KINEO_ROOT@.
+
+[Unit]
+Description=Kineō account deletion failure alert
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=@KINEO_ROOT@/infra/backup/alert.sh --account-deletion

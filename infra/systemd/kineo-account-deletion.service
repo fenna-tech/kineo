@@ -1,0 +1,18 @@
+# Deletes the accounts whose 90 days are up (infra/account-deletion/delete-due.sh).
+# Started hourly by kineo-account-deletion.timer; run it now with:
+#   sudo systemctl start kineo-account-deletion
+# Installed by infra/systemd/install.sh, which fills in @KINEO_ROOT@.
+
+[Unit]
+Description=Kineō account deletion
+Requires=docker.service
+After=docker.service kineo.service
+# Removing the Clerk user needs the network.
+Wants=network-online.target
+After=network-online.target
+# If a deletion fails, send an alert (infra/backup/alert.sh --account-deletion).
+OnFailure=kineo-account-deletion-alert.service
+
+[Service]
+Type=oneshot
+ExecStart=@KINEO_ROOT@/infra/account-deletion/delete-due.sh

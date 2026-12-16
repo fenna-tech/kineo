@@ -1,6 +1,7 @@
 use tauri::Manager;
 use tauri_plugin_deep_link::DeepLinkExt;
 
+mod account;
 mod browser;
 mod clerk_http;
 mod focus;
@@ -58,6 +59,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            account::account_rpc,
             clerk_http::clerk_request,
             session_store::session_token_load,
             session_store::session_token_save,

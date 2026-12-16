@@ -1,6 +1,12 @@
 import {
+  ACCOUNT_DELETION_FAILED,
+  AccountDeletionError,
   accountRequestMailto,
   appearanceSummary,
+  deleteAccountConfirmation,
+  expectedDeletionDate,
+  formatDeletionDate,
+  requestAccountDeletion,
   FEEDBACK_EMAIL,
   feedbackMailto,
   fundingTypesSummary,
@@ -30,7 +36,7 @@ import { colorSchemeOf } from "@/theme/color-scheme";
 /**
  * Settings (Figma "M / Settings"): the practice's pages with what each holds now (and
  * what's missing), then this phone's Appearance and the desktop-only Invoice style,
- * who's signed in with Sign out, and the quiet links at the bottom.
+ * who's signed in with Sign out and Delete account, and the quiet links at the bottom.
  */
 export function Settings() {
   return (
@@ -105,13 +111,17 @@ function SettingsScreen() {
   );
 }
 
-/** Below the settings: who's signed in, and a quiet Sign out. Hidden outside a signed-in session. */
+/**
+ * Below the settings: who's signed in, a quiet Sign out, and Delete account (Figma
+ * "M / Settings · Delete account"). Hidden outside a signed-in session.
+ */
 function AccountSection() {
   const account = useAccount();
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   if (!account) return null;
-  const { email, signOut } = account;
+  const { email, signOut, callAccountRpc } = account;
 
   async function run(discardUnsynced: boolean) {
     setBusy(true);
@@ -140,6 +150,43 @@ function AccountSection() {
     );
   }
 
+  function confirmDelete() {
+    const { title, body } = deleteAccountConfirmation(expectedDeletionDate(new Date()));
+    // Keep account is the preferred choice, as Stay signed in is above.
+    Alert.alert(title, body, [
+      { text: "Keep account", style: "cancel", isPreferred: true },
+      { text: "Delete account", style: "destructive", onPress: () => void deleteAccount() },
+    ]);
+  }
+
+  /** Asks the server to delete the account, then signs out and clears this phone. */
+  async function deleteAccount() {
+    setDeleting(true);
+    let deleteOn: string;
+    try {
+      deleteOn = await requestAccountDeletion(callAccountRpc);
+    } catch (error) {
+      setDeleting(false);
+      toast.show({
+        variant: "danger",
+        label: error instanceof AccountDeletionError ? error.message : ACCOUNT_DELETION_FAILED,
+      });
+      return;
+    }
+    try {
+      // Anything not yet uploaded belongs to a practice that's being deleted.
+      await signOut({ discardUnsynced: true });
+      toast.show({ label: `Your account will be deleted on ${formatDeletionDate(deleteOn)}.` });
+    } catch {
+      toast.show({
+        variant: "danger",
+        label: `Your account will be deleted on ${formatDeletionDate(deleteOn)}, but Kineō couldn't sign you out. Check your internet connection and sign out.`,
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <View accessibilityLabel="Account" className="items-center gap-2 py-2">
       <Text className="text-xs text-muted">{email ? `Signed in as ${email}` : "Signed in"}</Text>
@@ -148,9 +195,22 @@ function AccountSection() {
         className="min-h-11"
         pending={busy}
         pendingLabel="Signing out…"
+        isDisabled={deleting}
         label="Sign out"
         onPress={() => void run(false)}
       />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={deleting ? "Deleting account…" : "Delete account"}
+        accessibilityState={{ busy: deleting, disabled: deleting || busy }}
+        disabled={deleting || busy}
+        onPress={confirmDelete}
+        className="min-h-11 items-center justify-center px-3 active:opacity-70"
+      >
+        <Text className="text-sm font-medium text-danger">
+          {deleting ? "Deleting account…" : "Delete account"}
+        </Text>
+      </Pressable>
     </View>
   );
 }
@@ -170,16 +230,14 @@ function FeedbackSection() {
     toast.show({ label: `Email ${FEEDBACK_EMAIL} with your feedback.` });
   }
 
-  async function requestAccountAction() {
+  async function requestDataCopy() {
     try {
       await Linking.openURL(accountRequestMailto("Kineō", version ?? ""));
       return;
     } catch {
       // Fall through to the message below.
     }
-    toast.show({
-      label: `Email ${FEEDBACK_EMAIL} to close your account or get a copy of your data.`,
-    });
+    toast.show({ label: `Email ${FEEDBACK_EMAIL} for a copy of your data.` });
   }
 
   return (
@@ -196,11 +254,11 @@ function FeedbackSection() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Close account or get your data"
-          onPress={() => void requestAccountAction()}
+          accessibilityLabel="Get a copy of your data"
+          onPress={() => void requestDataCopy()}
           className="min-h-12 flex-row items-center border-t border-border px-4 py-3 active:opacity-70"
         >
-          <Text className="flex-1 text-sm text-foreground">Close account or get your data</Text>
+          <Text className="flex-1 text-sm text-foreground">Get a copy of your data</Text>
           <Icon name="chevronRight" size={16} />
         </Pressable>
       </ListCard>

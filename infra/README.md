@@ -27,10 +27,11 @@ It all runs as one Docker Compose project, `kineo`, so its containers, volumes a
 | `setup.sh`                       | First-time setup and re-apply; safe to run any time                                          |
 | `update.sh`                      | Pull the latest code and apply it                                                            |
 | `status.sh`                      | Health check                                                                                 |
-| `systemd/`                       | `kineo.service` (start on boot), nightly backup timer, and their installer                   |
+| `systemd/`                       | `kineo.service` (start on boot), backup and account deletion timers, and their installer     |
 | `backup/backup.sh`, `restore.sh` | Encrypted backups and restore                                                                |
 | `backup/offsite.sh`              | Copies the encrypted backups to Oracle Cloud Object Storage in Canada                        |
-| `backup/alert.sh`                | Sends you a message when a nightly backup or offsite upload fails                            |
+| `backup/alert.sh`                | Sends you a message when a nightly backup, offsite upload or account deletion fails          |
+| `account-deletion/delete-due.sh` | Deletes the accounts whose 90 days are up (hourly, see "Account deletion")                   |
 
 Database changes live in `supabase/migrations/` at the repo root; `setup.sh` applies each one once. It starts the database and Storage first, because Storage creates its own tables (which the logo migration adds a bucket and access rules to), then applies migrations, then starts the rest.
 
@@ -120,6 +121,7 @@ From the repo folder (`cd ~/kineo`). `kineo.env` is readable by root only, hence
 | Back up now            | `sudo systemctl start kineo-backup`                                                                             |
 | Next scheduled backup  | `systemctl list-timers kineo-backup`                                                                            |
 | Test backup alerts     | `sudo infra/backup/alert.sh --test`                                                                             |
+| See account deletions  | `sudo infra/account-deletion/delete-due.sh --dry-run`                                                           |
 | Open Studio            | From your computer: `ssh -L 55323:127.0.0.1:55323 <server>`, then <http://localhost:55323>                      |
 | Clerk rotated its keys | `sudo infra/setup.sh` (rebuilds the key set; PostgREST and Storage restart briefly)                             |
 
@@ -220,6 +222,23 @@ The simplest setup is a push notification through [ntfy](https://ntfy.sh), with 
 To post to Slack instead, create an incoming webhook for the channel (api.slack.com → Your apps → Incoming Webhooks) and use its `https://hooks.slack.com/services/…` URL as `BACKUP_ALERT_URL`.
 
 To check the whole path, make a backup fail on purpose: set `BACKUP_DIR` to a folder that doesn't exist, run `sudo systemctl start kineo-backup`, wait for the alert, then put `BACKUP_DIR` back.
+
+## Account deletion
+
+People delete their account in the apps (Settings). That records a request with a date 90 days later, as the privacy policy promises, and signs them out. If they sign back in before then, the apps show the date and offer to keep the account.
+
+Every hour, `kineo-account-deletion.timer` runs `account-deletion/delete-due.sh`. Once an account's date has passed, it first removes their Clerk user, so no device can sign in or get a new token. Two hours later, when any token a device still held has expired, it removes their logos from Storage, every row they own from the database (`public.purge_account`) and the request itself. PowerSync drops the data from its copy, and the backups that still hold it are replaced within `BACKUP_KEEP` days (14).
+
+It needs Clerk's secret key. Until it's set, the timer stays off:
+
+```bash
+sudo nano infra/kineo.env
+#   CLERK_SECRET_KEY=sk_live_…   (Clerk dashboard → Configure → API keys, production instance)
+sudo infra/systemd/install.sh                        # turns the hourly timer on
+sudo infra/account-deletion/delete-due.sh --dry-run  # what's waiting and what's due
+```
+
+If a run fails (Storage, the database or Clerk couldn't be reached), it sends an alert to `BACKUP_ALERT_URL` the same way a failed backup does, and the next run finishes the job. Each step is safe to repeat. To run it now: `sudo systemctl start kineo-account-deletion`.
 
 ## Where the data lives
 

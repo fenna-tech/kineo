@@ -2,6 +2,8 @@ import { useAuth, useClerk, useUser } from "@clerk/react";
 import { watchPendingChanges } from "@kineo/shared";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccountContext, type Account } from "../auth/account";
+import { tauriAccountRpc } from "../auth/accountRpc";
+import { PendingDeletionGate } from "../auth/PendingDeletionGate";
 import { keychainTokenStore } from "../auth/sessionToken";
 import { notifyError } from "../components/Toasts";
 import { createDatabase } from "./database";
@@ -83,6 +85,7 @@ export function LocalSessionProvider({ children }: { children: ReactNode }) {
     () => ({
       email: user?.primaryEmailAddress?.emailAddress ?? null,
       signOut: (options) => session.signOut(options),
+      callAccountRpc: tauriAccountRpc(() => tokens.current()),
     }),
     [session, user],
   );
@@ -92,7 +95,9 @@ export function LocalSessionProvider({ children }: { children: ReactNode }) {
       <PracticeStoreProvider store={store}>
         <SyncStatusProvider value={firstSync}>
           <PendingChangesProvider value={pendingChanges}>
-            <FirstSyncGate status={firstSync}>{children}</FirstSyncGate>
+            <PendingDeletionGate>
+              <FirstSyncGate status={firstSync}>{children}</FirstSyncGate>
+            </PendingDeletionGate>
           </PendingChangesProvider>
         </SyncStatusProvider>
       </PracticeStoreProvider>

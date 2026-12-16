@@ -46,3 +46,8 @@ export function notifyError(message: string, retry?: () => void): string {
   });
   return id;
 }
+
+/** Closes every toast, e.g. when a later answer makes an earlier one wrong. */
+export function clearToasts(): void {
+  toast.clear();
+}
