@@ -23,9 +23,13 @@ export type IconName =
   | "error"
   | "clock"
   | "lock"
-  | "users";
+  | "users"
+  | "trash";
 
 const PATHS: Record<IconName, ReactNode> = {
+  trash: (
+    <Path d="M4 7h16M9 7V4.5h6V7M6.5 7l.9 12.6a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4L17.5 7M10 11v6M14 11v6" />
+  ),
   building: (
     <>
       <Rect x={5} y={3} width={14} height={18} rx={1.5} />

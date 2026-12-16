@@ -9,7 +9,7 @@ import {
 } from "@kineo/shared";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PendingButton } from "../components/PendingButton";
-import { notify, notifyError } from "../components/Toasts";
+import { clearToasts, notify, notifyError } from "../components/Toasts";
 import { UnsyncedSignOutDialog } from "../components/UnsyncedSignOutDialog";
 import { useAccount } from "./account";
 import { AuthCard } from "./AuthCard";
@@ -91,6 +91,8 @@ function PendingDeletion({ deleteOn, onKept }: { deleteOn: string; onKept: () =>
     try {
       await cancelAccountDeletion(callAccountRpc);
       onKept();
+      // "Your account will be deleted on …" may still be showing from before sign-out.
+      clearToasts();
       notify("Your account is kept.");
     } catch (error) {
       setKeeping(false);

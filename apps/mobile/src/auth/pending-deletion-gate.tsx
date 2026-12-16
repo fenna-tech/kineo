@@ -11,7 +11,9 @@ import { Alert, AppState, View } from "react-native";
 import { PendingButton } from "@/components/pending-button";
 import { Text } from "@/components/text";
 import { useToast } from "@/components/toast";
+import { Icon } from "@/components/icons";
 import { Wordmark } from "@/components/wordmark";
+import { useThemeColors } from "@/theme/theme-colors";
 import { useAccount } from "./account";
 
 const CHECKING = "checking";
@@ -85,6 +87,7 @@ export function PendingDeletionGate({ children }: { children: ReactNode }) {
 function PendingDeletion({ deleteOn, onKept }: { deleteOn: string; onKept: () => void }) {
   const account = useAccount();
   const { toast } = useToast();
+  const colors = useThemeColors();
   const [keeping, setKeeping] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   if (!account) return null;
@@ -137,9 +140,9 @@ function PendingDeletion({ deleteOn, onKept }: { deleteOn: string; onKept: () =>
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          className="size-11 items-center justify-center rounded-lg border border-border bg-surface"
+          className="size-11 items-center justify-center rounded-full bg-danger/10"
         >
-          <Text className="text-xl font-semibold text-foreground">k</Text>
+          <Icon name="trash" size={22} color={colors.error} />
         </View>
         <Wordmark size={20} />
       </View>
