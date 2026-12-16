@@ -18,10 +18,10 @@ Both build profiles go to TestFlight first (that's how App Store builds are deli
 
 ## Runtime version: when an update is enough
 
-`runtimeVersion` uses the `appVersion` policy: the runtime is `version` in `apps/mobile/app.json` (now `0.1.0`). An update reaches every build on its channel with the same version.
+`runtimeVersion` uses the `appVersion` policy: the runtime is `version` in `apps/mobile/app.json` (now `1.0.0`). An update reaches every build on its channel with the same version.
 
 - **JS, styles, copy, images, bundled fonts:** publish an update.
-- **Anything native:** a new or upgraded package with native code (`npx expo install` of an `expo-*` module, an Expo SDK upgrade), or a change to `app.json` plugins, permissions, icons, splash or bundle settings. **Raise `version` in `app.json` first** (e.g. `0.1.0` → `0.2.0`), then cut a new build. If you forget, the update would reach old builds that don't have the new native code, and they'd crash.
+- **Anything native:** a new or upgraded package with native code (`npx expo install` of an `expo-*` module, an Expo SDK upgrade), or a change to `app.json` plugins, permissions, icons, splash or bundle settings. **Raise `version` in `app.json` first** (e.g. `1.0.0` → `1.1.0`), then cut a new build. If you forget, the update would reach old builds that don't have the new native code, and they'd crash.
 
 Build numbers are separate: EAS raises them on every `preview` and `production` build (`autoIncrement`, stored on expo.dev).
 
@@ -49,3 +49,32 @@ For the App Store, repeat steps 3–4 with `pnpm release:mobile:ios` once previe
 ## Undoing a bad update
 
 Publish a fixed update, or roll back on the dashboard or with `npx eas-cli@latest update:rollback` (run from `apps/mobile`). Rolling back to the embedded update returns builds to what shipped inside the app.
+
+## App Store releases
+
+Version 1.0.0 is the first App Store version. The 0.1.0 TestFlight builds run an older runtime, so they don't get updates published for 1.0.0; testers move to the new build.
+
+### Privacy manifest and App Privacy answers
+
+`ios.privacyManifests` in `apps/mobile/app.json` becomes the app's `PrivacyInfo.xcprivacy` at build time. Keep it in step with the App Privacy answers in App Store Connect and with the privacy policy (`docs/legal/privacy.md`). If the app starts sending something new off the phone, change all three.
+
+- **Collected, linked to the user, for app functionality, not tracking:** name, email address, phone number and physical address (the practitioner's account and profile), user ID (the Clerk user ID that owns the practice), health (visit notes), other financial info (invoices and prices) and other user content (note templates and invoice settings).
+- **Collected by EAS Update, not linked, not tracking:** device ID (a random update client ID, for app functionality and analytics) and crash data (failed update reports). See Expo's [store privacy declarations](https://docs.expo.dev/eas-update/store-privacy-declarations/).
+- **Required-reason APIs:** the same set Expo and React Native declare themselves (user defaults, file timestamps, system boot time, disk space). When adding a package with native code, look for a `PrivacyInfo.xcprivacy` in its `ios` folder and add any new reason here.
+
+Patient details are entered by the practitioner, so they show up under the practitioner's own data types above. Nothing is used for tracking, and there are no analytics or ad SDKs.
+
+### Export compliance
+
+`ios.config.usesNonExemptEncryption` is `false`, which sets `ITSAppUsesNonExemptEncryption` to `NO`. The app only uses encryption built into iOS (HTTPS and the Keychain). The local database is plain SQLite (op-sqlite without SQLCipher). If SQLCipher or any other custom encryption is ever turned on, revisit this.
+
+### Sign in with Apple
+
+The `@clerk/expo` config plugin already adds the Sign in with Apple entitlement, so the App ID needs that capability turned on (EAS turns it on when it syncs capabilities during a build). The sign-in button itself isn't built yet.
+
+### Cutting the App Store build
+
+1. Merge the release changes to `main` and check CI is green.
+2. Check the `production` environment on expo.dev uses the production Clerk key (`pk_live_...`).
+3. From the repo root: `pnpm release:mobile:ios`. It builds the `production` profile and sends it to App Store Connect.
+4. In App Store Connect, pick that build on the 1.0.0 version page, fill in the listing and submit it for review.
