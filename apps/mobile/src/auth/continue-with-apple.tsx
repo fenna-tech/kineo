@@ -1,22 +1,22 @@
 import { clerkErrorDetails, signInError, signUpError } from "@kineo/shared";
-import * as AppleAuthentication from "expo-apple-authentication";
+import { SymbolView } from "expo-symbols";
 import { useState } from "react";
-import { Platform, View } from "react-native";
-import { useUniwind } from "uniwind";
-import { colorSchemeOf } from "@/theme/color-scheme";
+import { Platform } from "react-native";
+import { PendingButton } from "@/components/pending-button";
 import { useThemeColors } from "@/theme/theme-colors";
 import { useAppleSignIn } from "./apple-sign-in";
 import { useGoogleSignIn } from "./google-sign-in";
 
-/** Matches the other buttons on the sign-in screens: 44 points tall, 6-point corners. */
-const BUTTON_HEIGHT = 44;
-const BUTTON_RADIUS = 6;
+/** What Apple's own sheet reports when it couldn't finish (no Apple Account, no network…). */
+const APPLE_SHEET_FAILED =
+  "Apple sign-in didn't finish. Check you're signed in to your Apple Account in Settings, then try again.";
 
 /**
  * "Continue with Apple", on the sign-in and Create an account screens, under Continue
- * with Google. Apple's own button, as its guidelines ask, in the outline style on a
- * light screen and white on a dark one. iPhone only. A new account that still needs
- * the Terms agreement goes to `onNeedsTerms`, unless `agreed`, as with Google.
+ * with Google and styled the same way, as Apple's guidelines allow for a custom
+ * button: Apple's logo (the SF Symbol) and title in one colour. iPhone only. A new
+ * account that still needs the Terms agreement goes to `onNeedsTerms`, unless
+ * `agreed`, as with Google.
  */
 export function ContinueWithApple({
   agreed = false,
@@ -43,12 +43,10 @@ function AppleButton({
 }) {
   const { start } = useAppleSignIn();
   const { acceptTerms } = useGoogleSignIn();
-  const { theme } = useUniwind();
   const colors = useThemeColors();
   const [busy, setBusy] = useState(false);
 
   async function continueWithApple() {
-    if (busy) return;
     setBusy(true);
     onError(null);
     try {
@@ -64,30 +62,39 @@ function AppleButton({
         onError(signUpError({ code: "sign_up_incomplete" }).message);
       }
     } catch (thrown) {
-      onError(signInError(clerkErrorDetails(thrown)).message);
+      onError(
+        isAppleSheetError(thrown)
+          ? APPLE_SHEET_FAILED
+          : signInError(clerkErrorDetails(thrown)).message,
+      );
     } finally {
       setBusy(false);
     }
   }
 
-  const dark = colorSchemeOf(theme) === "dark";
   return (
-    <View
-      style={{ opacity: busy ? 0.6 : 1 }}
-      accessibilityState={{ busy }}
-      pointerEvents={busy ? "none" : "auto"}
-    >
-      <AppleAuthentication.AppleAuthenticationButton
-        buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-        buttonStyle={
-          dark
-            ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
-            : AppleAuthentication.AppleAuthenticationButtonStyle.WHITE_OUTLINE
-        }
-        cornerRadius={BUTTON_RADIUS}
-        style={{ height: BUTTON_HEIGHT, width: "100%", backgroundColor: colors.pageBackground }}
-        onPress={() => void continueWithApple()}
-      />
-    </View>
+    <PendingButton
+      variant="outline"
+      pending={busy}
+      pendingLabel="Opening Apple…"
+      label="Continue with Apple"
+      icon={
+        <SymbolView
+          name="apple.logo"
+          size={18}
+          tintColor={colors.text}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
+      }
+      className="min-h-11"
+      onPress={() => void continueWithApple()}
+    />
   );
+}
+
+/** Errors from Apple's sheet (expo-apple-authentication's ERR_REQUEST_… codes), not Clerk's. */
+function isAppleSheetError(thrown: unknown): boolean {
+  if (typeof thrown !== "object" || thrown === null || !("code" in thrown)) return false;
+  return typeof thrown.code === "string" && thrown.code.startsWith("ERR_REQUEST");
 }

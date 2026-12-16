@@ -56,24 +56,13 @@ const mockGoogle = {
   acceptTerms: jest.fn<() => Promise<{ error: unknown }>>(),
 };
 jest.mock("@/auth/google-sign-in", () => ({ useGoogleSignIn: () => mockGoogle }));
-// Sign in with Apple uses Apple's native button and sheet; the hook's own tests are in
-// src/auth. The button stands in as a pressable labelled the way Apple's reads.
+// Sign in with Apple opens Apple's native sheet; the hook's own tests are in src/auth.
 const mockApple = {
   start: jest.fn<() => Promise<"signed-in" | "cancelled" | "needs-terms" | "incomplete">>(),
 };
 jest.mock("@/auth/apple-sign-in", () => ({ useAppleSignIn: () => mockApple }));
-jest.mock("expo-apple-authentication", () => {
-  const { Pressable, Text: Label } = require("react-native");
-  return {
-    AppleAuthenticationButtonType: { CONTINUE: 1 },
-    AppleAuthenticationButtonStyle: { WHITE: 0, WHITE_OUTLINE: 1 },
-    AppleAuthenticationButton: ({ onPress }: { onPress: () => void }) => (
-      <Pressable accessibilityRole="button" onPress={onPress}>
-        <Label>Continue with Apple</Label>
-      </Pressable>
-    ),
-  };
-});
+// The Apple logo is an SF Symbol, a native view (this file mocks `expo` itself).
+jest.mock("expo-symbols", () => ({ SymbolView: () => null }));
 jest.mock("expo-router", () => ({ router: {}, useIsFocused: () => true }));
 
 const METRICS = initialWindowMetrics ?? {
