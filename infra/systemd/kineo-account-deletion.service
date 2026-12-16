@@ -1,5 +1,5 @@
 # Deletes the accounts whose 90 days are up (infra/account-deletion/delete-due.sh).
-# Started nightly by kineo-account-deletion.timer; run it now with:
+# Started hourly by kineo-account-deletion.timer; run it now with:
 #   sudo systemctl start kineo-account-deletion
 # Installed by infra/systemd/install.sh, which fills in @KINEO_ROOT@.
 

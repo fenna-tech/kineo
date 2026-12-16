@@ -303,6 +303,7 @@ export {
   ACCOUNT_DELETION_OFFLINE,
   ACCOUNT_DELETION_SIGNED_OUT,
   AccountDeletionError,
+  DELETION_CHECK_WAIT_MS,
   accountDeletionDate,
   accountRpcStatusMessage,
   cancelAccountDeletion,

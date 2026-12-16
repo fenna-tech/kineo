@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deletes the accounts whose 90 days are up. Run nightly by kineo-account-deletion.timer,
+# Deletes the accounts whose 90 days are up. Run hourly by kineo-account-deletion.timer,
 # or by hand:
 #   infra/account-deletion/delete-due.sh            delete what's due
 #   infra/account-deletion/delete-due.sh --dry-run  only list what's waiting and what's due
@@ -7,10 +7,11 @@
 # A practitioner asks to delete their account in the apps (Settings), which records
 # the request with a date 90 days later (supabase/migrations/…_account_deletion.sql).
 # Once that date has passed, for each account this:
-#   1. removes their logos from Storage (through the Storage API, so files and records go),
-#   2. removes every row they own from the database (public.purge_account),
-#   3. removes their Clerk user, so they can't sign in again,
-#   4. forgets the request, so nothing of the account is left.
+#   1. removes their Clerk user, so no device can sign in or get a new token, and
+#      records when;
+#   2. two hours later (a later run), when any token a device still held has expired:
+#      removes their logos from Storage (through the Storage API, so files and records
+#      go), then every row they own and the request itself (public.purge_account).
 # Each step is safe to repeat: an account that fails part-way is finished on the next run.
 # Prints Clerk user IDs (not secret) and counts, never patient data or keys.
 # Needs CLERK_SECRET_KEY (sk_live_…) and SERVICE_ROLE_KEY in kineo.env.
@@ -43,16 +44,16 @@ sql() { docker exec -i "$db" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -qt
 # table is refused before it reaches a URL or a query.
 valid_owner() { [[ "$1" =~ ^user_[A-Za-z0-9]+$ ]]; }
 
-waiting="$(sql -c "select count(*) from kineo_meta.account_deletions where purged_at is null and delete_after > now()")"
-mapfile -t due < <(sql -c "select owner_id from kineo_meta.account_deletions where purged_at is null and delete_after <= now() order by delete_after")
-mapfile -t purged < <(sql -c "select owner_id from kineo_meta.account_deletions where purged_at is not null order by purged_at")
+waiting="$(sql -c "select count(*) from kineo_meta.account_deletions where signin_removed_at is null and delete_after > now()")"
+mapfile -t due < <(sql -c "select owner_id from kineo_meta.account_deletions where signin_removed_at is null and delete_after <= now() order by delete_after")
+mapfile -t ready < <(sql -c "select owner_id from kineo_meta.account_deletions where signin_removed_at <= now() - interval '2 hours' order by signin_removed_at")
 
 if $DRY_RUN; then
   echo "Waiting (not due yet): $waiting"
-  echo "Due now: ${#due[@]}"
+  echo "Due now (sign-in to remove): ${#due[@]}"
   for owner in "${due[@]}"; do echo "  $owner"; done
-  echo "Data deleted, sign-in still to remove: ${#purged[@]}"
-  for owner in "${purged[@]}"; do echo "  $owner"; done
+  echo "Sign-in removed over two hours ago (practice to delete): ${#ready[@]}"
+  for owner in "${ready[@]}"; do echo "  $owner"; done
   exit 0
 fi
 
@@ -103,6 +104,19 @@ for owner in "${due[@]}"; do
     problems+=("$owner isn't a Clerk user ID")
     continue
   }
+  if ! delete_clerk_user "$owner"; then
+    problems+=("couldn't remove the Clerk user $owner")
+    continue
+  fi
+  sql -v owner="$owner" <<<"update kineo_meta.account_deletions set signin_removed_at = now() where owner_id = :'owner' and signin_removed_at is null;" >/dev/null
+  echo "Removed the sign-in of $owner. Their practice goes in two hours."
+done
+
+for owner in "${ready[@]}"; do
+  valid_owner "$owner" || {
+    problems+=("$owner isn't a Clerk user ID")
+    continue
+  }
   if ! delete_logos "$owner"; then
     problems+=("couldn't remove the logos of $owner")
     continue
@@ -111,18 +125,7 @@ for owner in "${due[@]}"; do
     problems+=("couldn't remove the data of $owner")
     continue
   fi
-  echo "Deleted the practice of $owner ($rows rows)."
-  purged+=("$owner")
-done
-
-for owner in "${purged[@]}"; do
-  valid_owner "$owner" || continue
-  if ! delete_clerk_user "$owner"; then
-    problems+=("couldn't remove the Clerk user $owner")
-    continue
-  fi
-  sql -v owner="$owner" <<<"delete from kineo_meta.account_deletions where owner_id = :'owner' and purged_at is not null;" >/dev/null
-  echo "Removed the sign-in of $owner. Nothing of the account is left."
+  echo "Deleted the practice of $owner ($rows rows). Nothing of the account is left."
 done
 
 echo "Still waiting (not due yet): $waiting"

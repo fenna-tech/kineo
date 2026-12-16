@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs kineo.service (start on boot), the nightly backup timer and the nightly
+# Installs kineo.service (start on boot), the nightly backup timer and the hourly
 # account deletion timer. Run as root:
 #   sudo infra/systemd/install.sh
 # Safe to run again (e.g. after moving the repo).
@@ -59,12 +59,12 @@ else
   echo "Nightly backups are off: set BACKUP_AGE_RECIPIENT and BACKUP_DIR in infra/kineo.env, then run this again."
 fi
 
-# Nightly account deletion (infra/account-deletion/delete-due.sh), once there's a Clerk
+# Hourly account deletion (infra/account-deletion/delete-due.sh), once there's a Clerk
 # secret key to remove sign-ins with.
 if grep -q '^CLERK_SECRET_KEY=sk_' "$ROOT/infra/kineo.env"; then
   systemctl enable --now kineo-account-deletion.timer
-  echo "Nightly account deletion enabled. Next run: $(systemctl show kineo-account-deletion.timer -p NextElapseUSecRealtime --value)"
+  echo "Account deletion enabled. Next run: $(systemctl show kineo-account-deletion.timer -p NextElapseUSecRealtime --value)"
 else
   systemctl disable --now kineo-account-deletion.timer >/dev/null 2>&1 || true
-  echo "Nightly account deletion is off: set CLERK_SECRET_KEY in infra/kineo.env, then run this again."
+  echo "Account deletion is off: set CLERK_SECRET_KEY in infra/kineo.env, then run this again."
 fi

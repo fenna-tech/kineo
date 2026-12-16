@@ -163,7 +163,9 @@ describe("Delete account in Settings", () => {
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Delete account" }));
 
-    await waitFor(() => expect(practitioner.signOut).toHaveBeenCalledWith({ discardUnsynced: true }));
+    await waitFor(() =>
+      expect(practitioner.signOut).toHaveBeenCalledWith({ discardUnsynced: true }),
+    );
     expect(practitioner.callAccountRpc).toHaveBeenCalledWith("request_account_deletion");
     expect(
       await screen.findByText(/^Your account will be deleted on \d{1,2} Mar 2027\.$/),

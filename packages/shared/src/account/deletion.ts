@@ -69,12 +69,18 @@ export async function cancelAccountDeletion(call: CallAccountRpc): Promise<void>
   await call("cancel_account_deletion");
 }
 
-/** The date a deletion asked for `now` would happen, for the confirmation before asking. */
+/**
+ * The date a deletion asked for `now` would happen, for the confirmation before asking.
+ * 90 days in UTC, as the server adds them (now() + interval '90 days' in a UTC session).
+ */
 export function expectedDeletionDate(now: Date): string {
   const date = new Date(now);
-  date.setDate(date.getDate() + ACCOUNT_DELETION_DAYS);
+  date.setUTCDate(date.getUTCDate() + ACCOUNT_DELETION_DAYS);
   return date.toISOString();
 }
+
+/** How long the apps wait for the deletion check before showing the practice anyway. */
+export const DELETION_CHECK_WAIT_MS = 3000;
 
 /** "16 Mar 2027": the deletion date (an ISO instant), in the device's own time zone. */
 export function formatDeletionDate(instant: string): string {

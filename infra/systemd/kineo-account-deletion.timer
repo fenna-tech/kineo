@@ -1,12 +1,14 @@
-# Nightly Kineō account deletion at about 04:15 (server time), after the backup.
-# Persistent: if the machine was off at that time, it runs soon after it starts.
+# Kineō account deletion, every hour at about :15 (infra/account-deletion/delete-due.sh).
+# Hourly so an account whose 90 days are up has its sign-in removed within the hour
+# and its practice deleted about two hours after that. Persistent: if the machine was
+# off, it runs soon after it starts.
 
 [Unit]
-Description=Nightly Kineō account deletion
+Description=Hourly Kineō account deletion
 
 [Timer]
-OnCalendar=*-*-* 04:15:00
-RandomizedDelaySec=10min
+OnCalendar=*-*-* *:15:00
+RandomizedDelaySec=5min
 Persistent=true
 
 [Install]

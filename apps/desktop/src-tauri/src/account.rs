@@ -4,7 +4,11 @@
 //! holds; the URL is fixed here, so the token only ever goes to Kineō's server.
 
 use crate::sync::API_URL;
+use std::time::Duration;
 use tauri::State;
+
+/// A server that takes the request but never answers counts as unreachable after this.
+const TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The only functions the page may call through this.
 const FUNCTIONS: [&str; 3] = [
@@ -30,6 +34,7 @@ pub async fn call(
         .bearer_auth(token)
         .header("Content-Type", "application/json")
         .body("{}")
+        .timeout(TIMEOUT)
         .send()
         .await
         .map_err(|_| "offline".to_string())?;

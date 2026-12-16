@@ -9,15 +9,21 @@
 --     the first date.
 --   - account_deletion_date(): that date, or null when no deletion is waiting. The
 --     apps check it after sign-in and offer to keep the account.
---   - cancel_account_deletion(): keeps the account (only before it's deleted).
---   - purge_account(owner): run by the server's nightly job
---     (infra/account-deletion/delete-due.sh), never by the apps. Removes every row
---     the practitioner owns, in every table with an owner_id column.
+--   - cancel_account_deletion(): keeps the account, until the sign-in is removed.
+--   - purge_account(owner): run by the server's job (infra/account-deletion/
+--     delete-due.sh), never by the apps. Removes every row the practitioner owns, in
+--     every table with an owner_id column, then the request itself.
+--
+-- The job works in two steps, so nothing can be uploaded after the practice is gone:
+--   1. once delete_after has passed, it removes the Clerk user (no new sign-ins or
+--      tokens) and records signin_removed_at;
+--   2. at least two hours later, when every token a device could still hold has
+--      expired (Clerk's longest, the PowerSync template's, lasts at most an hour),
+--      it removes the logos and calls purge_account.
 --
 -- Requests live in kineo_meta.account_deletions: PostgREST doesn't serve that schema,
 -- so the apps reach them only through the three functions above, and the nightly
--- backup includes it. After the job has also removed the Clerk user, it deletes the
--- request row too, so nothing is left.
+-- backup includes it.
 
 -- infra/setup.sh creates kineo_meta before the migrations; the test database doesn't.
 create schema if not exists kineo_meta;
@@ -27,13 +33,13 @@ create table kineo_meta.account_deletions (
   owner_id text primary key check (owner_id <> ''),
   requested_at timestamptz not null default now(),
   delete_after timestamptz not null default now() + interval '90 days',
-  -- Set once purge_account has removed the practice. The job then removes the Clerk
-  -- user, and deletes this row.
-  purged_at timestamptz
+  -- Set by the job once the Clerk user is removed. From then on the account can't be
+  -- kept, and purge_account may run two hours later.
+  signin_removed_at timestamptz
 );
 
 comment on table kineo_meta.account_deletions is
-  'Accounts waiting to be deleted: practice data after delete_after, then the Clerk user.';
+  'Accounts waiting to be deleted: the Clerk user after delete_after, the practice two hours later.';
 
 revoke all on kineo_meta.account_deletions from public, anon, authenticated;
 
@@ -71,7 +77,8 @@ set search_path = ''
 as $$
   select delete_after
     from kineo_meta.account_deletions
-   where owner_id = public.requesting_owner_id();
+   where owner_id = public.requesting_owner_id()
+     and signin_removed_at is null;
 $$;
 
 create function public.cancel_account_deletion()
@@ -87,10 +94,13 @@ begin
     raise exception 'Sign in to keep your account.' using errcode = 'insufficient_privilege';
   end if;
 
-  -- Once the practice is gone there's nothing to keep.
+  -- Once the sign-in is removed the account is on its way out.
   delete from kineo_meta.account_deletions
-   where owner_id = owner and purged_at is null;
-  return found;
+   where owner_id = owner and signin_removed_at is null;
+  if not found then
+    raise exception 'There''s no account deletion to call off.' using errcode = 'no_data_found';
+  end if;
+  return true;
 end;
 $$;
 
@@ -101,17 +111,17 @@ grant execute on function public.request_account_deletion() to authenticated;
 grant execute on function public.account_deletion_date() to authenticated;
 grant execute on function public.cancel_account_deletion() to authenticated;
 
--- Removes everything `owner` has in the public schema, once their 90 days are up.
--- Returns how many rows went. Refuses an owner whose deletion isn't due, so a
--- mistaken call can't remove a practice early.
+-- Removes everything `owner` has in the public schema, then their request. Returns how
+-- many practice rows went. Refuses an owner whose sign-in wasn't removed at least two
+-- hours ago, so a mistaken call can't remove a practice that might still be in use.
 --
 -- The invoice, visit and line locks (and the foreign keys between the practice's own
 -- tables) would refuse deleting sent invoices and invoiced visits one by one, so the
 -- triggers are paused for this transaction (session_replication_role = replica) while
 -- every table with an owner_id column is emptied of this owner's rows. Logical
--- replication still sees the deletes, so PowerSync removes them from every device that
--- syncs again. Storage files (logos) are removed by the job through the Storage API,
--- which also removes their rows.
+-- replication still sees the deletes, so PowerSync drops them from its copy. Storage
+-- files (logos) are removed by the job through the Storage API beforehand, which also
+-- removes their rows.
 create function public.purge_account(owner text)
 returns bigint
 language plpgsql
@@ -124,9 +134,11 @@ declare
 begin
   if not exists (
     select 1 from kineo_meta.account_deletions
-     where owner_id = owner and delete_after <= now()
+     where owner_id = owner
+       and delete_after <= now()
+       and signin_removed_at <= now() - interval '2 hours'
   ) then
-    raise exception 'No deletion is due for this account.' using errcode = 'check_violation';
+    raise exception 'This account isn''t ready to be purged.' using errcode = 'check_violation';
   end if;
 
   set local session_replication_role = replica;
@@ -146,9 +158,7 @@ begin
   end loop;
   set local session_replication_role = origin;
 
-  update kineo_meta.account_deletions
-     set purged_at = now()
-   where owner_id = owner;
+  delete from kineo_meta.account_deletions where owner_id = owner;
   return removed;
 end;
 $$;

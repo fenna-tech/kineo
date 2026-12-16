@@ -39,15 +39,14 @@ describe("PendingDeletionGate", () => {
   it("shows the app when no deletion is waiting", async () => {
     callAccountRpc.mockResolvedValue(null);
     await show();
-    await waitFor(() => expect(callAccountRpc).toHaveBeenCalledWith("account_deletion_date"));
-    expect(screen.getByText("The app")).toBeTruthy();
+    expect(await screen.findByText("The app")).toBeTruthy();
+    expect(callAccountRpc).toHaveBeenCalledWith("account_deletion_date");
   });
 
   it("shows the app when the server can't be reached", async () => {
     callAccountRpc.mockRejectedValue(new AccountDeletionError("offline", true));
     await show();
-    await waitFor(() => expect(callAccountRpc).toHaveBeenCalled());
-    expect(screen.getByText("The app")).toBeTruthy();
+    expect(await screen.findByText("The app")).toBeTruthy();
   });
 
   it("shows the date instead of the app while a deletion is waiting, and keeps the account", async () => {
@@ -94,7 +93,7 @@ describe("PendingDeletionGate", () => {
   it("checks again when the app comes back to the front", async () => {
     callAccountRpc.mockResolvedValue(null);
     await show();
-    await waitFor(() => expect(callAccountRpc).toHaveBeenCalledTimes(1));
+    await screen.findByText("The app");
     callAccountRpc.mockResolvedValue(DELETE_ON);
     appStateListener?.("active");
     expect(await screen.findByText("Your account is set to be deleted")).toBeTruthy();

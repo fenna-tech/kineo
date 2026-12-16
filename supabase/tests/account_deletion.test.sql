@@ -1,7 +1,8 @@
 -- Deleting an account: a practitioner can ask for it, see the date and change their
--- mind; nobody else can see or touch their request; only the server's job can purge,
--- only once the 90 days are up, and then every row the practitioner owns is gone
--- (sent invoices and invoiced visits included) while other practices are untouched.
+-- mind until the sign-in is removed; nobody else can see or touch their request; only
+-- the server's job can purge, only once the 90 days are up and the sign-in has been
+-- gone for two hours, and then every row the practitioner owns is gone (sent invoices
+-- and invoiced visits included) while other practices are untouched.
 -- pgTAP, run by `pnpm test:db`. One transaction, rolled back. Made-up data only.
 
 begin;
@@ -9,7 +10,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(21);
+select plan(24);
 
 -- Runs one statement as the given practitioner; returns its first value, or
 -- 'sqlstate: message' if it raised.
@@ -112,7 +113,7 @@ select is(
 );
 select is(
   pg_temp.call_as('user_test_b', 'select public.cancel_account_deletion()'),
-  'false',
+  'P0002: There''s no account deletion to call off.',
   'another practitioner can''t cancel it'
 );
 select is(
@@ -136,21 +137,46 @@ select is(
 do $$ begin perform pg_temp.call_as('user_test_a', 'select public.request_account_deletion()'); end $$;
 select throws_ok(
   $$select public.purge_account('user_test_a')$$,
-  '23514', 'No deletion is due for this account.',
+  '23514', 'This account isn''t ready to be purged.',
   'an account isn''t purged before its 90 days are up'
 );
 select throws_ok(
   $$select public.purge_account('user_test_b')$$,
-  '23514', 'No deletion is due for this account.',
+  '23514', 'This account isn''t ready to be purged.',
   'an account that never asked can''t be purged'
 );
 
 update kineo_meta.account_deletions set delete_after = now() - interval '1 minute'
   where owner_id = 'user_test_a';
+select throws_ok(
+  $$select public.purge_account('user_test_a')$$,
+  '23514', 'This account isn''t ready to be purged.',
+  'a due account isn''t purged while its sign-in still exists'
+);
+update kineo_meta.account_deletions set signin_removed_at = now() - interval '1 hour'
+  where owner_id = 'user_test_a';
+select throws_ok(
+  $$select public.purge_account('user_test_a')$$,
+  '23514', 'This account isn''t ready to be purged.',
+  'nor within two hours of removing the sign-in, while a token could still be valid'
+);
+select is(
+  pg_temp.call_as('user_test_a', 'select public.account_deletion_date()'),
+  null,
+  'once the sign-in is removed, no date is offered to keep'
+);
+select is(
+  pg_temp.call_as('user_test_a', 'select public.cancel_account_deletion()'),
+  'P0002: There''s no account deletion to call off.',
+  'and the account can''t be kept'
+);
+
+update kineo_meta.account_deletions set signin_removed_at = now() - interval '2 hours'
+  where owner_id = 'user_test_a';
 select is(
   public.purge_account('user_test_a'),
   5::bigint,
-  'a due account is purged: profile, patient, invoice, line and visit'
+  'two hours after the sign-in went, the practice is purged: profile, patient, invoice, line and visit'
 );
 select is(
   (select current_setting('session_replication_role')),
@@ -181,15 +207,10 @@ end;
 $$;
 select is(pg_temp.rows_for('user_test_a'), 0::bigint, 'nothing of the purged practice is left');
 select is(pg_temp.rows_for('user_test_b'), 5::bigint, 'the other practice is untouched');
-select isnt(
-  (select purged_at from kineo_meta.account_deletions where owner_id = 'user_test_a'),
-  null,
-  'the request is marked purged, for the job to remove the sign-in next'
-);
 select is(
-  pg_temp.call_as('user_test_a', 'select public.cancel_account_deletion()'),
-  'false',
-  'a purged account can''t be kept'
+  (select count(*)::int from kineo_meta.account_deletions where owner_id = 'user_test_a'),
+  0,
+  'the request is gone too, so nothing of the account is left'
 );
 
 select * from finish();

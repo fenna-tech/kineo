@@ -34,18 +34,17 @@ function show(
 describe("PendingDeletionGate", () => {
   it("shows the app when no deletion is waiting", async () => {
     const { account } = show(async () => null);
-    await waitFor(() =>
-      expect(account.callAccountRpc).toHaveBeenCalledWith("account_deletion_date"),
-    );
-    expect(screen.getByText("The app")).toBeTruthy();
+    expect(screen.queryByText("The app")).toBeNull();
+    expect(await screen.findByText("The app")).toBeTruthy();
+    expect(account.callAccountRpc).toHaveBeenCalledWith("account_deletion_date");
   });
 
   it("shows the app when the server can't be reached", async () => {
     const { account } = show(async () => {
       throw new AccountDeletionError("offline", true);
     });
-    await waitFor(() => expect(account.callAccountRpc).toHaveBeenCalled());
-    expect(screen.getByText("The app")).toBeTruthy();
+    expect(await screen.findByText("The app")).toBeTruthy();
+    expect(account.callAccountRpc).toHaveBeenCalled();
   });
 
   it("shows the date instead of the app, and keeps the account", async () => {
@@ -89,5 +88,28 @@ describe("PendingDeletionGate", () => {
     expect(
       await screen.findByRole("heading", { name: "Your account is set to be deleted" }),
     ).toBeTruthy();
+  });
+
+  it("ignores a check that started before Keep my account", async () => {
+    let stale: ((date: string | null) => void) | undefined;
+    let checks = 0;
+    const { user } = show(async (name) => {
+      if (name === "cancel_account_deletion") return true;
+      checks += 1;
+      if (checks === 1) return DELETE_ON;
+      return new Promise<string | null>((resolve) => {
+        stale = resolve;
+      });
+    });
+    await screen.findByRole("heading", { name: "Your account is set to be deleted" });
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await user.click(screen.getByRole("button", { name: "Keep my account" }));
+    expect(await screen.findByText("The app")).toBeTruthy();
+    await act(async () => {
+      stale?.(DELETE_ON);
+    });
+    expect(screen.getByText("The app")).toBeTruthy();
   });
 });

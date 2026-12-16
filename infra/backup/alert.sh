@@ -2,7 +2,7 @@
 # Tells you when the nightly backup fails. kineo-backup.service runs this through
 # kineo-backup-alert.service (OnFailure=) whenever a backup or offsite upload fails.
 # kineo-account-deletion.service runs it the same way, with --account-deletion, when
-# the nightly account deletion fails. By hand:
+# an account deletion run fails. By hand:
 #   infra/backup/alert.sh --test    send a test message, to check the setup
 #
 # Sends a short message to BACKUP_ALERT_URL in kineo.env:
@@ -55,7 +55,7 @@ else
   [[ -n "$reason" ]] || reason="$(grep -v '^[[:space:]]*$' <<<"$log" | tail -n 1 || true)"
   reason="${reason:0:300}"
   title="Kineō $what failed"
-  body="The nightly $what on $host failed at $when.
+  body="The $what run on $host failed at $when.
 ${reason:+Reason: $reason
 }Details: sudo journalctl -u $unit -n 50"
 fi
