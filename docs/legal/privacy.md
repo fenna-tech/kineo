@@ -1,6 +1,6 @@
 ---
 title: Privacy policy
-last_updated: 2026-12-07
+last_updated: 2026-12-16
 status: production
 ---
 
@@ -16,7 +16,7 @@ This policy explains what information Kineō handles, where it goes and what you
 
 **About you, the practitioner:**
 
-- **Your account:** your email address, and your name and picture if you choose "Continue with Google". This is held by Clerk, our sign-in provider (see "Who we share it with").
+- **Your account:** your email address, your name and picture if you choose "Continue with Google", and your name if you choose "Continue with Apple". This is held by Clerk, our sign-in provider (see "Who we share it with").
 - **Your profile and settings:** the name, title, clinic, address and phone number you enter in Your profile, your price list, tax rate, invoice number settings and invoice style, including any logo you upload.
 - **That you agreed to these documents:** when you create an account, the date you agreed to the Terms of use and this policy.
 - **Technical information:** when the apps connect to our server, it sees your device's IP address and the time of each request. Our server's logs never record your sign-in tokens or the content of your notes.
@@ -47,8 +47,9 @@ Kineō stores the patient information you enter: names, reasons for visit, visit
 
 We share information only with these companies, only for what's listed, and never patient information:
 
-- **Clerk** (clerk.com), our sign-in provider, in the United States. It holds your email address, sign-in history and, if you use Google, your name and picture from Google. It also runs checks to block automated sign-up abuse. Because Clerk is in the United States, US law applies to the information it holds.
+- **Clerk** (clerk.com), our sign-in provider, in the United States. It holds your email address, sign-in history and, if you use Google or Apple, your name from them, and your picture if you use Google. It also runs checks to block automated sign-up abuse. Because Clerk is in the United States, US law applies to the information it holds.
 - **Google**, only if you choose "Continue with Google". Google tells Clerk your name, email address and picture, and learns that you signed in to Kineō.
+- **Apple**, only if you choose "Continue with Apple" on iPhone. Apple tells Clerk your name and email address, or a private relay address if you choose Hide My Email, and learns that you signed in to Kineō.
 - **Apple and Google's app stores**, which deliver the phone app under their own privacy policies.
 
 Apart from these, we disclose information only if the law requires it, as described in "Patient information".

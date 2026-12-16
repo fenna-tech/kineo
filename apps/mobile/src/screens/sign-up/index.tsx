@@ -10,6 +10,7 @@ import {
 import { Button, FieldError, Input, type InputRef, Label, TextField } from "heroui-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
+import { ContinueWithApple } from "@/auth/continue-with-apple";
 import { ContinueWithGoogle } from "@/auth/continue-with-google";
 import { ScreenLayout } from "@/components/screen";
 import { TermsAgreement } from "@/components/terms-agreement";
@@ -176,6 +177,11 @@ export function SignUp({
             Email me a code
           </Button>
           <ContinueWithGoogle
+            agreed={agreed}
+            onNeedsTerms={onNeedsTerms}
+            onError={(message) => setErrors(message === null ? [] : [{ field: "form", message }])}
+          />
+          <ContinueWithApple
             agreed={agreed}
             onNeedsTerms={onNeedsTerms}
             onError={(message) => setErrors(message === null ? [] : [{ field: "form", message }])}
