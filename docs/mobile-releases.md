@@ -70,7 +70,9 @@ Patient details are entered by the practitioner, so they show up under the pract
 
 ### Sign in with Apple
 
-The `@clerk/expo` config plugin already adds the Sign in with Apple entitlement, so the App ID needs that capability turned on (EAS turns it on when it syncs capabilities during a build). The sign-in button itself isn't built yet.
+"Continue with Apple" sits under "Continue with Google" on the sign-in and Create an account screens, on iPhone only. It uses Clerk's native flow (`useSignInWithApple` from `@clerk/expo/apple` with `expo-apple-authentication`), so Apple's own sheet opens, not a browser. The button matches "Continue with Google" (outline, the SF Symbol `apple.logo` and the title in the text colour), which Apple's guidelines allow for a custom button. It needs a development or release build; Expo Go can't show it.
+
+Setup outside the repo: the App ID has the Sign in with Apple capability; Clerk's production instance has the iOS app under Native applications (Team ID and bundle ID) and the Apple connection with a Services ID, key and Team ID; and Clerk's email source is registered for Apple's private relay.
 
 ### Cutting the App Store build
 

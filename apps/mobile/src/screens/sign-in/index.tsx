@@ -9,6 +9,7 @@ import {
 import { Button, FieldError, Input, type InputRef, Label, TextField } from "heroui-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
+import { ContinueWithApple } from "@/auth/continue-with-apple";
 import { ContinueWithGoogle } from "@/auth/continue-with-google";
 import { PendingButton } from "@/components/pending-button";
 import { ScreenLayout } from "@/components/screen";
@@ -205,6 +206,10 @@ export function SignIn({
             <View className="h-px flex-1 bg-border" />
           </View>
           <ContinueWithGoogle
+            onNeedsTerms={onNeedsTerms}
+            onError={(message) => setError(message === null ? null : { field: "form", message })}
+          />
+          <ContinueWithApple
             onNeedsTerms={onNeedsTerms}
             onError={(message) => setError(message === null ? null : { field: "form", message })}
           />

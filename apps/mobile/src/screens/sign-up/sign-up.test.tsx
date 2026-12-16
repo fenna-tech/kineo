@@ -41,6 +41,13 @@ const mockGoogle = {
   acceptTerms: jest.fn<() => Promise<{ error: unknown }>>(),
 };
 jest.mock("@/auth/google-sign-in", () => ({ useGoogleSignIn: () => mockGoogle }));
+// Sign in with Apple opens Apple's native sheet; the hook's own tests are in src/auth.
+const mockApple = {
+  start: jest.fn<() => Promise<"signed-in" | "cancelled" | "needs-terms" | "incomplete">>(),
+};
+jest.mock("@/auth/apple-sign-in", () => ({ useAppleSignIn: () => mockApple }));
+// The Apple logo is an SF Symbol, a native view (this file mocks `expo` itself).
+jest.mock("expo-symbols", () => ({ SymbolView: () => null }));
 jest.mock("expo-router", () => ({ router: {}, useIsFocused: () => true }));
 
 const METRICS = initialWindowMetrics ?? {
@@ -85,6 +92,7 @@ beforeEach(() => {
   mockSignUp.finalize.mockResolvedValue({ error: null });
   mockGoogle.start.mockResolvedValue("signed-in");
   mockGoogle.acceptTerms.mockResolvedValue({ error: null });
+  mockApple.start.mockResolvedValue("signed-in");
 });
 
 describe("Create an account", () => {
@@ -282,5 +290,69 @@ describe("Continue with Google", () => {
     expect(await screen.findByText("One more step")).toBeTruthy();
     await fireEvent.press(screen.getByText("Back to sign in"));
     expect(screen.getByText("Sign in")).toBeTruthy();
+  });
+});
+
+describe("Continue with Apple", () => {
+  it("asks a new Apple account to agree to the Terms, then finishes it", async () => {
+    mockApple.start.mockResolvedValue("needs-terms");
+    await openSignUp();
+    await fireEvent.press(screen.getByText("Continue with Apple"));
+    expect(await screen.findByText("One more step")).toBeTruthy();
+    await fireEvent.press(
+      screen.getByRole("checkbox", { name: "I agree to the Terms and Privacy policy" }),
+    );
+    await fireEvent.press(screen.getByText("Create account"));
+    await waitFor(() => expect(mockGoogle.acceptTerms).toHaveBeenCalledTimes(1));
+  });
+
+  it("finishes straight away when the box on Create an account is already ticked", async () => {
+    mockApple.start.mockResolvedValue("needs-terms");
+    await openSignUp();
+    await fireEvent.press(
+      screen.getByRole("checkbox", { name: "I agree to the Terms and Privacy policy" }),
+    );
+    await fireEvent.press(screen.getByText("Continue with Apple"));
+    await waitFor(() => expect(mockGoogle.acceptTerms).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("One more step")).toBeNull();
+  });
+
+  it("stays put when the Apple sheet is closed, and explains an account it can't finish", async () => {
+    mockApple.start.mockResolvedValue("cancelled");
+    await openSignUp();
+    await fireEvent.press(screen.getByText("Continue with Apple"));
+    await waitFor(() => expect(mockApple.start).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("Create your account")).toBeTruthy();
+
+    mockApple.start.mockResolvedValue("incomplete");
+    await fireEvent.press(screen.getByText("Continue with Apple"));
+    expect(
+      await screen.findByText(
+        "Your account couldn't be finished. Try again later, or email support@fenna.tech.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("explains when Apple's own sheet fails, in kineō's words", async () => {
+    mockApple.start.mockRejectedValue({
+      code: "ERR_REQUEST_UNKNOWN",
+      message: "The authorization attempt failed for an unknown reason",
+    });
+    await openSignUp();
+    await fireEvent.press(screen.getByText("Continue with Apple"));
+    expect(
+      await screen.findByText(
+        "Apple sign-in didn't finish. Check you're signed in to your Apple Account in Settings, then try again.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("The authorization attempt failed for an unknown reason")).toBeNull();
+  });
+
+  it("is offered on sign-in too", async () => {
+    mockApple.start.mockResolvedValue("needs-terms");
+    await openSignUp();
+    await fireEvent.press(screen.getByText("I already have an account"));
+    await fireEvent.press(screen.getByText("Continue with Apple"));
+    expect(await screen.findByText("One more step")).toBeTruthy();
   });
 });

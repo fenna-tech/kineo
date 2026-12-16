@@ -1,7 +1,7 @@
 /**
- * How a "Continue with Google" attempt ended:
+ * How a "Continue with Google" or "Continue with Apple" attempt ended:
  * - `signed-in`: an existing account, or a new one that needed nothing more;
- * - `cancelled`: the browser was closed before finishing;
+ * - `cancelled`: the browser or Apple sheet was closed before finishing;
  * - `needs-terms`: a new account waiting only for the Terms and Privacy agreement;
  * - `incomplete`: anything else (Clerk wants more than Kineō asks for).
  */

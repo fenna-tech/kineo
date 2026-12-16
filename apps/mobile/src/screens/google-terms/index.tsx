@@ -10,8 +10,8 @@ import { Text } from "@/components/text";
 import { Wordmark } from "@/components/wordmark";
 
 /**
- * After "Continue with Google" made a new account: the Terms and Privacy agreement,
- * the one thing it still needs, then Create account signs in.
+ * After "Continue with Google" or "Continue with Apple" made a new account: the Terms
+ * and Privacy agreement, the one thing it still needs, then Create account signs in.
  */
 export function GoogleTerms({ onBack }: { onBack: () => void }) {
   const { acceptTerms } = useGoogleSignIn();
