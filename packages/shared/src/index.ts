@@ -298,6 +298,23 @@ export {
 export type { VisitItemDraft } from "./visits/items";
 export { FEEDBACK_EMAIL, LEGAL_LINKS, accountRequestMailto, feedbackMailto } from "./links";
 export {
+  ACCOUNT_DELETION_DAYS,
+  ACCOUNT_DELETION_FAILED,
+  ACCOUNT_DELETION_OFFLINE,
+  ACCOUNT_DELETION_SIGNED_OUT,
+  AccountDeletionError,
+  accountDeletionDate,
+  accountRpcStatusMessage,
+  cancelAccountDeletion,
+  deleteAccountConfirmation,
+  expectedDeletionDate,
+  fetchAccountRpc,
+  formatDeletionDate,
+  pendingDeletionMessage,
+  requestAccountDeletion,
+} from "./account/deletion";
+export type { AccountDeletionRpc, AccountFetch, CallAccountRpc } from "./account/deletion";
+export {
   DEFAULT_DRAFT_DAY,
   DEFAULT_FIELD_GROUPS,
   DEFAULT_PERSON_TERM,

@@ -10,7 +10,14 @@ import {
   useFonts,
 } from "@expo-google-fonts/ibm-plex-sans";
 import { Sora_600SemiBold } from "@expo-google-fonts/sora";
-import { personWords, practiceWords, syncDot, syncDotLabel, type SyncDot } from "@kineo/shared";
+import {
+  fetchAccountRpc,
+  personWords,
+  practiceWords,
+  syncDot,
+  syncDotLabel,
+  type SyncDot,
+} from "@kineo/shared";
 import { nativeFontFaces } from "@kineo/tokens";
 import { WORDMARK_FONT } from "@/components/wordmark";
 import { SyncStreamConnectionMethod } from "@powersync/react-native";
@@ -28,6 +35,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountContext, type Account } from "@/auth/account";
 import { AuthGate } from "@/auth/auth-gate";
+import { PendingDeletionGate } from "@/auth/pending-deletion-gate";
 import { useThemeColors, useThemeStatusTags } from "@/theme/theme-colors";
 import { AuthProvider, savedSession } from "@/auth/auth-provider";
 import { SignUpProfileName } from "@/auth/sign-up-profile-name";
@@ -37,6 +45,7 @@ import { PracticeDataProvider, usePracticeDataIfReady } from "@/data/practice-da
 import { LogoProvider } from "@/invoice/logo-context";
 import { clearLogoFiles } from "@/invoice/logo-files";
 import { OnboardingGate } from "@/screens/onboarding/gate";
+import { API_URL } from "@/sync/connector";
 import { FirstSyncGateFor, useSyncStatus } from "@/sync/first-sync-gate";
 import {
   PendingChangesProvider,
@@ -235,6 +244,11 @@ function SignedInPractice({ userId, children }: { userId: string; children: Reac
           },
           options,
         ),
+      callAccountRpc: fetchAccountRpc(
+        (url, init) => fetch(url, init),
+        API_URL,
+        () => latestGetToken.current(),
+      ),
     }),
     [clerk, email, practice],
   );
@@ -245,9 +259,11 @@ function SignedInPractice({ userId, children }: { userId: string; children: Reac
         <SignUpProfileName />
         <LogoProvider logos={practice.logos}>
           <PendingChangesProvider value={pendingChanges}>
-            <FirstSyncGateFor db={practice.db}>
-              <OnboardingGate>{children}</OnboardingGate>
-            </FirstSyncGateFor>
+            <PendingDeletionGate>
+              <FirstSyncGateFor db={practice.db}>
+                <OnboardingGate>{children}</OnboardingGate>
+              </FirstSyncGateFor>
+            </PendingDeletionGate>
           </PendingChangesProvider>
         </LogoProvider>
       </PracticeDataProvider>

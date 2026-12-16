@@ -17,21 +17,19 @@ describe("Settings footer", () => {
     openUrl.mockReset();
   });
 
-  it("shows Terms, Privacy, Send feedback, Close account or get your data and the app version", async () => {
+  it("shows Terms, Privacy, Send feedback, Get a copy of your data and the app version", async () => {
     renderApp("/settings/account");
     const legal = screen.getByRole("navigation", { name: "Legal" });
     expect(within(legal).getByRole("link", { name: "Terms" })).toBeTruthy();
     expect(within(legal).getByRole("link", { name: "Privacy" })).toBeTruthy();
     expect(within(legal).getByRole("link", { name: "Send feedback" })).toBeTruthy();
-    expect(
-      within(legal).getByRole("link", { name: "Close account or get your data" }),
-    ).toBeTruthy();
+    expect(within(legal).getByRole("link", { name: "Get a copy of your data" })).toBeTruthy();
     const links = within(legal).getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual([
       "Terms",
       "Privacy",
       "Send feedback",
-      "Close account or get your data",
+      "Get a copy of your data",
     ]);
     expect(await screen.findByText("Kineō 0.1.0")).toBeTruthy();
   });
@@ -49,12 +47,12 @@ describe("Settings footer", () => {
     expect(url.searchParams.get("body")).toBe("\n\n\u2014\nKineō 0.1.0");
   });
 
-  it("opens the account request email with the prompt, app name, and version", async () => {
+  it("opens the data copy email with the prompt, app name, and version", async () => {
     Object.assign(globalThis, { isTauri: true });
     openUrl.mockResolvedValue(undefined);
     const { user } = renderApp("/settings/account");
     await screen.findByText("Kineō 0.1.0");
-    await user.click(screen.getByRole("link", { name: "Close account or get your data" }));
+    await user.click(screen.getByRole("link", { name: "Get a copy of your data" }));
     expect(openUrl).toHaveBeenCalledTimes(1);
     expect(openUrl).toHaveBeenCalledWith(accountRequestMailto("Kineō", "0.1.0"));
     const rawUrl = openUrl.mock.calls[0]?.[0] ?? "";
@@ -63,7 +61,7 @@ describe("Settings footer", () => {
     expect(url.pathname).toBe("support@fenna.tech");
     expect(url.searchParams.get("subject")).toBe("Kineō account request");
     expect(url.searchParams.get("body")).toBe(
-      "\n\nTell us if you'd like to close your account or get a copy of your data.\n\n\u2014\nKineō 0.1.0",
+      "\n\nTell us if you'd like a copy of your data.\n\n\u2014\nKineō 0.1.0",
     );
   });
 
@@ -72,7 +70,7 @@ describe("Settings footer", () => {
     openUrl.mockResolvedValue(undefined);
     const { user } = renderApp("/settings/account");
     await screen.findByText("Kineō 0.1.0");
-    await user.click(screen.getByRole("link", { name: "Close account or get your data" }));
+    await user.click(screen.getByRole("link", { name: "Get a copy of your data" }));
     const calledUrl = openUrl.mock.calls[0]?.[0] ?? "";
     expect(calledUrl).not.toContain("Jordan Example");
     expect(calledUrl).not.toContain("Sample Clinic");

@@ -1,14 +1,24 @@
-import { CloudSlash } from "@gravity-ui/icons";
+import { TrashBin } from "@gravity-ui/icons";
 import { AlertDialog, Button } from "@heroui/react";
+import {
+  ACCOUNT_DELETION_FAILED,
+  AccountDeletionError,
+  deleteAccountConfirmation,
+  expectedDeletionDate,
+  formatDeletionDate,
+  requestAccountDeletion,
+} from "@kineo/shared";
 import { useState } from "react";
 import { useAccount } from "../auth/account";
 import { PendingButton } from "./PendingButton";
 import { SETTINGS_CARD } from "./SettingsScreen";
-import { notifyError } from "./Toasts";
+import { notify, notifyError } from "./Toasts";
+import { UnsyncedSignOutDialog } from "./UnsyncedSignOutDialog";
 
 /**
  * Settings › Appearance and account: who's signed in, and Sign out. Changes not yet on
- * the server are warned about first. Hidden outside a signed-in session.
+ * the server are warned about first. Then Delete account (Figma "D / Settings · Delete
+ * account"). Hidden outside a signed-in session.
  */
 export function AccountSection() {
   const account = useAccount();
@@ -32,25 +42,95 @@ export function AccountSection() {
   }
 
   return (
-    <section
-      aria-label="Account"
-      className={`${SETTINGS_CARD} flex-row items-center justify-between`}
-    >
-      <p className="text-sm">{email ? `Signed in as ${email}` : "Signed in"}</p>
-      <PendingButton
-        variant="secondary"
-        className="h-11 px-4"
-        pending={busy && !confirming}
-        pendingLabel="Signing out…"
-        onPress={() => void run(false)}
+    <>
+      <section
+        aria-label="Account"
+        className={`${SETTINGS_CARD} flex-row items-center justify-between`}
       >
-        Sign out
-      </PendingButton>
+        <p className="text-sm">{email ? `Signed in as ${email}` : "Signed in"}</p>
+        <PendingButton
+          variant="secondary"
+          className="h-11 px-4"
+          pending={busy && !confirming}
+          pendingLabel="Signing out…"
+          onPress={() => void run(false)}
+        >
+          Sign out
+        </PendingButton>
+
+        <UnsyncedSignOutDialog
+          isOpen={confirming}
+          busy={busy && confirming}
+          onStay={() => setConfirming(false)}
+          onSignOutAnyway={() => void run(true)}
+        />
+      </section>
+      <DeleteAccountSection />
+    </>
+  );
+}
+
+/** Asks the server to delete the account in 90 days, then signs out and clears this computer. */
+function DeleteAccountSection() {
+  const account = useAccount();
+  const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // The date is worked out when the dialog opens, so it matches what the server records.
+  const [deleteOn, setDeleteOn] = useState(() => expectedDeletionDate(new Date()));
+  if (!account) return null;
+  const { signOut, callAccountRpc } = account;
+  const { title, body } = deleteAccountConfirmation(deleteOn);
+
+  async function deleteAccount() {
+    setDeleting(true);
+    let date: string;
+    try {
+      date = await requestAccountDeletion(callAccountRpc);
+    } catch (error) {
+      setDeleting(false);
+      notifyError(error instanceof AccountDeletionError ? error.message : ACCOUNT_DELETION_FAILED);
+      return;
+    }
+    try {
+      // Anything not yet uploaded belongs to a practice that's being deleted.
+      await signOut({ discardUnsynced: true });
+      notify(`Your account will be deleted on ${formatDeletionDate(date)}.`);
+    } catch {
+      setDeleting(false);
+      setOpen(false);
+      notifyError(
+        `Your account will be deleted on ${formatDeletionDate(date)}, but Kineō couldn't sign you out. Quit Kineō, open it again and sign out.`,
+      );
+    }
+  }
+
+  return (
+    <section
+      aria-label="Delete account"
+      className={`${SETTINGS_CARD} flex-row items-center justify-between gap-6`}
+    >
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold">Delete account</h2>
+        <p className="text-sm text-muted">
+          Your practice is deleted from our server 90 days after you ask. You can change your mind
+          until then.
+        </p>
+      </div>
+      <Button
+        variant="secondary"
+        className="h-11 shrink-0 px-4"
+        onPress={() => {
+          setDeleteOn(expectedDeletionDate(new Date()));
+          setOpen(true);
+        }}
+      >
+        Delete account
+      </Button>
 
       <AlertDialog.Backdrop
-        isOpen={confirming}
-        onOpenChange={(open) => {
-          if (!busy) setConfirming(open);
+        isOpen={open}
+        onOpenChange={(next) => {
+          if (!deleting) setOpen(next);
         }}
       >
         <AlertDialog.Container>
@@ -58,38 +138,38 @@ export function AccountSection() {
             <AlertDialog.Header className="flex flex-col items-start gap-3">
               <span
                 aria-hidden
-                className="flex size-9 items-center justify-center rounded-full bg-(--tag-sent-bg) text-(--tag-sent-fg)"
+                className="flex size-9 items-center justify-center rounded-full bg-danger/10 text-danger"
               >
-                <CloudSlash width={18} height={18} />
+                <TrashBin width={18} height={18} />
               </span>
-              <AlertDialog.Heading>Some changes haven&apos;t been saved yet</AlertDialog.Heading>
+              <AlertDialog.Heading>{title}</AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
-              <p>
-                They&apos;re only on this computer and haven&apos;t reached the server. If you sign
-                out now, they&apos;ll be lost. To keep them, stay signed in and connect to the
-                internet until they&apos;ve saved.
-              </p>
+              {body.split("\n\n").map((paragraph) => (
+                <p key={paragraph} className="mb-3 last:mb-0">
+                  {paragraph}
+                </p>
+              ))}
             </AlertDialog.Body>
             <AlertDialog.Footer>
-              <PendingButton
+              <Button
                 variant="ghost"
                 className="h-11"
-                pending={busy && confirming}
-                pendingLabel="Signing out…"
-                onPress={() => void run(true)}
-              >
-                Sign out anyway
-              </PendingButton>
-              <Button
-                variant="primary"
-                className="h-11"
                 autoFocus
-                isDisabled={busy}
-                onPress={() => setConfirming(false)}
+                isDisabled={deleting}
+                onPress={() => setOpen(false)}
               >
-                Stay signed in
+                Keep account
               </Button>
+              <PendingButton
+                variant="danger"
+                className="h-11"
+                pending={deleting}
+                pendingLabel="Deleting…"
+                onPress={() => void deleteAccount()}
+              >
+                Delete account
+              </PendingButton>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>
         </AlertDialog.Container>

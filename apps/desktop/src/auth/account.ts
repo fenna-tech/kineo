@@ -1,3 +1,4 @@
+import type { CallAccountRpc } from "@kineo/shared";
 import { createContext, useContext } from "react";
 import type { SignOutResult } from "../data/localSession";
 
@@ -6,6 +7,8 @@ export interface Account {
   email: string | null;
   /** See LocalSession.signOut. */
   signOut: (options?: { discardUnsynced?: boolean }) => Promise<SignOutResult>;
+  /** Calls the server's account deletion functions with this session. */
+  callAccountRpc: CallAccountRpc;
 }
 
 /** Null outside a signed-in session (e.g. screens rendered on demo data in tests). */

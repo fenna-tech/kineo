@@ -1,0 +1,13 @@
+# Nightly Kineō account deletion at about 04:15 (server time), after the backup.
+# Persistent: if the machine was off at that time, it runs soon after it starts.
+
+[Unit]
+Description=Nightly Kineō account deletion
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

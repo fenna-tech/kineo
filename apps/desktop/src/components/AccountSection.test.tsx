@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { AccountDeletionError } from "@kineo/shared";
 import type { Account } from "../auth/account";
 import { renderApp } from "../test/render";
 import { TestStore } from "../test/testStore";
@@ -8,7 +9,11 @@ import { TestStore } from "../test/testStore";
 function account(results: Awaited<ReturnType<Account["signOut"]>>[] = ["signed-out"]) {
   const signOut = vi.fn<Account["signOut"]>();
   for (const result of results) signOut.mockResolvedValueOnce(result);
-  return { email: "alex@example.com", signOut } satisfies Account;
+  return {
+    email: "alex@example.com",
+    signOut,
+    callAccountRpc: vi.fn<Account["callAccountRpc"]>(),
+  } satisfies Account;
 }
 
 describe("Sign out in Settings", () => {
@@ -31,6 +36,7 @@ describe("Sign out in Settings", () => {
     let resolveSignOut: ((result: "signed-out") => void) | undefined;
     const signedIn = {
       email: "jordan@example.com",
+      callAccountRpc: vi.fn<Account["callAccountRpc"]>(),
       signOut: vi.fn<Account["signOut"]>(
         () =>
           new Promise<"signed-out">((resolve) => {
@@ -91,7 +97,11 @@ describe("Sign out in Settings", () => {
           resolveSignOutAnyway = resolve;
         }),
     );
-    const signedIn = { email: "jordan@example.com", signOut } satisfies Account;
+    const signedIn = {
+      email: "jordan@example.com",
+      signOut,
+      callAccountRpc: vi.fn<Account["callAccountRpc"]>(),
+    } satisfies Account;
     const { user } = renderApp("/settings/account", new TestStore(), signedIn);
 
     await user.click(screen.getByRole("button", { name: "Sign out" }));
@@ -117,5 +127,66 @@ describe("Sign out in Settings", () => {
     expect(
       await screen.findByText("Couldn't sign out. Quit Kineō, open it again and try again."),
     ).toBeTruthy();
+  });
+});
+
+describe("Delete account in Settings", () => {
+  function signedIn(rpc: Account["callAccountRpc"]) {
+    const signOut = vi.fn<Account["signOut"]>().mockResolvedValue("signed-out");
+    const callAccountRpc = vi.fn<Account["callAccountRpc"]>(rpc);
+    return { email: "alex@example.com", signOut, callAccountRpc } satisfies Account;
+  }
+
+  it("asks first, with Keep account ready to press, naming the date and the records rule", async () => {
+    const practitioner = signedIn(async () => null);
+    const { user } = renderApp("/settings/account", new TestStore(), practitioner);
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("Delete your account?");
+    expect(dialog.textContent).toMatch(/deleted from our server on \d{1,2} \w{3} \d{4}\./);
+    expect(dialog.textContent).toContain("support@fenna.tech");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(dialog).getByRole("button", { name: "Keep account" }),
+      ),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Keep account" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(practitioner.callAccountRpc).not.toHaveBeenCalled();
+  });
+
+  it("asks the server, then signs out and clears this computer", async () => {
+    const practitioner = signedIn(async () => "2027-03-16T20:00:00.000Z");
+    const { user } = renderApp("/settings/account", new TestStore(), practitioner);
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Delete account" }));
+
+    await waitFor(() => expect(practitioner.signOut).toHaveBeenCalledWith({ discardUnsynced: true }));
+    expect(practitioner.callAccountRpc).toHaveBeenCalledWith("request_account_deletion");
+    expect(
+      await screen.findByText(/^Your account will be deleted on \d{1,2} Mar 2027\.$/),
+    ).toBeTruthy();
+  });
+
+  it("stays signed in and says why when the server can't be reached", async () => {
+    const practitioner = signedIn(async () => {
+      throw new AccountDeletionError(
+        "Couldn't reach the server. Check your internet connection and try again.",
+        true,
+      );
+    });
+    const { user } = renderApp("/settings/account", new TestStore(), practitioner);
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Delete account" }));
+
+    expect(
+      await screen.findByText(
+        "Couldn't reach the server. Check your internet connection and try again.",
+      ),
+    ).toBeTruthy();
+    expect(practitioner.signOut).not.toHaveBeenCalled();
   });
 });
