@@ -16,11 +16,15 @@ type FlowResult = {
   createdSessionId: string | null;
   setActive?: (params: { session: string }) => Promise<void>;
   signUp?: SignUpLike;
+  signIn?: { id: string | null };
 };
 
 const mockStart = jest.fn<() => Promise<FlowResult>>();
 const mockSetActive = jest.fn<(params: { session: string }) => Promise<void>>();
-const mockClient = { signUp: { id: null as string | null } };
+const mockClient = {
+  signUp: { id: null as string | null },
+  signIn: { id: null as string | null },
+};
 
 jest.mock("@clerk/expo/apple", () => ({
   useSignInWithApple: () => ({ startAppleAuthenticationFlow: mockStart }),
@@ -46,6 +50,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   takeSignUpName();
   mockClient.signUp.id = "sua_old";
+  mockClient.signIn.id = "sia_old";
   mockSetActive.mockResolvedValue();
 });
 
@@ -112,6 +117,17 @@ describe("useAppleSignIn", () => {
         missingFields: ["email_address"],
         createdSessionId: null,
       }),
+    });
+    const apple = await start();
+    expect(await apple.start()).toBe("incomplete");
+  });
+
+  it("reports a sign-in that Apple started but Clerk didn't finish as incomplete", async () => {
+    mockStart.mockResolvedValue({
+      createdSessionId: null,
+      setActive: mockSetActive,
+      signIn: { id: "sia_new" },
+      signUp: signUp({ id: "sua_old", status: null, createdSessionId: null }),
     });
     const apple = await start();
     expect(await apple.start()).toBe("incomplete");

@@ -14,17 +14,25 @@ export function useAppleSignIn(): { start: () => Promise<SsoOutcome> } {
   const clerk = useClerk();
 
   async function start(): Promise<SsoOutcome> {
-    // Clerk's flow reports a closed Apple sheet the same way as a sign-up that's still
-    // waiting, so a cancel is told apart by no new sign-up having been made.
+    // Clerk's flow reports a closed Apple sheet the same way as a sign-up or sign-in
+    // that's still waiting, so a cancel is told apart by Clerk having made no new
+    // sign-up and no new sign-in. A new sign-in with no session (say, one waiting on a
+    // second factor) is reported as incomplete, not cancelled.
     const signUpBefore = clerk.client?.signUp?.id ?? null;
+    const signInBefore = clerk.client?.signIn?.id ?? null;
     const result = await startAppleAuthenticationFlow();
     const signUpId = result.signUp?.id ?? null;
+    const signInId = result.signIn?.id ?? null;
     const created = signUpId !== null && signUpId !== signUpBefore ? result.signUp : undefined;
+    const startedSignIn = signInId !== null && signInId !== signInBefore;
     if (result.createdSessionId && result.setActive) {
       await result.setActive({ session: result.createdSessionId });
     }
     const outcome = ssoOutcome({
-      browserResult: result.createdSessionId === null && created === undefined ? "cancel" : null,
+      browserResult:
+        result.createdSessionId === null && created === undefined && !startedSignIn
+          ? "cancel"
+          : null,
       createdSessionId: result.createdSessionId,
       usedExistingSession: false,
       signUpStatus: created?.status ?? null,
