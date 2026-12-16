@@ -70,7 +70,8 @@ backup_dir="$(setting BACKUP_DIR)"
 if [[ -z "$backup_dir" ]]; then
   row "Newest backup" "backups aren't set up (BACKUP_DIR is empty)"
 else
-  newest="$(find "${backup_dir%/}" -maxdepth 1 -type d -name 'kineo-*' 2>/dev/null | sort | tail -n 1)"
+  newest="$(find "${backup_dir%/}" -mindepth 1 -maxdepth 1 -type d -name 'kineo-*' 2>/dev/null |
+    grep -E '/kineo-[0-9]{8}T[0-9]{6}Z$' | sort | tail -n 1 || true)"
   if [[ -z "$newest" ]]; then
     bad "Newest backup" "none in $backup_dir"
   else
