@@ -3,7 +3,6 @@ import {
   ACCOUNT_DELETION_FAILED,
   ACCOUNT_DELETION_OFFLINE,
   ACCOUNT_DELETION_SIGNED_OUT,
-  AccountDeletionError,
   accountDeletionDate,
   cancelAccountDeletion,
   deleteAccountConfirmation,
@@ -49,10 +48,11 @@ describe("fetchAccountRpc", () => {
       API,
       async () => "jwt",
     );
-    const error = await call("account_deletion_date").catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(AccountDeletionError);
-    expect((error as AccountDeletionError).offline).toBe(true);
-    expect((error as Error).message).toBe(ACCOUNT_DELETION_OFFLINE);
+    await expect(call("account_deletion_date")).rejects.toMatchObject({
+      name: "AccountDeletionError",
+      offline: true,
+      message: ACCOUNT_DELETION_OFFLINE,
+    });
   });
 
   it("words server errors for the practitioner", async () => {
@@ -73,15 +73,17 @@ describe("fetchAccountRpc", () => {
   it("refuses any other function name", async () => {
     const fetchImpl = vi.fn<AccountFetch>();
     const call = fetchAccountRpc(fetchImpl, API, async () => "jwt");
-    await expect(call("purge_account" as never)).rejects.toThrow(ACCOUNT_DELETION_FAILED);
+    // @ts-expect-error: only the three account functions are allowed.
+    await expect(call("purge_account")).rejects.toThrow(ACCOUNT_DELETION_FAILED);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
 
+const waiting: CallAccountRpc = async () => "2027-03-16T12:00:00+00:00";
+const none: CallAccountRpc = async () => null;
+
 describe("the account deletion calls", () => {
   it("returns the deletion date, or null when none is waiting", async () => {
-    const waiting: CallAccountRpc = async () => "2027-03-16T12:00:00+00:00";
-    const none: CallAccountRpc = async () => null;
     await expect(accountDeletionDate(waiting)).resolves.toBe("2027-03-16T12:00:00+00:00");
     await expect(accountDeletionDate(none)).resolves.toBeNull();
   });

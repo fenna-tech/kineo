@@ -130,15 +130,15 @@ describe("Sign out in Settings", () => {
   });
 });
 
-describe("Delete account in Settings", () => {
-  function signedIn(rpc: Account["callAccountRpc"]) {
-    const signOut = vi.fn<Account["signOut"]>().mockResolvedValue("signed-out");
-    const callAccountRpc = vi.fn<Account["callAccountRpc"]>(rpc);
-    return { email: "alex@example.com", signOut, callAccountRpc } satisfies Account;
-  }
+function practitionerWith(rpc: Account["callAccountRpc"]) {
+  const signOut = vi.fn<Account["signOut"]>().mockResolvedValue("signed-out");
+  const callAccountRpc = vi.fn<Account["callAccountRpc"]>(rpc);
+  return { email: "alex@example.com", signOut, callAccountRpc } satisfies Account;
+}
 
+describe("Delete account in Settings", () => {
   it("asks first, with Keep account ready to press, naming the date and the records rule", async () => {
-    const practitioner = signedIn(async () => null);
+    const practitioner = practitionerWith(async () => null);
     const { user } = renderApp("/settings/account", new TestStore(), practitioner);
     await user.click(screen.getByRole("button", { name: "Delete account" }));
 
@@ -157,7 +157,7 @@ describe("Delete account in Settings", () => {
   });
 
   it("asks the server, then signs out and clears this computer", async () => {
-    const practitioner = signedIn(async () => "2027-03-16T20:00:00.000Z");
+    const practitioner = practitionerWith(async () => "2027-03-16T20:00:00.000Z");
     const { user } = renderApp("/settings/account", new TestStore(), practitioner);
     await user.click(screen.getByRole("button", { name: "Delete account" }));
     const dialog = await screen.findByRole("alertdialog");
@@ -173,7 +173,7 @@ describe("Delete account in Settings", () => {
   });
 
   it("stays signed in and says why when the server can't be reached", async () => {
-    const practitioner = signedIn(async () => {
+    const practitioner = practitionerWith(async () => {
       throw new AccountDeletionError(
         "Couldn't reach the server. Check your internet connection and try again.",
         true,

@@ -52,8 +52,8 @@ export function PendingDeletionGate({ children }: { children: ReactNode }) {
       () => setState((now) => (now === CHECKING ? CLEAR : now)),
       DELETION_CHECK_WAIT_MS,
     );
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void check();
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") void check();
     });
     return () => {
       clearTimeout(timer);

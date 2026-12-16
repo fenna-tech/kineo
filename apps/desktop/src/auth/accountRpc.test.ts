@@ -22,8 +22,8 @@ async function failure(promise: Promise<unknown>): Promise<AccountDeletionError>
     () => null,
     (e: unknown) => e,
   );
-  expect(error).toBeInstanceOf(AccountDeletionError);
-  return error as AccountDeletionError;
+  if (!(error instanceof AccountDeletionError)) throw new Error("expected an AccountDeletionError");
+  return error;
 }
 
 describe("tauriAccountRpc", () => {

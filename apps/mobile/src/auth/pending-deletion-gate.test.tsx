@@ -14,10 +14,8 @@ const DELETE_ON = new Date(2027, 2, 16, 12).toISOString();
 
 let appStateListener: ((state: AppStateStatus) => void) | null = null;
 jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
-  appStateListener = listener as (state: AppStateStatus) => void;
-  return { remove: () => (appStateListener = null) } as ReturnType<
-    typeof AppState.addEventListener
-  >;
+  appStateListener = listener;
+  return { remove: () => (appStateListener = null) };
 });
 
 beforeEach(() => {
