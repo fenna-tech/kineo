@@ -40,6 +40,8 @@ llama-cpp-2 = "0.1.161"
 # link to the one already running instead.
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+# Automatic updates from GitHub Releases (src/updater.rs).
+tauri-plugin-updater = "2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

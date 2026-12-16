@@ -3,6 +3,10 @@ name: Desktop release
 # Push a tag like v0.1.0 to build the Mac app (.dmg, Apple silicon and Intel), the
 # Windows installer (.exe) and the Linux app (.AppImage), and attach them to a draft
 # GitHub Release. Check the draft, then publish it.
+#
+# Each build also uploads a signed update file, and the last job writes latest.json.
+# Installed apps read latest.json from the newest published release and offer the
+# update, so publishing the draft is what sends it to everyone.
 on:
   push:
     tags: ["v*"]
@@ -81,8 +85,9 @@ jobs:
         run: pnpm check
 
       - name: Set up signing
-        # Signs and notarizes when the Apple secrets are set. Without them the
-        # app is signed ad hoc, and testers allow it in System Settings.
+        # Signs with the Developer ID certificate and notarizes. Installed apps update
+        # themselves, so a build signed any other way would reach everyone; without the
+        # Apple secrets the release stops here instead.
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -91,39 +96,42 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          if [ -n "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_SIGNING_IDENTITY" ]; then
-            for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY; do
-              delimiter="EOF_$(uuidgen)"
-              printf '%s<<%s\n%s\n%s\n' "$name" "$delimiter" "${!name}" "$delimiter" >> "$GITHUB_ENV"
-            done
-            if [ -n "$APPLE_ID" ] && [ -n "$APPLE_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
-              for name in APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-                echo "$name=${!name}" >> "$GITHUB_ENV"
-              done
-            else
-              echo "::warning::Signing without notarizing: APPLE_ID, APPLE_PASSWORD or APPLE_TEAM_ID isn't set."
-            fi
-          else
-            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
-            echo "::warning::APPLE_CERTIFICATE or APPLE_SIGNING_IDENTITY isn't set, so the app is signed ad hoc. Testers will need to allow it in System Settings."
+          missing=""
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets to sign and notarize the Mac app:$missing"
+            exit 1
           fi
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            delimiter="EOF_$(uuidgen)"
+            printf '%s<<%s\n%s\n%s\n' "$name" "$delimiter" "${!name}" "$delimiter" >> "$GITHUB_ENV"
+          done
 
       - name: Build the Mac app
+        # The updater key signs Kineo.app.tar.gz, the file installed apps update from.
         env:
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
             echo "::error::Add the production Clerk key (pk_live_…) as the VITE_CLERK_PUBLISHABLE_KEY repository secret."
             exit 1
           fi
-          pnpm --filter @kineo/desktop tauri build --target universal-apple-darwin --bundles app,dmg
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Add the updater signing key as the TAURI_SIGNING_PRIVATE_KEY repository secret (docs/tech-stack.md, Desktop releases)."
+            exit 1
+          fi
+          pnpm --filter @kineo/desktop tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":true}}'
 
-      - name: Attach the .dmg to a draft release
+      - name: Attach the .dmg and the update file to a draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          dmg="$(ls apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)"
-          gh release upload "$GITHUB_REF_NAME" "$dmg" --clobber
+          bundle=apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
+          gh release upload "$GITHUB_REF_NAME" "$bundle"/dmg/*.dmg "$bundle"/macos/*.app.tar.gz "$bundle"/macos/*.app.tar.gz.sig --clobber
 
   windows-linux:
     name: ${{ matrix.name }}
@@ -137,11 +145,12 @@ jobs:
           - name: Windows app (.exe)
             os: windows-latest
             bundle: nsis
-            files: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+            # The installer is also the update file; its .sig is what installed apps check.
+            files: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe apps/desktop/src-tauri/target/release/bundle/nsis/*.exe.sig
           - name: Linux app (.AppImage)
             os: ubuntu-22.04
             bundle: appimage
-            files: apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            files: apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage.sig
     defaults:
       run:
         shell: bash
@@ -180,14 +189,45 @@ jobs:
       - name: Build the app
         env:
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
             echo "::error::Add the production Clerk key (pk_live_…) as the VITE_CLERK_PUBLISHABLE_KEY repository secret."
             exit 1
           fi
-          pnpm --filter @kineo/desktop tauri build --bundles ${{ matrix.bundle }}
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Add the updater signing key as the TAURI_SIGNING_PRIVATE_KEY repository secret (docs/tech-stack.md, Desktop releases)."
+            exit 1
+          fi
+          pnpm --filter @kineo/desktop tauri build --bundles ${{ matrix.bundle }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
 
       - name: Attach it to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.files }} --clobber
+
+  updater-manifest:
+    name: Update manifest (latest.json)
+    needs: [mac, windows-linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Write latest.json and attach it to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir signatures
+          gh release download "$GITHUB_REF_NAME" --pattern "*.sig" --dir signatures
+          node apps/desktop/scripts/updater-manifest.ts signatures "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" > latest.json
+          cat latest.json
+          gh release upload "$GITHUB_REF_NAME" latest.json --clobber

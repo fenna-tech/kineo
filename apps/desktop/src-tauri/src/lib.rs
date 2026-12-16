@@ -10,6 +10,7 @@ mod pdf;
 mod session_store;
 mod suggest;
 mod sync;
+mod updater;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -26,6 +27,9 @@ pub fn run() {
         // kineo:// links: "Continue with Google" comes back to the app through one.
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_powersync::init())
+        // Automatic updates from GitHub Releases (src/updater.rs).
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::UpdateState::default())
         // One shared HTTP client for Clerk requests. It keeps no cookies.
         .manage(reqwest::Client::new())
         // The note suggestion model's download (src/model.rs).
@@ -75,7 +79,9 @@ pub fn run() {
             model::model_remove,
             suggest::suggest_load,
             suggest::suggest,
-            suggest::suggest_cancel
+            suggest::suggest_cancel,
+            updater::update_download,
+            updater::update_install
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
