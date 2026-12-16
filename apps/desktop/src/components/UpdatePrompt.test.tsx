@@ -79,4 +79,23 @@ describe("update prompt", () => {
       vi.useRealTimers();
     }
   });
+
+  it("shows the update again at the next check after the toast is closed", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      invoke.mockResolvedValue("0.3.0");
+      const { user } = renderPrompt();
+      await screen.findByText("Kineō 0.3.0 is ready");
+      await user.click(screen.getByRole("button", { name: /close/i }));
+      await waitFor(() => {
+        expect(screen.queryByText("Kineō 0.3.0 is ready")).toBeNull();
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(UPDATE_CHECK_INTERVAL_MS);
+      });
+      expect(await screen.findByText("Kineō 0.3.0 is ready")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

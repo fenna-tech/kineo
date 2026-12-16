@@ -14,7 +14,8 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 pub struct UpdateState(Mutex<Option<(Update, Vec<u8>)>>);
 
 /// Looks for a newer version and downloads it. Returns its version once it's ready to
-/// install, or `None` when this is the newest version. Development builds never update.
+/// install, or `None` when this is the newest version. A version downloaded earlier is
+/// kept unless an even newer one has come out since. Development builds never update.
 #[tauri::command]
 pub async fn update_download(
     app: AppHandle,
@@ -23,13 +24,19 @@ pub async fn update_download(
     if cfg!(debug_assertions) {
         return Ok(None);
     }
-    if let Some((update, _)) = state.0.lock().map_err(|_| "update state")?.as_ref() {
-        return Ok(Some(update.version.clone()));
-    }
+    let ready = state
+        .0
+        .lock()
+        .map_err(|_| "update state")?
+        .as_ref()
+        .map(|(update, _)| update.version.clone());
     let updater = app.updater().map_err(|error| error.to_string())?;
     let Some(update) = updater.check().await.map_err(|error| error.to_string())? else {
-        return Ok(None);
+        return Ok(ready);
     };
+    if ready.as_deref() == Some(update.version.as_str()) {
+        return Ok(ready);
+    }
     let bytes = update
         .download(|_, _| {}, || {})
         .await

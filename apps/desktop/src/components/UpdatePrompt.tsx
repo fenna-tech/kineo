@@ -9,7 +9,8 @@ export const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /**
  * Automatic updates (Rust: src-tauri/src/updater.rs). At launch and every six hours,
  * the app downloads a newer version in the background if there is one, then shows a
- * toast that stays until it's used or closed: Restart to update. Nothing is shown when
+ * toast that stays until it's used or closed: Restart to update. A closed toast comes
+ * back at the next check, so an update isn't forgotten in an app left open. Nothing is shown when
  * there's no update or the check fails (offline, GitHub unreachable); it tries again
  * at the next check. Outside the Tauri window (a plain browser), it does nothing.
  */
@@ -31,6 +32,9 @@ export function UpdatePrompt() {
       const id: string = toast(`Kineō ${version} is ready`, {
         description: "Restart to start using it. Save anything you're writing first.",
         timeout: 0,
+        onClose: () => {
+          shown = null;
+        },
         actionProps: {
           children: "Restart to update",
           onPress: () => {
