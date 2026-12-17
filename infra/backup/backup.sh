@@ -45,8 +45,9 @@ backup_dir="${backup_dir%/}"
 [[ -w "$backup_dir" ]] || fail "Can't write to $backup_dir."
 # Backups must be on their own drive: not the system disk, not the drive with the data.
 # Skipped on a one-disk server (data already on the system disk, as on a cloud VM;
-# offsite.sh keeps the copy that survives the machine) or with KINEO_ALLOW_SYSTEM_DISK=1.
-if command -v findmnt >/dev/null 2>&1 && [[ "${KINEO_ALLOW_SYSTEM_DISK:-}" != 1 ]]; then
+# offsite.sh keeps the copy that survives the machine) or with KINEO_ALLOW_SYSTEM_DISK=1
+# (in kineo.env or the environment).
+if command -v findmnt >/dev/null 2>&1 && [[ "${KINEO_ALLOW_SYSTEM_DISK:-$(setting KINEO_ALLOW_SYSTEM_DISK)}" != 1 ]]; then
   data_dir="$(setting KINEO_DATA_DIR)"
   data_mount=""
   [[ -n "$data_dir" && -e "$data_dir" ]] && data_mount="$(findmnt -no TARGET -T "$data_dir")"
