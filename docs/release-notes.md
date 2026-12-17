@@ -27,6 +27,19 @@ Edit the body with `gh release edit <tag> --notes-file <file>`. Don't change the
 
 ## Unreleased
 
+## 1.0.0
+
+Kineō for desktop is now 1.0. From here on, the app keeps itself up to date.
+
+### New
+
+- **Automatic updates.** The app checks for a new version when it opens and every few hours, downloads it in the background, then shows Restart to update when it's ready. If you're on 0.1.6 or earlier, download 1.0.0 once by hand; after that, updates come to you.
+- **Delete your account from the app.** Go to Settings › Delete account. Your account is set to be deleted in 90 days, and you can change your mind until then by signing in and choosing Keep my account.
+
+### Improved
+
+- The Help link for your data now reads Get a copy of your data. Deleting your account no longer needs an email to us.
+
 ## 0.1.6
 
 ### New
