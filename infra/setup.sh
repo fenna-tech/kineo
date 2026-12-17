@@ -140,7 +140,7 @@ if [[ "${KINEO_ALLOW_SYSTEM_DISK:-}" == 1 && "$(get_env KINEO_ALLOW_SYSTEM_DISK)
   set_env KINEO_ALLOW_SYSTEM_DISK 1
   say "Saved KINEO_ALLOW_SYSTEM_DISK=1 in $(basename "$ENV_FILE")"
 fi
-if command -v findmnt >/dev/null 2>&1 && [[ "$(get_env KINEO_ALLOW_SYSTEM_DISK)" != 1 ]]; then
+if command -v findmnt >/dev/null 2>&1 && [[ "${KINEO_ALLOW_SYSTEM_DISK:-$(get_env KINEO_ALLOW_SYSTEM_DISK)}" != 1 ]]; then
   existing="$data_dir"
   while [[ ! -e "$existing" ]]; do existing="$(dirname "$existing")"; done
   mount_point="$(findmnt -no TARGET -T "$existing")"
