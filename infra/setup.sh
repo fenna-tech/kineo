@@ -133,14 +133,20 @@ data_dir="${data_dir%/}"
 set_env KINEO_DATA_DIR "$data_dir"
 
 # Refuse to put the data on the system disk: that almost always means the SSD isn't
-# mounted, and the database would quietly start empty on the wrong disk. Set
-# KINEO_ALLOW_SYSTEM_DISK=1 only if you really want it on the system disk.
-if command -v findmnt >/dev/null 2>&1 && [[ "${KINEO_ALLOW_SYSTEM_DISK:-}" != 1 ]]; then
+# mounted, and the database would quietly start empty on the wrong disk. On a server
+# with only a boot disk (such as a cloud VM), run once with KINEO_ALLOW_SYSTEM_DISK=1:
+# the choice is saved in kineo.env, so later runs (and update.sh) don't need it.
+if [[ "${KINEO_ALLOW_SYSTEM_DISK:-}" == 1 && "$(get_env KINEO_ALLOW_SYSTEM_DISK)" != 1 ]]; then
+  set_env KINEO_ALLOW_SYSTEM_DISK 1
+  say "Saved KINEO_ALLOW_SYSTEM_DISK=1 in $(basename "$ENV_FILE")"
+fi
+if command -v findmnt >/dev/null 2>&1 && [[ "$(get_env KINEO_ALLOW_SYSTEM_DISK)" != 1 ]]; then
   existing="$data_dir"
   while [[ ! -e "$existing" ]]; do existing="$(dirname "$existing")"; done
   mount_point="$(findmnt -no TARGET -T "$existing")"
   [[ "$mount_point" != / ]] ||
-    fail "$data_dir would be on the system disk, not a separate drive. Is the SSD mounted? (Check with: findmnt -T $(dirname "$data_dir"))"
+    fail "$data_dir would be on the system disk, not a separate drive. Is the SSD mounted? (Check with: findmnt -T $(dirname "$data_dir"))
+If this server only has a system disk, run once with KINEO_ALLOW_SYSTEM_DISK=1 and it will be remembered."
 fi
 
 for sub in db db-config storage; do
